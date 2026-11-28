@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@563e44e7d33425d2d8063c5da1efa3159269916775f7af2cc9ce7cf4cb8cccec by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@61f9a3dd92841d3c94727ec481466febb510f73e149323626719bfd15e8d0098 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2793,7 +2793,7 @@ type DocumentAuditReport struct {
 	// Limitations Document-level assessment limitations.
 	Limitations []AssessmentLimitation `json:"limitations"`
 
-	// MarkingRequirements Canonical marking requirements evaluated for this document from the loaded scheme. Without declared conditions, whole defaults to false and part to true.
+	// MarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
 	MarkingRequirements DocumentMarkingRequirements `json:"markingRequirements"`
 
 	// OverallVerdict Structural verdict derived from authored document markings.
@@ -2805,7 +2805,7 @@ type DocumentAuditReport struct {
 	// ProceduralFlags Stable authored-procedure findings.
 	ProceduralFlags []string `json:"proceduralFlags"`
 
-	// UnmarkedSpans Authored ranges not governed by a marking.
+	// UnmarkedSpans Text no part marking governs. Empty under a scheme with no parts.
 	UnmarkedSpans []DocumentUnmarkedSpan `json:"unmarkedSpans"`
 
 	// Vocabulary Scheme-provided display vocabulary.
@@ -2866,7 +2866,7 @@ type DocumentGuideAssessment struct {
 // DocumentInputErrorDetail Stable INVALID_INPUT detail values emitted by document operations.
 type DocumentInputErrorDetail string
 
-// DocumentMarkingRequirements Canonical marking requirements evaluated for this document from the loaded scheme. Without declared conditions, whole defaults to false and part to true.
+// DocumentMarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
 type DocumentMarkingRequirements struct {
 	// Part Whether authored part markings are required for document text.
 	Part bool `json:"part"`
@@ -2995,7 +2995,7 @@ type ErrorResponse struct {
 	// Code Stable machine-readable classification of the failure, present whenever the server can name one. Set to `INVALID_INPUT` when the failure originated in engine input or the request carried something the operation does not declare, to `route_not_found` on a 404 that reached routing and matched no route, and to `scheme_not_found` on a 404 for a `?scheme=` key the Context does not hold. A request refused before routing carries the constant refusal body instead, which has no `code` at all by design, so the absence of a code on a 404 is itself uninformative.
 	Code *string `json:"code,omitempty"`
 
-	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. Never a scheme's internals.
+	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. Never a scheme's internals. For a request whose context makes the marking a part under a scheme with no parts, `context.role: part` or `context.partOf`.
 	Detail *string `json:"detail,omitempty"`
 
 	// Error Human-readable error message. Prose for an operator, not a contract: a client that branches on this string breaks the first time the wording is improved. Branch on `code` instead.
@@ -4459,7 +4459,7 @@ type SchemeSummary struct {
 	// ColorRules Ordered rule-driven color outcomes, when rule mode is used.
 	ColorRules *[]MarkingColorRule `json:"colorRules,omitempty"`
 
-	// ContextFormats Render format IDs grouped by role. For a scheme without `render.surfaces`, the lists `role_detection` gives, which the scanner reads a marking's role from. For a scheme with them, the scanner takes the role from the view a marking was read as, and these lists are derived from the views for a caller that picks a format per role: each role lists the forms of the views that state it, `format`, case formats and `also_read_in` in that order, surfaces and views in declared order and each format once.
+	// ContextFormats Render format IDs grouped by role. For a scheme without `render.surfaces`, `whole.read_in` and `part.read_in`, which the scanner reads a marking's role from. For a scheme with them, the scanner takes the role from the view a marking was read as, and these lists are derived from the views for a caller that picks a format per role: each role lists the forms of the views that state it, `format`, case formats and `also_read_in` in that order, surfaces and views in declared order and each format once.
 	ContextFormats *struct {
 		// Part Format ids a part marking is read in.
 		Part []string `json:"part"`
@@ -4495,6 +4495,9 @@ type SchemeSummary struct {
 
 	// Guidance Usage guidance for the scheme, shown in reference views.
 	Guidance *string `json:"guidance,omitempty"`
+
+	// HasParts Whether the scheme declares parts. False: nothing is read as a part, no part is required, and a request that names the part role is refused.
+	HasParts bool `json:"hasParts"`
 
 	// ID Scheme identifier from the scheme metadata.
 	ID string `json:"id"`
