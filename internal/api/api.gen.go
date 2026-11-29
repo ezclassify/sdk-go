@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@b730cca7e4555852d775e227ed74effc8573d3ed4fcabf01b402984533b9add2 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@68a7f794dfcbe66f3e6c24970a127b5b2adbe60ba2f459e43df462698500c02b by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2799,13 +2799,13 @@ type DocumentAuditReport struct {
 	// MarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
 	MarkingRequirements DocumentMarkingRequirements `json:"markingRequirements"`
 
-	// OverallVerdict Structural verdict derived from authored document markings.
+	// OverallVerdict Structural verdict derived from authored document markings. Every value describes the text the audit scanned: under a `scan-incomplete` limitation the rest of the document was not scanned.
 	//
-	// - `pass`: markings are present, every one is valid as written, the whole   covers its parts, and nothing the scheme requires is missing.
-	// - `inadequate-coverage`: a marking is not valid as written, or the whole   does not cover its parts.
-	// - `procedural-gap`: the markings are valid, and the document misses a   marking or a step.
+	// - `pass`: markings are present, every one is valid as written, the whole covers its parts, and nothing the scheme requires is missing.
+	// - `inadequate-coverage`: a marking is not valid as written, or the whole does not cover its parts.
+	// - `procedural-gap`: the markings are valid, and the document misses a marking or a step.
 	// - `mixed`: both of the two above.
-	// - `unmarked`: the document carries no markings at all, read or unread. This   is the same under every scheme and says nothing about whether the scheme   requires markings: `markingRequirements` and `proceduralFlags` report   that. What an unmarked document is, and what happens to it, is the   caller's decision.
+	// - `unmarked`: the document carries no markings at all, not even an attempt that does not read. This is the same under every scheme and says nothing about whether the scheme requires markings: `markingRequirements` and `proceduralFlags` report that. What an unmarked document is, and what happens to it, is the caller's decision.
 	OverallVerdict DocumentOverallVerdict `json:"overallVerdict"`
 
 	// Parts Authored part markings and their governed regions.
@@ -2884,13 +2884,13 @@ type DocumentMarkingRequirements struct {
 	Whole bool `json:"whole"`
 }
 
-// DocumentOverallVerdict Structural verdict derived from authored document markings.
+// DocumentOverallVerdict Structural verdict derived from authored document markings. Every value describes the text the audit scanned: under a `scan-incomplete` limitation the rest of the document was not scanned.
 //
-// - `pass`: markings are present, every one is valid as written, the whole   covers its parts, and nothing the scheme requires is missing.
-// - `inadequate-coverage`: a marking is not valid as written, or the whole   does not cover its parts.
-// - `procedural-gap`: the markings are valid, and the document misses a   marking or a step.
+// - `pass`: markings are present, every one is valid as written, the whole covers its parts, and nothing the scheme requires is missing.
+// - `inadequate-coverage`: a marking is not valid as written, or the whole does not cover its parts.
+// - `procedural-gap`: the markings are valid, and the document misses a marking or a step.
 // - `mixed`: both of the two above.
-// - `unmarked`: the document carries no markings at all, read or unread. This   is the same under every scheme and says nothing about whether the scheme   requires markings: `markingRequirements` and `proceduralFlags` report   that. What an unmarked document is, and what happens to it, is the   caller's decision.
+// - `unmarked`: the document carries no markings at all, not even an attempt that does not read. This is the same under every scheme and says nothing about whether the scheme requires markings: `markingRequirements` and `proceduralFlags` report that. What an unmarked document is, and what happens to it, is the caller's decision.
 type DocumentOverallVerdict string
 
 // DocumentPartAssessment One authored part marking, the region it governs, and how it was judged, facts included.

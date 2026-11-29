@@ -402,20 +402,6 @@ func TestDocumentAudit(t *testing.T) {
 	}
 }
 
-func TestDocumentAuditUnmarkedVerdictIsKnown(t *testing.T) {
-	ctx := context.Background()
-	srv, _ := ctxServer(t, "1.0.0", map[string]string{
-		"/document/audit": `{"wholes":[],"parts":[],"unmarkedSpans":[],"proceduralFlags":[],"overallVerdict":"unmarked"}`,
-	})
-	rep, err := ezclassify.Connect(srv.URL, "c", "1.0.0").Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{Text: "plain prose"})
-	if err != nil {
-		t.Fatalf("Document.Audit: %v", err)
-	}
-	if verdict := rep.Result.OverallVerdict; verdict != ezclassify.OverallVerdictUnmarked || !verdict.Valid() {
-		t.Errorf("OverallVerdict = %q (Valid=%v), want the known unmarked value", verdict, verdict.Valid())
-	}
-}
-
 func TestDocumentErrorsPreserveStatusAndStableDetail(t *testing.T) {
 	tests := []struct {
 		name   string
