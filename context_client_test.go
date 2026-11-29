@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -668,6 +669,29 @@ func TestSchemeSummaryCarriesTheDocumentsOwnMarking(t *testing.T) {
 			}
 			if (summary.Marking == nil) != (tc.want == nil) || (tc.want != nil && *summary.Marking != *tc.want) {
 				t.Fatalf("Summary marking = %v, want %v", summary.Marking, tc.want)
+			}
+		})
+	}
+}
+
+// TestSchemeSummaryCarriesHasParts pins that the summary reports whether the
+// scheme declares parts, for both a scheme with parts and one without.
+func TestSchemeSummaryCarriesHasParts(t *testing.T) {
+	const rest = `"id":"levels","version":"1.0.0","name":"Levels","referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"}`
+	for _, want := range []bool{true, false} {
+		name := "withoutParts"
+		if want {
+			name = "withParts"
+		}
+		t.Run(name, func(t *testing.T) {
+			body := `{` + rest + `,"hasParts":` + strconv.FormatBool(want) + `}`
+			srv, _ := ctxServer(t, "1.0.0", map[string]string{"/scheme": body})
+			summary, err := ezclassify.Connect(srv.URL, "c", "1.0.0").Scheme.Summary(context.Background())
+			if err != nil {
+				t.Fatalf("Summary: %v", err)
+			}
+			if summary.HasParts != want {
+				t.Fatalf("Summary HasParts = %v, want %v", summary.HasParts, want)
 			}
 		})
 	}

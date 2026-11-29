@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@61f9a3dd92841d3c94727ec481466febb510f73e149323626719bfd15e8d0098 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@6f5c1ea849ba28b249aa62c0dbb12d7ec3bf0f77f4a08d9a09e723ceb1b50d2d by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -4013,7 +4013,7 @@ type ProcessResult struct {
 type ProcessingContext struct {
 	// PartOf The whole marking this is part of (when role='part').
 	//
-	// The whole does two jobs. In a role-aware scheme it is the reading context for the scheme's whole-aware rules: a rule condition with `target: 'context'` is answered from it. And in every scheme, role-aware or not, `process`, `validate` and `explain` compare a part that is valid on its own with its whole. That is the comparison a whole is judged by against its parts and the one `checkCoverage` gives, asked of this one part: category by category, in the direction each category's rollup declares. A category a rollup pipeline resolves is judged instead by what rolling the whole up with this part would add or drop. A category whose rollup has no direction one part can be judged by, such as `first`, is left to the whole.
+	// The whole does two jobs. In a scheme that reads parts with their whole it is the reading context for the scheme's whole-aware rules: a rule condition with `target: 'context'` is answered from it. And in every scheme, whether or not it reads parts with their whole, `process`, `validate` and `explain` compare a part that is valid on its own with its whole. That is the comparison a whole is judged by against its parts and the one `checkCoverage` gives, asked of this one part: category by category, in the direction each category's rollup declares. A category a rollup pipeline resolves is judged instead by what rolling the whole up with this part would add or drop. A category whose rollup has no direction one part can be judged by, such as `first`, is left to the whole.
 	//
 	// What the part carries beyond its whole is one `_exceeds_whole` error on the part. Its `affectedConcepts` names every finding: first what the whole does not cover, then what the whole carries that the part does not allow. Its `categoryId` is set when every finding is in one category. It offers no fix, because whether the part or the whole should change is the author's call. A part that breaks its own rules reports those errors and is not compared. Its own rules are the scheme's: an in-process engine's `afterValidate` plugin runs after the comparison and does not change whether it happens. A call's `parts` and a document scan or audit read each part in the whole without this comparison; they judge coverage on the whole instead.
 	//
@@ -4511,7 +4511,7 @@ type SchemeSummary struct {
 	// ReferenceSurfaceLabel Resolved display label for an artifact's reference-surface chrome noun: the name its own reference component wears (a scheme's Handbook, a guide's Guidebook, an access policy's Access Handbook). Always fully populated: an artifact that declares no override resolves to the engine's generic noun for that surface, using the same singular/plural `Term` contract as the artifact vocabulary. Kept as its own type because this is an already-resolved reference-surface value rather than the complete author-facing vocabulary.
 	ReferenceSurfaceLabel ReferenceSurfaceLabel `json:"referenceSurfaceLabel"`
 
-	// RoleAware Whether the scheme uses role-aware processing. Omitted when unset.
+	// RoleAware Whether a part is read with its whole (`part.read_with_whole`). Omitted or false for a scheme without parts.
 	RoleAware *bool `json:"roleAware,omitempty"`
 
 	// ScopeLabel Display label for the scope selector shown in UIs. Omitted when the scheme declares none. Carried here so `getSchemeMeta` answers the same for a remote adapter as it does for a local one; without it the selector is labeled from the scheme document in one mode and left unlabeled in the other.
