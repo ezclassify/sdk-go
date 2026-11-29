@@ -25,6 +25,7 @@ func TestWireEnumConstantsCarryTheLockedWireValues(t *testing.T) {
 		{"OverallVerdictMixed", string(OverallVerdictMixed), "mixed"},
 		{"OverallVerdictInadequateCoverage", string(OverallVerdictInadequateCoverage), "inadequate-coverage"},
 		{"OverallVerdictProceduralGap", string(OverallVerdictProceduralGap), "procedural-gap"},
+		{"OverallVerdictUnmarked", string(OverallVerdictUnmarked), "unmarked"},
 		{"DocumentResponseProfileSummary", string(DocumentResponseProfileSummary), "summary"},
 		{"DocumentResponseProfileStandard", string(DocumentResponseProfileStandard), "standard"},
 		{"DocumentResponseProfileFull", string(DocumentResponseProfileFull), "full"},

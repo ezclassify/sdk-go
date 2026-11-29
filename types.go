@@ -188,6 +188,7 @@ const (
 	OverallVerdictMixed              = api.DocumentOverallVerdictMixed
 	OverallVerdictInadequateCoverage = api.DocumentOverallVerdictInadequateCoverage
 	OverallVerdictProceduralGap      = api.DocumentOverallVerdictProceduralGap
+	OverallVerdictUnmarked           = api.DocumentOverallVerdictUnmarked
 
 	DocumentResponseProfileSummary  = api.DocumentResponseProfileSummary
 	DocumentResponseProfileStandard = api.DocumentResponseProfileStandard
