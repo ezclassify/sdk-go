@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@6f5c1ea849ba28b249aa62c0dbb12d7ec3bf0f77f4a08d9a09e723ceb1b50d2d by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@050d85365890c5be0becaa8ff28e4fadbdfdcab0bfcde9f84ef8239ff787b581 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2995,7 +2995,7 @@ type ErrorResponse struct {
 	// Code Stable machine-readable classification of the failure, present whenever the server can name one. Set to `INVALID_INPUT` when the failure originated in engine input or the request carried something the operation does not declare, to `route_not_found` on a 404 that reached routing and matched no route, and to `scheme_not_found` on a 404 for a `?scheme=` key the Context does not hold. A request refused before routing carries the constant refusal body instead, which has no `code` at all by design, so the absence of a code on a 404 is itself uninformative.
 	Code *string `json:"code,omitempty"`
 
-	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. Never a scheme's internals. For a request whose context makes the marking a part under a scheme with no parts, `context.role: part` or `context.partOf`.
+	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. Never a scheme's internals. For a request whose context makes the marking a part under a scheme with no parts, `context.role: part` when the role is part, otherwise `context.partOf`.
 	Detail *string `json:"detail,omitempty"`
 
 	// Error Human-readable error message. Prose for an operator, not a contract: a client that branches on this string breaks the first time the wording is improved. Branch on `code` instead.
@@ -4468,7 +4468,7 @@ type SchemeSummary struct {
 		Whole []string `json:"whole"`
 	} `json:"contextFormats,omitempty"`
 
-	// DefaultPartRenderFormat Present only for a scheme that declares `render.surfaces`: the output address a part marking is written in by default. It is the `surface/view` of the default scope's surface's default for a part, from that surface's `default`, and does not depend on `contextFormats`, which lists the formats each role is read in.
+	// DefaultPartRenderFormat Present only for a scheme that declares `render.surfaces` and has parts: the output address a part marking is written in by default. It is the `surface/view` of the default scope's surface's default for a part, from that surface's `default`, and does not depend on `contextFormats`, which lists the formats each role is read in.
 	DefaultPartRenderFormat *string `json:"defaultPartRenderFormat,omitempty"`
 
 	// DefaultRenderFormat Render format applied when a call names none. A remote adapter has no way to derive this from the formats sub-resource: format declaration order is not default order, so a client that guesses the first entry renders in the wrong format whenever the two differ.
