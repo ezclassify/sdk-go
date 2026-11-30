@@ -30,6 +30,7 @@ func TestEnumsValid(t *testing.T) {
 			DocumentOverallVerdictMixed,
 			DocumentOverallVerdictPass,
 			DocumentOverallVerdictProceduralGap,
+			DocumentOverallVerdictUnmarked,
 		} {
 			if !e.Valid() {
 				t.Errorf("%q.Valid() = false", e)

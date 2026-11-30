@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -651,7 +652,7 @@ func TestContextSchemeLabelPresets(t *testing.T) {
 // whole marking on the summary: present as the document writes it, and nil
 // when the document declares none.
 func TestSchemeSummaryCarriesTheDocumentsOwnMarking(t *testing.T) {
-	const plain = `"id":"levels","version":"1.0.0","name":"Levels","description":"d","referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"}`
+	const plain = `"id":"levels","version":"1.0.0","name":"Levels","description":"d","hasParts":true,"referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"}`
 	for _, tc := range []struct {
 		name string
 		body string
@@ -673,11 +674,34 @@ func TestSchemeSummaryCarriesTheDocumentsOwnMarking(t *testing.T) {
 	}
 }
 
+// TestSchemeSummaryCarriesHasParts pins that the summary reports whether the
+// scheme declares parts, for both a scheme with parts and one without.
+func TestSchemeSummaryCarriesHasParts(t *testing.T) {
+	const rest = `"id":"levels","version":"1.0.0","name":"Levels","referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"}`
+	for _, want := range []bool{true, false} {
+		name := "withoutParts"
+		if want {
+			name = "withParts"
+		}
+		t.Run(name, func(t *testing.T) {
+			body := `{` + rest + `,"hasParts":` + strconv.FormatBool(want) + `}`
+			srv, _ := ctxServer(t, "1.0.0", map[string]string{"/scheme": body})
+			summary, err := ezclassify.Connect(srv.URL, "c", "1.0.0").Scheme.Summary(context.Background())
+			if err != nil {
+				t.Fatalf("Summary: %v", err)
+			}
+			if summary.HasParts != want {
+				t.Fatalf("Summary HasParts = %v, want %v", summary.HasParts, want)
+			}
+		})
+	}
+}
+
 // TestSchemeSummaryOfASchemeWithoutADescription pins that a scheme document
 // may have no description: the runtime leaves the member out and the summary
 // still decodes, with a nil Description.
 func TestSchemeSummaryOfASchemeWithoutADescription(t *testing.T) {
-	const body = `{"id":"levels","version":"1.0.0","name":"Levels","referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"}}`
+	const body = `{"id":"levels","version":"1.0.0","name":"Levels","hasParts":true,"referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"}}`
 	srv, _ := ctxServer(t, "1.0.0", map[string]string{"/scheme": body})
 	summary, err := ezclassify.Connect(srv.URL, "c", "1.0.0").Scheme.Summary(context.Background())
 	if err != nil {

@@ -87,6 +87,8 @@ var wireDrivers = map[string]string{
 	"ctx-scheme-process.selected-scheme":                       publicDriver,
 	"ctx-scheme-process.unknown-scheme":                        publicDriver,
 	"ctx-scheme-validate.selected-scheme":                      publicDriver,
+	"ctx-scheme-validate.part-role-without-parts":              publicDriver,
+	"ctx-scheme-validate.part-of-without-parts":                publicDriver,
 	"ctx-scheme-aggregate.selected-scheme":                     publicDriver,
 	"ctx-scheme-suggest.ok":                                    publicDriver,
 	"ctx-scheme-suggest.gated-hidden":                          publicDriver,

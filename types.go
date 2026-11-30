@@ -184,10 +184,26 @@ const (
 	WarningKindNotice      = api.WarningKindNotice
 	WarningKindRule        = api.WarningKindRule
 
-	OverallVerdictPass               = api.DocumentOverallVerdictPass
-	OverallVerdictMixed              = api.DocumentOverallVerdictMixed
+	// Every OverallVerdict value describes the text the audit scanned: under a
+	// scan-incomplete limitation the rest of the document was not scanned.
+
+	// OverallVerdictPass: markings are present, every one is valid as written,
+	// the whole covers its parts, and nothing the scheme requires is missing.
+	OverallVerdictPass = api.DocumentOverallVerdictPass
+	// OverallVerdictInadequateCoverage: a marking is not valid as written, or
+	// the whole does not cover its parts.
 	OverallVerdictInadequateCoverage = api.DocumentOverallVerdictInadequateCoverage
-	OverallVerdictProceduralGap      = api.DocumentOverallVerdictProceduralGap
+	// OverallVerdictProceduralGap: the markings are valid, and the document
+	// misses a marking or a step.
+	OverallVerdictProceduralGap = api.DocumentOverallVerdictProceduralGap
+	// OverallVerdictMixed: both of the two above.
+	OverallVerdictMixed = api.DocumentOverallVerdictMixed
+	// OverallVerdictUnmarked: the document carries no markings at all, not even
+	// an attempt that does not read. This is the same under every scheme and
+	// says nothing about whether the scheme requires markings:
+	// markingRequirements and proceduralFlags report that. What an unmarked
+	// document is, and what happens to it, is the caller's decision.
+	OverallVerdictUnmarked = api.DocumentOverallVerdictUnmarked
 
 	DocumentResponseProfileSummary  = api.DocumentResponseProfileSummary
 	DocumentResponseProfileStandard = api.DocumentResponseProfileStandard

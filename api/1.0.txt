@@ -40,6 +40,7 @@ ezclassify, const OverallVerdictInadequateCoverage
 ezclassify, const OverallVerdictMixed
 ezclassify, const OverallVerdictPass
 ezclassify, const OverallVerdictProceduralGap
+ezclassify, const OverallVerdictUnmarked
 ezclassify, const ProcessingRolePart
 ezclassify, const ProcessingRoleWhole
 ezclassify, const RecognitionCorrectionReasonAlias
