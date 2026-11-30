@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@563e44e7d33425d2d8063c5da1efa3159269916775f7af2cc9ce7cf4cb8cccec by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@68a7f794dfcbe66f3e6c24970a127b5b2adbe60ba2f459e43df462698500c02b by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -291,6 +291,7 @@ const (
 	DocumentOverallVerdictMixed              DocumentOverallVerdict = "mixed"
 	DocumentOverallVerdictPass               DocumentOverallVerdict = "pass"
 	DocumentOverallVerdictProceduralGap      DocumentOverallVerdict = "procedural-gap"
+	DocumentOverallVerdictUnmarked           DocumentOverallVerdict = "unmarked"
 )
 
 // Valid indicates whether the value is a known member of the DocumentOverallVerdict enum.
@@ -303,6 +304,8 @@ func (e DocumentOverallVerdict) Valid() bool {
 	case DocumentOverallVerdictPass:
 		return true
 	case DocumentOverallVerdictProceduralGap:
+		return true
+	case DocumentOverallVerdictUnmarked:
 		return true
 	default:
 		return false
@@ -2793,10 +2796,16 @@ type DocumentAuditReport struct {
 	// Limitations Document-level assessment limitations.
 	Limitations []AssessmentLimitation `json:"limitations"`
 
-	// MarkingRequirements Canonical marking requirements evaluated for this document from the loaded scheme. Without declared conditions, whole defaults to false and part to true.
+	// MarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
 	MarkingRequirements DocumentMarkingRequirements `json:"markingRequirements"`
 
-	// OverallVerdict Structural verdict derived from authored document markings.
+	// OverallVerdict Structural verdict derived from authored document markings. Every value describes the text the audit scanned: under a `scan-incomplete` limitation the rest of the document was not scanned.
+	//
+	// - `pass`: markings are present, every one is valid as written, the whole covers its parts, and nothing the scheme requires is missing.
+	// - `inadequate-coverage`: a marking is not valid as written, or the whole does not cover its parts.
+	// - `procedural-gap`: the markings are valid, and the document misses a marking or a step.
+	// - `mixed`: both of the two above.
+	// - `unmarked`: the document carries no markings at all, not even an attempt that does not read. This is the same under every scheme and says nothing about whether the scheme requires markings: `markingRequirements` and `proceduralFlags` report that. What an unmarked document is, and what happens to it, is the caller's decision.
 	OverallVerdict DocumentOverallVerdict `json:"overallVerdict"`
 
 	// Parts Authored part markings and their governed regions.
@@ -2805,7 +2814,7 @@ type DocumentAuditReport struct {
 	// ProceduralFlags Stable authored-procedure findings.
 	ProceduralFlags []string `json:"proceduralFlags"`
 
-	// UnmarkedSpans Authored ranges not governed by a marking.
+	// UnmarkedSpans Text no part marking governs. Empty under a scheme with no parts.
 	UnmarkedSpans []DocumentUnmarkedSpan `json:"unmarkedSpans"`
 
 	// Vocabulary Scheme-provided display vocabulary.
@@ -2866,7 +2875,7 @@ type DocumentGuideAssessment struct {
 // DocumentInputErrorDetail Stable INVALID_INPUT detail values emitted by document operations.
 type DocumentInputErrorDetail string
 
-// DocumentMarkingRequirements Canonical marking requirements evaluated for this document from the loaded scheme. Without declared conditions, whole defaults to false and part to true.
+// DocumentMarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
 type DocumentMarkingRequirements struct {
 	// Part Whether authored part markings are required for document text.
 	Part bool `json:"part"`
@@ -2875,7 +2884,13 @@ type DocumentMarkingRequirements struct {
 	Whole bool `json:"whole"`
 }
 
-// DocumentOverallVerdict Structural verdict derived from authored document markings.
+// DocumentOverallVerdict Structural verdict derived from authored document markings. Every value describes the text the audit scanned: under a `scan-incomplete` limitation the rest of the document was not scanned.
+//
+// - `pass`: markings are present, every one is valid as written, the whole covers its parts, and nothing the scheme requires is missing.
+// - `inadequate-coverage`: a marking is not valid as written, or the whole does not cover its parts.
+// - `procedural-gap`: the markings are valid, and the document misses a marking or a step.
+// - `mixed`: both of the two above.
+// - `unmarked`: the document carries no markings at all, not even an attempt that does not read. This is the same under every scheme and says nothing about whether the scheme requires markings: `markingRequirements` and `proceduralFlags` report that. What an unmarked document is, and what happens to it, is the caller's decision.
 type DocumentOverallVerdict string
 
 // DocumentPartAssessment One authored part marking, the region it governs, and how it was judged, facts included.
@@ -2995,7 +3010,7 @@ type ErrorResponse struct {
 	// Code Stable machine-readable classification of the failure, present whenever the server can name one. Set to `INVALID_INPUT` when the failure originated in engine input or the request carried something the operation does not declare, to `route_not_found` on a 404 that reached routing and matched no route, and to `scheme_not_found` on a 404 for a `?scheme=` key the Context does not hold. A request refused before routing carries the constant refusal body instead, which has no `code` at all by design, so the absence of a code on a 404 is itself uninformative.
 	Code *string `json:"code,omitempty"`
 
-	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. Never a scheme's internals.
+	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. Never a scheme's internals. For a request whose context makes the marking a part under a scheme with no parts, `context.role: part` when the role is part, otherwise `context.partOf`.
 	Detail *string `json:"detail,omitempty"`
 
 	// Error Human-readable error message. Prose for an operator, not a contract: a client that branches on this string breaks the first time the wording is improved. Branch on `code` instead.
@@ -4013,7 +4028,7 @@ type ProcessResult struct {
 type ProcessingContext struct {
 	// PartOf The whole marking this is part of (when role='part').
 	//
-	// The whole does two jobs. In a role-aware scheme it is the reading context for the scheme's whole-aware rules: a rule condition with `target: 'context'` is answered from it. And in every scheme, role-aware or not, `process`, `validate` and `explain` compare a part that is valid on its own with its whole. That is the comparison a whole is judged by against its parts and the one `checkCoverage` gives, asked of this one part: category by category, in the direction each category's rollup declares. A category a rollup pipeline resolves is judged instead by what rolling the whole up with this part would add or drop. A category whose rollup has no direction one part can be judged by, such as `first`, is left to the whole.
+	// The whole does two jobs. In a scheme that reads parts with their whole it is the reading context for the scheme's whole-aware rules: a rule condition with `target: 'context'` is answered from it. And in every scheme, whether or not it reads parts with their whole, `process`, `validate` and `explain` compare a part that is valid on its own with its whole. That is the comparison a whole is judged by against its parts and the one `checkCoverage` gives, asked of this one part: category by category, in the direction each category's rollup declares. A category a rollup pipeline resolves is judged instead by what rolling the whole up with this part would add or drop. A category whose rollup has no direction one part can be judged by, such as `first`, is left to the whole.
 	//
 	// What the part carries beyond its whole is one `_exceeds_whole` error on the part. Its `affectedConcepts` names every finding: first what the whole does not cover, then what the whole carries that the part does not allow. Its `categoryId` is set when every finding is in one category. It offers no fix, because whether the part or the whole should change is the author's call. A part that breaks its own rules reports those errors and is not compared. Its own rules are the scheme's: an in-process engine's `afterValidate` plugin runs after the comparison and does not change whether it happens. A call's `parts` and a document scan or audit read each part in the whole without this comparison; they judge coverage on the whole instead.
 	//
@@ -4459,7 +4474,7 @@ type SchemeSummary struct {
 	// ColorRules Ordered rule-driven color outcomes, when rule mode is used.
 	ColorRules *[]MarkingColorRule `json:"colorRules,omitempty"`
 
-	// ContextFormats Render format IDs grouped by role. For a scheme without `render.surfaces`, the lists `role_detection` gives, which the scanner reads a marking's role from. For a scheme with them, the scanner takes the role from the view a marking was read as, and these lists are derived from the views for a caller that picks a format per role: each role lists the forms of the views that state it, `format`, case formats and `also_read_in` in that order, surfaces and views in declared order and each format once.
+	// ContextFormats Render format IDs grouped by role. For a scheme without `render.surfaces`, `whole.read_in` and `part.read_in`, which the scanner reads a marking's role from. For a scheme with them, the scanner takes the role from the view a marking was read as, and these lists are derived from the views for a caller that picks a format per role: each role lists the forms of the views that state it, `format`, case formats and `also_read_in` in that order, surfaces and views in declared order and each format once.
 	ContextFormats *struct {
 		// Part Format ids a part marking is read in.
 		Part []string `json:"part"`
@@ -4468,7 +4483,7 @@ type SchemeSummary struct {
 		Whole []string `json:"whole"`
 	} `json:"contextFormats,omitempty"`
 
-	// DefaultPartRenderFormat Present only for a scheme that declares `render.surfaces`: the output address a part marking is written in by default. It is the `surface/view` of the default scope's surface's default for a part, from that surface's `default`, and does not depend on `contextFormats`, which lists the formats each role is read in.
+	// DefaultPartRenderFormat Present only for a scheme that declares `render.surfaces` and has parts: the output address a part marking is written in by default. It is the `surface/view` of the default scope's surface's default for a part, from that surface's `default`, and does not depend on `contextFormats`, which lists the formats each role is read in.
 	DefaultPartRenderFormat *string `json:"defaultPartRenderFormat,omitempty"`
 
 	// DefaultRenderFormat Render format applied when a call names none. A remote adapter has no way to derive this from the formats sub-resource: format declaration order is not default order, so a client that guesses the first entry renders in the wrong format whenever the two differ.
@@ -4496,6 +4511,9 @@ type SchemeSummary struct {
 	// Guidance Usage guidance for the scheme, shown in reference views.
 	Guidance *string `json:"guidance,omitempty"`
 
+	// HasParts Whether the scheme declares parts. False: nothing is read as a part, no part is required, and a request that names the part role is refused.
+	HasParts bool `json:"hasParts"`
+
 	// ID Scheme identifier from the scheme metadata.
 	ID string `json:"id"`
 
@@ -4508,7 +4526,7 @@ type SchemeSummary struct {
 	// ReferenceSurfaceLabel Resolved display label for an artifact's reference-surface chrome noun: the name its own reference component wears (a scheme's Handbook, a guide's Guidebook, an access policy's Access Handbook). Always fully populated: an artifact that declares no override resolves to the engine's generic noun for that surface, using the same singular/plural `Term` contract as the artifact vocabulary. Kept as its own type because this is an already-resolved reference-surface value rather than the complete author-facing vocabulary.
 	ReferenceSurfaceLabel ReferenceSurfaceLabel `json:"referenceSurfaceLabel"`
 
-	// RoleAware Whether the scheme uses role-aware processing. Omitted when unset.
+	// RoleAware Whether a part is read with its whole (`part.read_with_whole`). Omitted or false for a scheme without parts.
 	RoleAware *bool `json:"roleAware,omitempty"`
 
 	// ScopeLabel Display label for the scope selector shown in UIs. Omitted when the scheme declares none. Carried here so `getSchemeMeta` answers the same for a remote adapter as it does for a local one; without it the selector is labeled from the scheme document in one mode and left unlabeled in the other.
