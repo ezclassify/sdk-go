@@ -184,6 +184,9 @@ const (
 	WarningKindNotice      = api.WarningKindNotice
 	WarningKindRule        = api.WarningKindRule
 
+	// Every OverallVerdict value describes the text the audit scanned: under a
+	// scan-incomplete limitation the rest of the document was not scanned.
+
 	// OverallVerdictPass: markings are present, every one is valid as written,
 	// the whole covers its parts, and nothing the scheme requires is missing.
 	OverallVerdictPass = api.DocumentOverallVerdictPass
