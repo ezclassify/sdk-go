@@ -96,8 +96,9 @@
 // [EzClassifyContext.Resolve]) returns typed errors for non-2xx responses. Every
 // HTTP failure is an [APIError] carrying the operation name, the status code,
 // and the raw response body. A 404 is reported as [ContextNotFoundError] unless
-// the server identifies an unmatched route or a missing concept. Those resource
-// errors remain plain APIError values; ContextNotFoundError wraps the APIError.
+// the server identifies an unmatched route, a missing scheme, guide or concept.
+// A missing guide is a [GuideNotFoundError]; the other resource errors remain
+// plain APIError values. ContextNotFoundError wraps the APIError.
 // A 400 with code INVALID_INPUT is an [InvalidInputError], a 413 a
 // [WorkLimitError] or [BodyLimitError] by its code, a 503 an
 // [UnavailableError], and a 504 a [ServerTimeoutError]; each wraps the

@@ -393,7 +393,6 @@ func (tr *cacheTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		release = make(chan struct{})
 		tr.held[id] = append(tr.held[id], release)
 	}
-	version, composition := tr.version, tr.composition
 	tr.mu.Unlock()
 	if release != nil {
 		select {
@@ -406,6 +405,11 @@ func (tr *cacheTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, req.Context().Err()
 		}
 	}
+	// A response is answered when it leaves the transport, so a held request
+	// released after a move carries the moved composition.
+	tr.mu.Lock()
+	version, composition := tr.version, tr.composition
+	tr.mu.Unlock()
 	if composition != "" {
 		response = withComposition(response, composition, version)
 	}

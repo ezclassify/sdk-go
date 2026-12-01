@@ -123,6 +123,8 @@ var wireDrivers = map[string]string{
 	"ctx-guide-view.by-id":                                     publicDriver,
 	"ctx-guide-view.ok":                                        publicDriver,
 	"ctx-guide-view.marked":                                    publicDriver,
+	"ctx-guide-view.unknown-guide":                             publicDriver,
+	"ctx-guide-view.blank-guide":                               publicDriver,
 	"ctx-crosswalk-translate.marking":                          publicDriver,
 	"ctx-crosswalk-translate.assertions":                       publicDriver,
 	"ctx-crosswalk-describe.ok":                                publicDriver,

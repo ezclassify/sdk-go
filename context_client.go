@@ -194,7 +194,9 @@ func (cx *EzClassifyContext) ResolvedVersion() string {
 // denial-shaped 404, it drops its cached operation results. When an answer,
 // a success or an error, names a different resolved composition than the one
 // the handle recorded, it drops its cached results and its connection state,
-// and reads each again the next time it is needed.
+// and reads each again the next time it is needed. A successful answer that
+// reported the move is kept under the new composition; nothing is kept from
+// any other answer that was in flight across it.
 func (cx *EzClassifyContext) ClearCache() { cx.cache.clear() }
 
 // Resolve connects the handle: it reads the Context description, holds it, and
@@ -223,9 +225,9 @@ func (cx *EzClassifyContext) Describe(ctx context.Context) (*ContextDescription,
 // unpinned or token-defaulted binding reads it at "latest", since without a
 // version segment its URL is the version list.
 func (cx *EzClassifyContext) describe(ctx context.Context, op string) (*ContextDescription, error) {
-	value, err := cx.held.load(ctx, "context.describe", 0, true, func(shared context.Context) (any, bool, error) {
+	value, err := cx.held.load(ctx, "context.describe", 0, true, func(shared context.Context) (any, filing, error) {
 		var body []byte
-		_, err := do(cx, shared, op, func(wireCtx context.Context) (callResult[ContextDescription], error) {
+		_, move, err := doObserving(cx, shared, op, func(wireCtx context.Context) (callResult[ContextDescription], error) {
 			r, err := cx.client.wire.CtxDescribeWithResponse(wireCtx, cx.id, cx.segment, nil)
 			if err != nil {
 				return callResult[ContextDescription]{}, fmt.Errorf("ezclassify: %s %q: %w", op, cx.id, err)
@@ -233,7 +235,7 @@ func (cx *EzClassifyContext) describe(ctx context.Context, op string) (*ContextD
 			body = r.Body
 			return callResult[ContextDescription]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
 		})
-		return body, err == nil, err
+		return body, move.filing(err == nil, heldGeneration), err
 	})
 	if err != nil {
 		return nil, err
@@ -268,16 +270,19 @@ func (cx *EzClassifyContext) resourceVersion(ctx context.Context) (string, error
 // observe records what a response says about the binding: the resolved
 // version, and the resolved composition, which every response carries once the
 // runtime has resolved the Context, success or error alike. An answer naming a
-// different composition than the one recorded drops this binding's cached
-// results and connection state at once; the response that noticed it is still
-// delivered.
-func (cx *EzClassifyContext) observe(resp *http.Response) {
+// composition other than the recorded one moves the binding, even back to one
+// it held before: this binding's cached results and connection state are
+// dropped at once, and the response that noticed it is still delivered. The
+// move it returns names the generations that move began, which only that
+// answer is installed in; it is nil when the answer moved nothing.
+func (cx *EzClassifyContext) observe(resp *http.Response) *compositionMove {
 	if resp == nil {
-		return
+		return nil
 	}
 	version := resp.Header.Get(resolvedVersionHeader)
 	composition := resp.Header.Get(resolvedCompositionHeader)
 	cx.mu.Lock()
+	defer cx.mu.Unlock()
 	if version != "" {
 		cx.resolvedVersion = version
 	}
@@ -285,12 +290,34 @@ func (cx *EzClassifyContext) observe(resp *http.Response) {
 	if composition != "" {
 		cx.composition = composition
 	}
-	cx.mu.Unlock()
-	if moved {
-		cx.cache.clear()
-		cx.held.clear()
+	if !moved {
+		return nil
 	}
+	// Clearing under the lock orders concurrent moves, so the generations the
+	// last recorded move began are the current ones.
+	return &compositionMove{cache: cx.cache.clear(), held: cx.held.clear()}
 }
+
+// compositionMove names the generations a composition move began in the
+// handle's operation cache and its connection state.
+type compositionMove struct{ cache, held uint64 }
+
+// filing says where an answer goes in the cache or held state whose current
+// generation is picked by generation. An answer that reported a move belongs
+// to the generation its move began; every other answer to the one its request
+// was sent in.
+func (m *compositionMove) filing(install bool, generation func(*compositionMove) uint64) filing {
+	if !install {
+		return fileNothing
+	}
+	if m == nil {
+		return fileInPlace
+	}
+	return filing{install: true, generation: generation(m)}
+}
+
+func cacheGeneration(m *compositionMove) uint64 { return m.cache }
+func heldGeneration(m *compositionMove) uint64  { return m.held }
 
 // APIError is returned by context operations and [Client.Ping] when the
 // rest-api responds with a non-2xx status. It carries the failed operation,
@@ -305,13 +332,14 @@ func (cx *EzClassifyContext) observe(resp *http.Response) {
 //	}
 //
 // Some answers come back as a typed error that wraps the APIError: a 400 with
-// code INVALID_INPUT as [InvalidInputError], a 413 as [WorkLimitError] or
-// [BodyLimitError] by its code, a 503 as [UnavailableError], and a 504 as
-// [ServerTimeoutError].
+// code INVALID_INPUT as [InvalidInputError], a 404 with code guide_not_found
+// as [GuideNotFoundError], a 413 as [WorkLimitError] or [BodyLimitError] by
+// its code, a 503 as [UnavailableError], and a 504 as [ServerTimeoutError].
 //
 // A 404 the server attributes to the context binding is reported as
-// [ContextNotFoundError], which wraps an APIError. An unmatched-route 404 or
-// a describeConcept concept_not_found refusal stays a plain APIError. An errors.As check for
+// [ContextNotFoundError], which wraps an APIError. An unmatched-route 404, a
+// scheme_not_found answer or a describeConcept concept_not_found refusal stays
+// a plain APIError. An errors.As check for
 // *APIError matches every non-2xx response either way. A 2xx that breaks the
 // response contract is a [MalformedResponseError]. Transport failures, and an
 // error body the client could not decode, are returned as-is.
@@ -343,8 +371,10 @@ func (e *APIError) Error() string {
 }
 
 // ContextNotFoundError is returned by context operations when the rest-api
-// reports a 404, unless it identifies an unmatched route or a describeConcept
-// concept_not_found refusal. Those resource errors stay plain [APIError] values.
+// reports a 404, unless it identifies an unmatched route, a scheme or guide the
+// Context does not hold, or a describeConcept concept_not_found refusal. A
+// missing guide is a [GuideNotFoundError]; the others stay plain [APIError]
+// values.
 // The named Context otherwise does not exist or is not visible to the caller.
 // Use errors.As to distinguish this from other non-2xx failures. It wraps the
 // underlying [APIError], so a single errors.As check for *APIError also matches
@@ -421,7 +451,7 @@ func (cx *EzClassifyContext) ctxError(op string, status int, header http.Header,
 		return &MalformedResponseError{Op: op, StatusCode: status}
 	}
 	apiErr := newAPIError(op, status, header, body)
-	if status == http.StatusNotFound && !isRouteNotFound(apiErr) && !isSchemeNotFound(apiErr) && !isConceptNotFound(apiErr) {
+	if status == http.StatusNotFound && !isRouteNotFound(apiErr) && !isSchemeNotFound(apiErr) && !isGuideNotFound(apiErr) && !isConceptNotFound(apiErr) {
 		return &ContextNotFoundError{ContextID: cx.id, APIError: apiErr}
 	}
 	return classifyAPIError(apiErr)
@@ -450,6 +480,12 @@ const schemeNotFoundCode = "scheme_not_found"
 // hold, so a host that re-resolves a missing Context does not act on it.
 func isSchemeNotFound(apiErr *APIError) bool {
 	return apiErr != nil && apiErr.Response != nil && apiErr.Response.Code != nil && *apiErr.Response.Code == schemeNotFoundCode
+}
+
+// isGuideNotFound reports whether a 404 names a guide id the Context does not
+// hold. The Context itself exists, so it is a [GuideNotFoundError].
+func isGuideNotFound(apiErr *APIError) bool {
+	return apiErr != nil && apiErr.Response != nil && apiErr.Response.Code != nil && *apiErr.Response.Code == guideNotFoundCode
 }
 
 // isConceptNotFound uses the server's structured resource classifier. A
@@ -481,22 +517,29 @@ type callResult[T any] struct {
 // A single marking-policy change (new error type, capture behavior, logging)
 // touches this one function rather than every method body.
 func do[T any](cx *EzClassifyContext, ctx context.Context, op string, call func(context.Context) (callResult[T], error)) (*T, error) {
+	val, _, err := doObserving(cx, ctx, op, call)
+	return val, err
+}
+
+// doObserving is [do] that also returns the composition move the answer
+// reported, nil when it reported none, so a cached or held read can file it.
+func doObserving[T any](cx *EzClassifyContext, ctx context.Context, op string, call func(context.Context) (callResult[T], error)) (*T, *compositionMove, error) {
 	wireCtx, status := withResponseStatus(ctx)
 	r, err := call(wireCtx)
 	if err != nil {
-		return nil, decodeFailure(op, status, err)
+		return nil, nil, decodeFailure(op, status, err)
 	}
-	cx.observe(r.httpResp)
+	move := cx.observe(r.httpResp)
 	if r.val == nil {
 		if refusesCallerIdentity(r.statusCode, r.body) {
 			cx.cache.clear()
 		}
-		return nil, cx.ctxError(op, r.statusCode, headerOf(r.httpResp), r.body)
+		return nil, move, cx.ctxError(op, r.statusCode, headerOf(r.httpResp), r.body)
 	}
 	if err := requireMembers[T](op, r.statusCode, r.body); err != nil {
-		return nil, err
+		return nil, move, err
 	}
-	return r.val, nil
+	return r.val, move, nil
 }
 
 // denialErrorCode is the error member of the runtime's constant denial-shaped
@@ -593,17 +636,17 @@ func cachedDoAccepting[T any](cx *EzClassifyContext, ctx context.Context, op, sc
 	}
 	ttl := unpinnedTTL(op)
 	key := op + "|ctx:" + cx.id + "@" + cx.version + scope + "|" + string(serialized)
-	value, err := cx.cache.load(ctx, key, ttl, cx.pinned(), func(shared context.Context) (any, bool, error) {
+	value, err := cx.cache.load(ctx, key, ttl, cx.pinned(), func(shared context.Context) (any, filing, error) {
 		var responseBody []byte
-		_, callErr := do(cx, shared, op, func(wireCtx context.Context) (callResult[T], error) {
+		_, move, callErr := doObserving(cx, shared, op, func(wireCtx context.Context) (callResult[T], error) {
 			response, requestErr := call(wireCtx)
 			responseBody = response.body
 			return response, requestErr
 		})
 		if callErr != nil {
-			return nil, false, callErr
+			return nil, fileNothing, callErr
 		}
-		return responseBody, cacheable(responseBody), nil
+		return responseBody, move.filing(cacheable(responseBody), cacheGeneration), nil
 	})
 	if err != nil {
 		return nil, err
@@ -631,13 +674,13 @@ func unpinnedTTL(op string) time.Duration {
 // [EzClassifyContext.resourceVersion] names, never to "latest".
 func heldSchemeRead[T any](s *CtxScheme, ctx context.Context, op string, call func(wireCtx context.Context, version string) (*http.Response, *T, int, []byte, error)) (*T, error) {
 	cx := s.cx
-	value, err := cx.held.load(ctx, op+s.cacheScope(), 0, true, func(shared context.Context) (any, bool, error) {
+	value, err := cx.held.load(ctx, op+s.cacheScope(), 0, true, func(shared context.Context) (any, filing, error) {
 		version, err := cx.resourceVersion(shared)
 		if err != nil {
-			return nil, false, err
+			return nil, fileNothing, err
 		}
 		var body []byte
-		_, err = do(cx, shared, op, func(wireCtx context.Context) (callResult[T], error) {
+		_, move, err := doObserving(cx, shared, op, func(wireCtx context.Context) (callResult[T], error) {
 			resp, val, status, raw, err := call(wireCtx, version)
 			if err != nil {
 				return callResult[T]{}, err
@@ -645,7 +688,7 @@ func heldSchemeRead[T any](s *CtxScheme, ctx context.Context, op string, call fu
 			body = raw
 			return callResult[T]{val, resp, status, raw}, nil
 		})
-		return body, err == nil, err
+		return body, move.filing(err == nil, heldGeneration), err
 	})
 	if err != nil {
 		return nil, err
@@ -1035,9 +1078,11 @@ func (s *CtxScheme) View(ctx context.Context) (*ContextSchemeViewResult, error) 
 // CtxGuide groups guide operations bound to an [EzClassifyContext].
 type CtxGuide struct{ cx *EzClassifyContext }
 
-// Scan finds guide rule matches in free text. Text must be valid UTF-8; Scan
-// returns an [InvalidInputError] otherwise, because encoding an invalid byte
-// would shift the returned positions away from the caller's own text.
+// Scan finds guide rule matches in free text, in one guide when GuideID names
+// it. A GuideID the Context does not hold, a blank one included, is answered
+// with a [GuideNotFoundError]. Text must be valid UTF-8; Scan returns an
+// [InvalidInputError] otherwise, because encoding an invalid byte would shift
+// the returned positions away from the caller's own text.
 func (g *CtxGuide) Scan(ctx context.Context, req CtxGuideScanRequest) (*ContextGuideScanResult, error) {
 	if err := rejectInvalidText("guide.scan", req.Text); err != nil {
 		return nil, err
@@ -1055,7 +1100,8 @@ func (g *CtxGuide) Scan(ctx context.Context, req CtxGuideScanRequest) (*ContextG
 // SelectedRuleIds evaluates that one guide, and Selections rolls up rules
 // selected from several guides. Each selection names the guide that holds its
 // rule, so two guides that use the same rule id hold two rules. The server
-// refuses a request that is not exactly one of the two forms.
+// refuses a request that is not exactly one of the two forms, and answers a
+// guide id the Context does not hold with a [GuideNotFoundError].
 func (g *CtxGuide) Evaluate(ctx context.Context, req CtxGuideEvaluateRequest) (*ContextGuideEvaluationResult, error) {
 	return do(g.cx, ctx, "guide.evaluate", func(wireCtx context.Context) (callResult[ContextGuideEvaluationResult], error) {
 		r, err := g.cx.client.wire.CtxGuideEvaluateWithResponse(wireCtx, g.cx.id, g.cx.segment, nil, req, g.cx.editors...)
@@ -1068,7 +1114,9 @@ func (g *CtxGuide) Evaluate(ctx context.Context, req CtxGuideEvaluateRequest) (*
 
 // View returns a render-ready structural view of a guide. guideID names the
 // guide when the Context holds more than one; pass nil to use the first guide.
-// The answer goes through the response cache like [CtxScheme.View].
+// The id is sent as given. One the Context does not hold, a blank one
+// included, is answered with a [GuideNotFoundError] and never by another
+// guide. The answer goes through the response cache like [CtxScheme.View].
 func (g *CtxGuide) View(ctx context.Context, guideID *string) (*ContextGuideViewResult, error) {
 	return cachedDo(g.cx, ctx, "guide.view", guideViewQuery(guideID), func(wireCtx context.Context) (callResult[ContextGuideViewResult], error) {
 		r, err := g.cx.client.wire.CtxGuideViewWithResponse(wireCtx, g.cx.id, g.cx.segment, &api.CtxGuideViewParams{GuideID: guideID}, g.cx.editors...)

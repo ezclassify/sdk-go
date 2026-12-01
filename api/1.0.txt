@@ -125,6 +125,8 @@ ezclassify, method (*EzClassifyContext) ID() string
 ezclassify, method (*EzClassifyContext) Resolve(context.Context) error
 ezclassify, method (*EzClassifyContext) ResolvedVersion() string
 ezclassify, method (*EzClassifyContext) Version() string
+ezclassify, method (*GuideNotFoundError) Error() string
+ezclassify, method (*GuideNotFoundError) Unwrap() error
 ezclassify, method (*InvalidInputError) Error() string
 ezclassify, method (*InvalidInputError) Unwrap() error
 ezclassify, method (*MalformedResponseError) Error() string
@@ -255,6 +257,8 @@ ezclassify, type GuideFactReference = api.GuideFactReference
 ezclassify, type GuideFindingDecision = api.GuideFindingDecision
 ezclassify, type GuideFindingDetermination = api.GuideFindingDetermination
 ezclassify, type GuideNomination = api.GuideNomination
+ezclassify, type GuideNotFoundError struct
+ezclassify, type GuideNotFoundError struct, APIError *APIError
 ezclassify, type GuideRuleSelection = api.GuideRuleSelection
 ezclassify, type GuideScanResult = api.GuideScanResult
 ezclassify, type GuideScopeCoverage = api.GuideScopeCoverage

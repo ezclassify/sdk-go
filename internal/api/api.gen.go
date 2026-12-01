@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@d09b9ae9d11eb6c367e51e1e70912472b533a10fbfbd8890080564e2a89f6fd4 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@85ffd6feb6e21f33bd9c6f0e9a220a2790469d63ccf9afca523a8dec00b1f3ff by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2504,7 +2504,7 @@ type CtxDocumentAuditRequestBody struct {
 //
 // Two forms, exactly one per request: `guideId` with `selectedRuleIds` evaluates one guide, and `selections` rolls up a selection that spans guides. Any other combination is a 400. The rule is stated here rather than as a root `oneOf`, which would make every generated SDK model this request as a union of two request types.
 type CtxGuideEvaluateRequestBody struct {
-	// GuideID ID of the one guide to evaluate, with `selectedRuleIds`. Refused with `selections`.
+	// GuideID ID of the one guide to evaluate, with `selectedRuleIds`. Refused with `selections`. An id the Context does not hold answers 404 with code `guide_not_found`, as does a selection that names one.
 	GuideID *string `json:"guideId,omitempty"`
 
 	// SelectedRuleIds IDs of the rules selected in the guide `guideId` names. Required with `guideId`, refused with `selections`.
@@ -2516,7 +2516,7 @@ type CtxGuideEvaluateRequestBody struct {
 
 // CtxGuideScanRequestBody POST /v1/ctx/{ctxId}/{version?}/guide/scan
 type CtxGuideScanRequestBody struct {
-	// GuideID Optional guide id to scope scanning to a single guide.
+	// GuideID Optional guide id to scope scanning to a single guide. An id the Context does not hold, a blank one included, answers 404 with code `guide_not_found`.
 	GuideID *string `json:"guideId,omitempty"`
 
 	// Text Text to scan against the context's guides.
@@ -2998,7 +2998,7 @@ type EmbeddedMarkingStyleAutoInsert = string
 
 // ErrorResponse Response body for error responses (4xx / 5xx).
 type ErrorResponse struct {
-	// Code Stable machine-readable classification of the failure, present whenever the server can name one. Set to `INVALID_INPUT` when the failure originated in engine input, the request carried something the operation does not declare, or an object in the request body names a key twice, to `route_not_found` on a 404 that reached routing and matched no route, and to `scheme_not_found` on a 404 for a `?scheme=` key the Context does not hold. A 413 carries `BODY_LIMIT` when the request body is larger than the deployment accepts and `WORK_LIMIT` when the call reached the deployment's work ceiling. A request refused before routing carries the constant refusal body instead, which has no `code` at all by design, so the absence of a code on a 404 is itself uninformative.
+	// Code Stable machine-readable classification of the failure, present whenever the server can name one. Set to `INVALID_INPUT` when the failure originated in engine input, the request carried something the operation does not declare, or an object in the request body names a key twice, to `route_not_found` on a 404 that reached routing and matched no route, to `scheme_not_found` on a 404 for a `?scheme=` key the Context does not hold, and to `guide_not_found` on a 404 for a `guideId` the Context does not hold, a blank one included. A 413 carries `BODY_LIMIT` when the request body is larger than the deployment accepts and `WORK_LIMIT` when the call reached the deployment's work ceiling. A request refused before routing carries the constant refusal body instead, which has no `code` at all by design, so the absence of a code on a 404 is itself uninformative.
 	Code *string `json:"code,omitempty"`
 
 	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. For a body in which an object names a key twice, at any depth, `body`, the JSON pointer of that object, `: ` and the key, such as `body: text` or `body/options: parts`; such a body is refused whole, never read with either value. Never a scheme's internals. For a request whose context makes the marking a part under a scheme with no parts, `context.role: part` when the role is part, otherwise `context.partOf`. A 413 with code `WORK_LIMIT` names the limit the call reached, written `workLimit: <limit>`, where the limit is `input-length`, `transitions`, `lookups`, `live-states` or `sweep`. Absent, never empty, when there is nothing to name.
@@ -5086,7 +5086,7 @@ type CtxGuideScanParams struct {
 
 // CtxGuideViewParams defines parameters for CtxGuideView.
 type CtxGuideViewParams struct {
-	// GuideID Id of the guide to view, when the context holds more than one. Omitted, the first guide.
+	// GuideID Id of the guide to view, when the context holds more than one. Omitted, the first guide. An id the context does not hold, a blank one included, answers 404 with code `guide_not_found`; it never falls back to the first guide.
 	GuideID *string `form:"guideId,omitempty" json:"guideId,omitempty"`
 
 	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.

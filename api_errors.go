@@ -8,9 +8,10 @@ import (
 // The error codes the runtime classifies a refusal by. Callers branch on the
 // code, never on the message.
 const (
-	invalidInputCode = "INVALID_INPUT"
-	bodyLimitCode    = "BODY_LIMIT"
-	workLimitCode    = "WORK_LIMIT"
+	invalidInputCode  = "INVALID_INPUT"
+	bodyLimitCode     = "BODY_LIMIT"
+	workLimitCode     = "WORK_LIMIT"
+	guideNotFoundCode = "guide_not_found"
 )
 
 // workLimitPrefix opens the detail of a WORK_LIMIT refusal, followed by the
@@ -89,6 +90,23 @@ func (e *ServerTimeoutError) Error() string { return apiErrorText(e.APIError) }
 // Unwrap returns the underlying [APIError] so [errors.As] can reach it.
 func (e *ServerTimeoutError) Unwrap() error { return unwrapAPIError(e.APIError) }
 
+// GuideNotFoundError is returned when the server answers 404 with code
+// guide_not_found: the Context exists but holds no guide with the guide id the
+// request named, a blank id included. The id goes to the server as given, and
+// no other guide answers in its place. The answer leaves the handle's cache in
+// place. It wraps the underlying [APIError].
+type GuideNotFoundError struct {
+	// APIError carries the underlying 404 response.
+	APIError *APIError
+}
+
+// Error reports the failure as the underlying [APIError] does: the
+// operation, the status and the server's body, which names the guide id.
+func (e *GuideNotFoundError) Error() string { return apiErrorText(e.APIError) }
+
+// Unwrap returns the underlying [APIError] so [errors.As] can reach it.
+func (e *GuideNotFoundError) Unwrap() error { return unwrapAPIError(e.APIError) }
+
 // unwrapAPIError returns an untyped nil when unset: a typed-nil *APIError
 // inside the error interface would satisfy errors.As and then panic in Error().
 func unwrapAPIError(apiErr *APIError) error {
@@ -128,6 +146,8 @@ func classifyAPIError(apiErr *APIError) error {
 		return &BodyLimitError{APIError: apiErr}
 	case apiErr.StatusCode == http.StatusBadRequest && code == invalidInputCode:
 		return &InvalidInputError{Op: apiErr.Op, Detail: detail, APIError: apiErr}
+	case apiErr.StatusCode == http.StatusNotFound && code == guideNotFoundCode:
+		return &GuideNotFoundError{APIError: apiErr}
 	case apiErr.StatusCode == http.StatusServiceUnavailable:
 		return &UnavailableError{APIError: apiErr}
 	case apiErr.StatusCode == http.StatusGatewayTimeout:
