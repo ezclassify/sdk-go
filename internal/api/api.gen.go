@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@68a7f794dfcbe66f3e6c24970a127b5b2adbe60ba2f459e43df462698500c02b by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@85ffd6feb6e21f33bd9c6f0e9a220a2790469d63ccf9afca523a8dec00b1f3ff by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -626,6 +626,7 @@ const (
 	InputLength RecognitionLimit = "input-length"
 	LiveStates  RecognitionLimit = "live-states"
 	Lookups     RecognitionLimit = "lookups"
+	Sweep       RecognitionLimit = "sweep"
 	Transitions RecognitionLimit = "transitions"
 )
 
@@ -637,6 +638,8 @@ func (e RecognitionLimit) Valid() bool {
 	case LiveStates:
 		return true
 	case Lookups:
+		return true
+	case Sweep:
 		return true
 	case Transitions:
 		return true
@@ -835,7 +838,6 @@ func (e RuleContributorQuantifier) Valid() bool {
 const (
 	ScanStatusComplete      ScanStatus = "complete"
 	ScanStatusResourceLimit ScanStatus = "resource-limit"
-	ScanStatusTruncated     ScanStatus = "truncated"
 )
 
 // Valid indicates whether the value is a known member of the ScanStatus enum.
@@ -844,8 +846,6 @@ func (e ScanStatus) Valid() bool {
 	case ScanStatusComplete:
 		return true
 	case ScanStatusResourceLimit:
-		return true
-	case ScanStatusTruncated:
 		return true
 	default:
 		return false
@@ -980,7 +980,7 @@ type AccessComparisonResult struct {
 
 // AccessDecision Overall access decision with per-rule breakdown.
 //
-// Returned by `AccessEngineAdapter.check()`. `granted` is `true` only when every non-skipped rule granted access. Inspect `rules` to surface per-category denial reasons in an authorization UI: each `AccessRuleResult` carries a human-readable `reason` field.
+// Returned by `AccessEngineAdapter.check()`. `granted` is `true` only when every non-skipped rule granted access. Inspect `rules` to surface per-category denial reasons in an authorization UI: each `AccessRuleResult` carries a human-readable `reason` field. A check that reaches its work ceiling is refused rather than answered, so `granted: false` always means a rule denied.
 type AccessDecision struct {
 	// Granted True when every rule that was not skipped granted access.
 	Granted bool `json:"granted"`
@@ -1713,7 +1713,7 @@ type ContextAccessDecisionResult struct {
 
 	// Result Overall access decision with per-rule breakdown.
 	//
-	// Returned by `AccessEngineAdapter.check()`. `granted` is `true` only when every non-skipped rule granted access. Inspect `rules` to surface per-category denial reasons in an authorization UI: each `AccessRuleResult` carries a human-readable `reason` field.
+	// Returned by `AccessEngineAdapter.check()`. `granted` is `true` only when every non-skipped rule granted access. Inspect `rules` to surface per-category denial reasons in an authorization UI: each `AccessRuleResult` carries a human-readable `reason` field. A check that reaches its work ceiling is refused rather than answered, so `granted: false` always means a rule denied.
 	Result AccessDecision `json:"result"`
 }
 
@@ -2504,7 +2504,7 @@ type CtxDocumentAuditRequestBody struct {
 //
 // Two forms, exactly one per request: `guideId` with `selectedRuleIds` evaluates one guide, and `selections` rolls up a selection that spans guides. Any other combination is a 400. The rule is stated here rather than as a root `oneOf`, which would make every generated SDK model this request as a union of two request types.
 type CtxGuideEvaluateRequestBody struct {
-	// GuideID ID of the one guide to evaluate, with `selectedRuleIds`. Refused with `selections`.
+	// GuideID ID of the one guide to evaluate, with `selectedRuleIds`. Refused with `selections`. An id the Context does not hold answers 404 with code `guide_not_found`, as does a selection that names one.
 	GuideID *string `json:"guideId,omitempty"`
 
 	// SelectedRuleIds IDs of the rules selected in the guide `guideId` names. Required with `guideId`, refused with `selections`.
@@ -2516,17 +2516,11 @@ type CtxGuideEvaluateRequestBody struct {
 
 // CtxGuideScanRequestBody POST /v1/ctx/{ctxId}/{version?}/guide/scan
 type CtxGuideScanRequestBody struct {
-	// GuideID Optional guide id to scope scanning to a single guide.
+	// GuideID Optional guide id to scope scanning to a single guide. An id the Context does not hold, a blank one included, answers 404 with code `guide_not_found`.
 	GuideID *string `json:"guideId,omitempty"`
 
 	// Text Text to scan against the context's guides.
 	Text string `json:"text"`
-}
-
-// CtxGuideViewRequestBody POST /v1/ctx/{ctxId}/{version?}/guide/view
-type CtxGuideViewRequestBody struct {
-	// GuideID Guide id when the context has multiple guides. Defaults to the first guide.
-	GuideID *string `json:"guideId,omitempty"`
 }
 
 // CtxListResponseBody Response body for GET /v1/ctx: the context ids this caller may use.
@@ -2757,9 +2751,6 @@ type CtxSchemeValidateRequestBody struct {
 	// Surface Validation surface: names which surface of a marking the input is, using the scheme's scope ids. Omitted, the input is a whole marking and every required category belonging to the marking as a whole must be covered. Given a scope id, the input is that surface's fragment and only the required categories that surface owns are demanded.
 	Surface *string `json:"surface,omitempty"`
 }
-
-// CtxSchemeViewRequestBody POST /v1/ctx/{ctxId}/{version?}/scheme/view
-type CtxSchemeViewRequestBody = map[string]interface{}
 
 // CtxVersionsResponseBody Response body for GET /v1/ctx/{ctxId}: versions for a given context id.
 type CtxVersionsResponseBody struct {
@@ -3007,10 +2998,10 @@ type EmbeddedMarkingStyleAutoInsert = string
 
 // ErrorResponse Response body for error responses (4xx / 5xx).
 type ErrorResponse struct {
-	// Code Stable machine-readable classification of the failure, present whenever the server can name one. Set to `INVALID_INPUT` when the failure originated in engine input or the request carried something the operation does not declare, to `route_not_found` on a 404 that reached routing and matched no route, and to `scheme_not_found` on a 404 for a `?scheme=` key the Context does not hold. A request refused before routing carries the constant refusal body instead, which has no `code` at all by design, so the absence of a code on a 404 is itself uninformative.
+	// Code Stable machine-readable classification of the failure, present whenever the server can name one. Set to `INVALID_INPUT` when the failure originated in engine input, the request carried something the operation does not declare, or an object in the request body names a key twice, to `route_not_found` on a 404 that reached routing and matched no route, to `scheme_not_found` on a 404 for a `?scheme=` key the Context does not hold, and to `guide_not_found` on a 404 for a `guideId` the Context does not hold, a blank one included. A 413 carries `BODY_LIMIT` when the request body is larger than the deployment accepts and `WORK_LIMIT` when the call reached the deployment's work ceiling. A request refused before routing carries the constant refusal body instead, which has no `code` at all by design, so the absence of a code on a 404 is itself uninformative.
 	Code *string `json:"code,omitempty"`
 
-	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. Never a scheme's internals. For a request whose context makes the marking a part under a scheme with no parts, `context.role: part` when the role is part, otherwise `context.partOf`.
+	// Detail What the failure is about, beside `code`: a stable operation-specific detail used to classify it. For a request that names a format, a concept or a category the scheme does not declare, it is the request field and the id it named, written `field: id`, such as `outputFormat: nope` or `conceptId: NOPE`. For a request that carries a query parameter the operation does not declare, or names a declared one twice, it is `query: ` and the parameter's name; for an undeclared body field, `body`, the JSON pointer of the object that holds it, `: ` and the field, such as `body: extra` or `body/context: extra`. For a body in which an object names a key twice, at any depth, `body`, the JSON pointer of that object, `: ` and the key, such as `body: text` or `body/options: parts`; such a body is refused whole, never read with either value. Never a scheme's internals. For a request whose context makes the marking a part under a scheme with no parts, `context.role: part` when the role is part, otherwise `context.partOf`. A 413 with code `WORK_LIMIT` names the limit the call reached, written `workLimit: <limit>`, where the limit is `input-length`, `transitions`, `lookups`, `live-states` or `sweep`. Absent, never empty, when there is nothing to name.
 	Detail *string `json:"detail,omitempty"`
 
 	// Error Human-readable error message. Prose for an operator, not a contract: a client that branches on this string breaks the first time the wording is improved. Branch on `code` instead.
@@ -3986,7 +3977,7 @@ type ProcessResult struct {
 	//
 	// A request's `parts` go back in with each fix, as the caller will send them, so they are read again in the fix's whole and the fix is judged with them: every part that read as a valid part marking in the call still does, and the fix covers every part that does. A part that did not read as a valid part marking in the call is one no fix to the whole can mend, so it does not keep a fix from being offered, and it may still fail beside the fix.
 	//
-	// Proofs spend what is left of the call's work budget. When a proof runs out of it, or the caller cancels the call, the paths not yet proven are not offered, and `warnings` carries a notice whose `ruleId` is `_fixes_unproven`, so a short list or an empty one is not taken for every fix there is.
+	// Proofs spend the call's work budget like the rest of the call. A call that reaches the deployment's work ceiling while proving is refused with `WORK_LIMIT`, never answered with a shorter list.
 	ProposedFixes []Fix `json:"proposedFixes"`
 
 	// Recognition What recognition made of an input string, with the corrections that turn it into canonical text.
@@ -4018,7 +4009,7 @@ type ProcessResult struct {
 	// Defined here once, and every result that reports `valid` means this, whichever operation produced it and whichever door it came through. Reading is tolerant on purpose, so the engine settles what it can. Whether the text was right as written is what `inputWasValid` and `appliedFixes` answer; no request asks the engine to settle less, so validate and process give the same `valid` for the same input, context, surface and parts.
 	Valid bool `json:"valid"`
 
-	// Warnings Advisories that do not affect `valid`, such as a deprecated concept. On a process result whose fix paths were not all proven, this carries a notice whose `ruleId` is `_fixes_unproven`, as `ProcessResult.proposedFixes` describes.
+	// Warnings Advisories that do not affect `valid`, such as a deprecated concept.
 	Warnings []Warning `json:"warnings"`
 }
 
@@ -4119,7 +4110,7 @@ type RecognitionCorrectionReason string
 
 // RecognitionLimit The ceilings recognition can reach.
 //
-// Closed, because a caller telling one exhausted ceiling from another is writing a branch, not a message. `input-length` is the longest input the engine reads, `transitions` and `lookups` are the work it spends reading, and `live-states` is how many readings it keeps open at once.
+// Closed, because a caller telling one exhausted ceiling from another is writing a branch, not a message. `input-length` is the longest input the engine reads, `transitions` and `lookups` are the work it spends reading, `live-states` is how many readings it keeps open at once, and `sweep` is the text that pattern and keyword searches pass over, in bytes.
 type RecognitionLimit string
 
 // RecognitionResult What recognition made of an input string: how far it got, what it read, and what it could not account for.
@@ -4371,24 +4362,21 @@ type RuleWhenQuantifier struct {
 
 // ScanLimits How far a scan got, and what stopped it.
 //
-// A scan spends one work budget over a whole document: finding the regions a marking could occupy costs against it, and so does reading each one. A document large enough exhausts it, and a document that offers more regions than the scanner will hold is capped. Either way the answer is a shorter list of markings than the document holds, and a shorter list is indistinguishable from a clean one unless the scanner says so. For a scanner whose answer decides how a document is handled, that is the difference between "this document carries no marking" and "this document was not read to the end", so it is reported rather than inferred.
+// A scan spends one work budget over a whole document: finding the regions a marking could occupy costs against it, and so does reading each one. A document large enough exhausts it, and then the answer is a shorter list of markings than the document holds, and a shorter list is indistinguishable from a clean one unless the scanner says so. For a scanner whose answer decides how a document is handled, that is the difference between "this document carries no marking" and "this document was not read to the end", so it is reported rather than inferred.
 //
-// `complete` means the whole document was offered to recognition. `resource-limit` means the budget was spent or the caller aborted, and `limitHit` names which. `truncated` means the region cap was reached with budget to spare. `regionsFound` is how many candidate regions the scan considered, which is the number that makes a zero result legible.
+// `complete` means the whole document was offered to recognition. `resource-limit` means the budget was spent or the caller aborted, and `limitHit` names which. `regionsFound` is how many candidate regions the scan considered, which is the number that makes a zero result legible.
 type ScanLimits struct {
 	// LimitHit The ceilings recognition can reach.
 	//
-	// Closed, because a caller telling one exhausted ceiling from another is writing a branch, not a message. `input-length` is the longest input the engine reads, `transitions` and `lookups` are the work it spends reading, and `live-states` is how many readings it keeps open at once.
+	// Closed, because a caller telling one exhausted ceiling from another is writing a branch, not a message. `input-length` is the longest input the engine reads, `transitions` and `lookups` are the work it spends reading, `live-states` is how many readings it keeps open at once, and `sweep` is the text that pattern and keyword searches pass over, in bytes.
 	LimitHit *RecognitionLimit `json:"limitHit,omitempty"`
-
-	// RegionsCapped Whether the per-document region cap was reached.
-	RegionsCapped *bool `json:"regionsCapped,omitempty"`
 
 	// RegionsFound Candidate regions the scan considered.
 	RegionsFound int `json:"regionsFound"`
 
 	// Status How far a scan got.
 	//
-	// `complete` means the whole document was offered to recognition. `truncated` means the region cap was reached with budget to spare. `resource-limit` means the budget was spent or the caller aborted.
+	// `complete` means the whole document was offered to recognition. `resource-limit` means the budget was spent or the caller aborted.
 	Status ScanStatus `json:"status"`
 }
 
@@ -4398,9 +4386,9 @@ type ScanLimits struct {
 type ScanResponseBody struct {
 	// Limits How far a scan got, and what stopped it.
 	//
-	// A scan spends one work budget over a whole document: finding the regions a marking could occupy costs against it, and so does reading each one. A document large enough exhausts it, and a document that offers more regions than the scanner will hold is capped. Either way the answer is a shorter list of markings than the document holds, and a shorter list is indistinguishable from a clean one unless the scanner says so. For a scanner whose answer decides how a document is handled, that is the difference between "this document carries no marking" and "this document was not read to the end", so it is reported rather than inferred.
+	// A scan spends one work budget over a whole document: finding the regions a marking could occupy costs against it, and so does reading each one. A document large enough exhausts it, and then the answer is a shorter list of markings than the document holds, and a shorter list is indistinguishable from a clean one unless the scanner says so. For a scanner whose answer decides how a document is handled, that is the difference between "this document carries no marking" and "this document was not read to the end", so it is reported rather than inferred.
 	//
-	// `complete` means the whole document was offered to recognition. `resource-limit` means the budget was spent or the caller aborted, and `limitHit` names which. `truncated` means the region cap was reached with budget to spare. `regionsFound` is how many candidate regions the scan considered, which is the number that makes a zero result legible.
+	// `complete` means the whole document was offered to recognition. `resource-limit` means the budget was spent or the caller aborted, and `limitHit` names which. `regionsFound` is how many candidate regions the scan considered, which is the number that makes a zero result legible.
 	Limits ScanLimits `json:"limits"`
 
 	// Results The markings the scan found, in document order.
@@ -4449,7 +4437,7 @@ type ScanResult struct {
 
 // ScanStatus How far a scan got.
 //
-// `complete` means the whole document was offered to recognition. `truncated` means the region cap was reached with budget to spare. `resource-limit` means the budget was spent or the caller aborted.
+// `complete` means the whole document was offered to recognition. `resource-limit` means the budget was spent or the caller aborted.
 type ScanStatus string
 
 // SchemeScope One scope a scheme declares, as the scopes resource lists it.
@@ -4893,7 +4881,7 @@ type ValidateResult struct {
 	// Defined here once, and every result that reports `valid` means this, whichever operation produced it and whichever door it came through. Reading is tolerant on purpose, so the engine settles what it can. Whether the text was right as written is what `inputWasValid` and `appliedFixes` answer; no request asks the engine to settle less, so validate and process give the same `valid` for the same input, context, surface and parts.
 	Valid bool `json:"valid"`
 
-	// Warnings Advisories that do not affect `valid`, such as a deprecated concept. On a process result whose fix paths were not all proven, this carries a notice whose `ruleId` is `_fixes_unproven`, as `ProcessResult.proposedFixes` describes.
+	// Warnings Advisories that do not affect `valid`, such as a deprecated concept.
 	Warnings []Warning `json:"warnings"`
 }
 
@@ -4983,20 +4971,37 @@ type Win struct {
 // ApplicationID defines model for ApplicationId.
 type ApplicationID = string
 
+// IfNoneMatch defines model for IfNoneMatch.
+type IfNoneMatch = string
+
 // BadRequest Response body for error responses (4xx / 5xx).
 type BadRequest = ErrorResponse
 
 // Conflict Response body for error responses (4xx / 5xx).
 type Conflict = ErrorResponse
 
+// GatewayTimeout Response body for error responses (4xx / 5xx).
+type GatewayTimeout = ErrorResponse
+
 // InternalError Response body for error responses (4xx / 5xx).
 type InternalError = ErrorResponse
+
+// MethodNotAllowed Response body for error responses (4xx / 5xx).
+type MethodNotAllowed = ErrorResponse
 
 // NotFound Response body for error responses (4xx / 5xx).
 type NotFound = ErrorResponse
 
-// NotReady Response body for GET /v1/ready
-type NotReady = ReadyResponse
+// NotReady defines model for NotReady.
+type NotReady struct {
+	union json.RawMessage
+}
+
+// PayloadTooLarge Response body for error responses (4xx / 5xx).
+type PayloadTooLarge = ErrorResponse
+
+// ServiceUnavailable Response body for error responses (4xx / 5xx).
+type ServiceUnavailable = ErrorResponse
 
 // TooManyRequests Response body for 429 Too Many Requests.
 type TooManyRequests = RateLimitError
@@ -5018,6 +5023,9 @@ type CtxVersionsParams struct {
 
 // CtxDescribeParams defines parameters for CtxDescribe.
 type CtxDescribeParams struct {
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5036,12 +5044,18 @@ type CtxAccessDescribeRequirementsParams struct {
 
 // CtxAccessRulesParams defines parameters for CtxAccessRules.
 type CtxAccessRulesParams struct {
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
 
 // CtxCrosswalkDescribeParams defines parameters for CtxCrosswalkDescribe.
 type CtxCrosswalkDescribeParams struct {
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5072,6 +5086,12 @@ type CtxGuideScanParams struct {
 
 // CtxGuideViewParams defines parameters for CtxGuideView.
 type CtxGuideViewParams struct {
+	// GuideID Id of the guide to view, when the context holds more than one. Omitted, the first guide. An id the context does not hold, a blank one included, answers 404 with code `guide_not_found`; it never falls back to the first guide.
+	GuideID *string `form:"guideId,omitempty" json:"guideId,omitempty"`
+
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5080,6 +5100,9 @@ type CtxGuideViewParams struct {
 type CtxSchemeSummaryParams struct {
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
+
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
@@ -5108,6 +5131,9 @@ type CtxSchemeCategoriesParams struct {
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
 
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5126,6 +5152,9 @@ type CtxSchemeConceptsParams struct {
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
 
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5143,6 +5172,9 @@ type CtxSchemeDescribeConceptParams struct {
 
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
+
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
@@ -5171,6 +5203,9 @@ type CtxSchemeFormatsParams struct {
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
 
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5179,6 +5214,9 @@ type CtxSchemeFormatsParams struct {
 type CtxSchemeLabelPresetsParams struct {
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
+
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
@@ -5225,6 +5263,9 @@ type CtxSchemeScopesParams struct {
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
 
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5261,6 +5302,9 @@ type CtxSchemeViewParams struct {
 	// Scheme Context-local key of the scheme the request is answered in, as `GET /v1/ctx/{ctxId}/{version}` lists it. Without it the context's primary scheme answers. Any scheme the context holds may be named, a crosswalk's source or target among them. A key the context does not hold answers 404 with code `scheme_not_found`; it never falls back to the primary. Name it once: a repeated selector answers 400.
 	Scheme *string `form:"scheme,omitempty" json:"scheme,omitempty"`
 
+	// IfNoneMatch The `ETag` of an answer the caller already holds. When it still matches, the server answers 304 with no body and the held answer stands.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
@@ -5282,9 +5326,6 @@ type CtxGuideEvaluateJSONRequestBody = CtxGuideEvaluateRequestBody
 
 // CtxGuideScanJSONRequestBody defines body for CtxGuideScan for application/json ContentType.
 type CtxGuideScanJSONRequestBody = CtxGuideScanRequestBody
-
-// CtxGuideViewJSONRequestBody defines body for CtxGuideView for application/json ContentType.
-type CtxGuideViewJSONRequestBody = CtxGuideViewRequestBody
 
 // CtxSchemeAggregateJSONRequestBody defines body for CtxSchemeAggregate for application/json ContentType.
 type CtxSchemeAggregateJSONRequestBody = CtxSchemeAggregateRequestBody
@@ -5321,9 +5362,6 @@ type CtxSchemeSuggestForCategoriesJSONRequestBody = CtxSchemeSuggestForCategorie
 
 // CtxSchemeValidateJSONRequestBody defines body for CtxSchemeValidate for application/json ContentType.
 type CtxSchemeValidateJSONRequestBody = CtxSchemeValidateRequestBody
-
-// CtxSchemeViewJSONRequestBody defines body for CtxSchemeView for application/json ContentType.
-type CtxSchemeViewJSONRequestBody = CtxSchemeViewRequestBody
 
 // AsCategoryViewDefaultConcept0 returns the union data inside the CategoryView_DefaultConcept as a CategoryViewDefaultConcept0
 func (t CategoryView_DefaultConcept) AsCategoryViewDefaultConcept0() (CategoryViewDefaultConcept0, error) {
@@ -6489,6 +6527,68 @@ func (t *Win) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsReadyResponse returns the union data inside the NotReady as a ReadyResponse
+func (t NotReady) AsReadyResponse() (ReadyResponse, error) {
+	var body ReadyResponse
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromReadyResponse overwrites any union data inside the NotReady as the provided ReadyResponse
+func (t *NotReady) FromReadyResponse(v ReadyResponse) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeReadyResponse performs a merge with any union data inside the NotReady, using the provided ReadyResponse
+func (t *NotReady) MergeReadyResponse(v ReadyResponse) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsErrorResponse returns the union data inside the NotReady as a ErrorResponse
+func (t NotReady) AsErrorResponse() (ErrorResponse, error) {
+	var body ErrorResponse
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromErrorResponse overwrites any union data inside the NotReady as the provided ErrorResponse
+func (t *NotReady) FromErrorResponse(v ErrorResponse) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeErrorResponse performs a merge with any union data inside the NotReady, using the provided ErrorResponse
+func (t *NotReady) MergeErrorResponse(v ErrorResponse) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t NotReady) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *NotReady) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -6586,7 +6686,7 @@ type ClientInterface interface {
 
 	// CtxAccessCheckWithBody Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6595,7 +6695,7 @@ type ClientInterface interface {
 
 	// CtxAccessCheck Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6604,7 +6704,7 @@ type ClientInterface interface {
 
 	// CtxAccessDescribeRequirementsWithBody Describe access requirements for a target in a context
 	//
-	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6613,7 +6713,7 @@ type ClientInterface interface {
 
 	// CtxAccessDescribeRequirements Describe access requirements for a target in a context
 	//
-	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6654,7 +6754,7 @@ type ClientInterface interface {
 
 	// CtxDocumentAuditWithBody Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6663,7 +6763,7 @@ type ClientInterface interface {
 
 	// CtxDocumentAudit Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6690,7 +6790,7 @@ type ClientInterface interface {
 
 	// CtxGuideScanWithBody Scan text against context guides
 	//
-	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6699,30 +6799,19 @@ type ClientInterface interface {
 
 	// CtxGuideScan Scan text against context guides
 	//
-	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/scan (the `CtxGuideScan` operationId).
 	CtxGuideScan(ctx context.Context, ctxID string, version string, params *CtxGuideScanParams, body CtxGuideScanJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CtxGuideViewWithBody Build guide structural view in a context
-	//
-	// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-	CtxGuideViewWithBody(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// CtxGuideView Build guide structural view in a context
 	//
-	// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
+	// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Name a guide with the `guideId` query parameter when the context has more than one; without it the first guide answers.
 	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-	CtxGuideView(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, body CtxGuideViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
+	CtxGuideView(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CtxSchemeSummary Get the scheme summary in a context
 	//
@@ -6733,7 +6822,7 @@ type ClientInterface interface {
 
 	// CtxSchemeAggregateWithBody Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6742,7 +6831,7 @@ type ClientInterface interface {
 
 	// CtxSchemeAggregate Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6776,7 +6865,7 @@ type ClientInterface interface {
 
 	// CtxSchemeCheckCoverageWithBody Check marking coverage in a context
 	//
-	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6785,7 +6874,7 @@ type ClientInterface interface {
 
 	// CtxSchemeCheckCoverage Check marking coverage in a context
 	//
-	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6826,7 +6915,7 @@ type ClientInterface interface {
 
 	// CtxSchemeExplainWithBody Explain how a marking is processed in a context
 	//
-	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6835,7 +6924,7 @@ type ClientInterface interface {
 
 	// CtxSchemeExplain Explain how a marking is processed in a context
 	//
-	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6876,7 +6965,7 @@ type ClientInterface interface {
 
 	// CtxSchemeProcessWithBody Process a marking in a context
 	//
-	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6885,7 +6974,7 @@ type ClientInterface interface {
 
 	// CtxSchemeProcess Process a marking in a context
 	//
-	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6912,7 +7001,7 @@ type ClientInterface interface {
 
 	// CtxSchemeScanWithBody Scan text for markings in a context
 	//
-	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6921,7 +7010,7 @@ type ClientInterface interface {
 
 	// CtxSchemeScan Scan text for markings in a context
 	//
-	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6973,7 +7062,7 @@ type ClientInterface interface {
 
 	// CtxSchemeValidateWithBody Validate a marking in a context
 	//
-	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6982,30 +7071,19 @@ type ClientInterface interface {
 
 	// CtxSchemeValidate Validate a marking in a context
 	//
-	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/validate (the `CtxSchemeValidate` operationId).
 	CtxSchemeValidate(ctx context.Context, ctxID string, version string, params *CtxSchemeValidateParams, body CtxSchemeValidateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CtxSchemeViewWithBody Build scheme structural view in a context
-	//
-	// Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-	CtxSchemeViewWithBody(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// CtxSchemeView Build scheme structural view in a context
 	//
 	// Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-	CtxSchemeView(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, body CtxSchemeViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
+	CtxSchemeView(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHealth Health check
 	//
@@ -7075,7 +7153,7 @@ func (c *Client) CtxDescribe(ctx context.Context, ctxID string, version string, 
 
 // CtxAccessCheckWithBody Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7094,7 +7172,7 @@ func (c *Client) CtxAccessCheckWithBody(ctx context.Context, ctxID string, versi
 
 // CtxAccessCheck Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7113,7 +7191,7 @@ func (c *Client) CtxAccessCheck(ctx context.Context, ctxID string, version strin
 
 // CtxAccessDescribeRequirementsWithBody Describe access requirements for a target in a context
 //
-// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7132,7 +7210,7 @@ func (c *Client) CtxAccessDescribeRequirementsWithBody(ctx context.Context, ctxI
 
 // CtxAccessDescribeRequirements Describe access requirements for a target in a context
 //
-// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7223,7 +7301,7 @@ func (c *Client) CtxCrosswalkTranslate(ctx context.Context, ctxID string, versio
 
 // CtxDocumentAuditWithBody Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7242,7 +7320,7 @@ func (c *Client) CtxDocumentAuditWithBody(ctx context.Context, ctxID string, ver
 
 // CtxDocumentAudit Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7299,7 +7377,7 @@ func (c *Client) CtxGuideEvaluate(ctx context.Context, ctxID string, version str
 
 // CtxGuideScanWithBody Scan text against context guides
 //
-// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7318,7 +7396,7 @@ func (c *Client) CtxGuideScanWithBody(ctx context.Context, ctxID string, version
 
 // CtxGuideScan Scan text against context guides
 //
-// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7335,34 +7413,13 @@ func (c *Client) CtxGuideScan(ctx context.Context, ctxID string, version string,
 	return c.Client.Do(req)
 }
 
-// CtxGuideViewWithBody Build guide structural view in a context
-//
-// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-func (c *Client) CtxGuideViewWithBody(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCtxGuideViewRequestWithBody(c.Server, ctxID, version, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // CtxGuideView Build guide structural view in a context
 //
-// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
+// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Name a guide with the `guideId` query parameter when the context has more than one; without it the first guide answers.
 //
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-func (c *Client) CtxGuideView(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, body CtxGuideViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCtxGuideViewRequest(c.Server, ctxID, version, params, body)
+// Corresponds with GET /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
+func (c *Client) CtxGuideView(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCtxGuideViewRequest(c.Server, ctxID, version, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7392,7 +7449,7 @@ func (c *Client) CtxSchemeSummary(ctx context.Context, ctxID string, version str
 
 // CtxSchemeAggregateWithBody Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7411,7 +7468,7 @@ func (c *Client) CtxSchemeAggregateWithBody(ctx context.Context, ctxID string, v
 
 // CtxSchemeAggregate Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7485,7 +7542,7 @@ func (c *Client) CtxSchemeCategories(ctx context.Context, ctxID string, version 
 
 // CtxSchemeCheckCoverageWithBody Check marking coverage in a context
 //
-// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7504,7 +7561,7 @@ func (c *Client) CtxSchemeCheckCoverageWithBody(ctx context.Context, ctxID strin
 
 // CtxSchemeCheckCoverage Check marking coverage in a context
 //
-// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7595,7 +7652,7 @@ func (c *Client) CtxSchemeDiff(ctx context.Context, ctxID string, version string
 
 // CtxSchemeExplainWithBody Explain how a marking is processed in a context
 //
-// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7614,7 +7671,7 @@ func (c *Client) CtxSchemeExplainWithBody(ctx context.Context, ctxID string, ver
 
 // CtxSchemeExplain Explain how a marking is processed in a context
 //
-// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7705,7 +7762,7 @@ func (c *Client) CtxSchemeNotices(ctx context.Context, ctxID string, version str
 
 // CtxSchemeProcessWithBody Process a marking in a context
 //
-// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7724,7 +7781,7 @@ func (c *Client) CtxSchemeProcessWithBody(ctx context.Context, ctxID string, ver
 
 // CtxSchemeProcess Process a marking in a context
 //
-// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7781,7 +7838,7 @@ func (c *Client) CtxSchemeRender(ctx context.Context, ctxID string, version stri
 
 // CtxSchemeScanWithBody Scan text for markings in a context
 //
-// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7800,7 +7857,7 @@ func (c *Client) CtxSchemeScanWithBody(ctx context.Context, ctxID string, versio
 
 // CtxSchemeScan Scan text for markings in a context
 //
-// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7912,7 +7969,7 @@ func (c *Client) CtxSchemeSuggestForCategories(ctx context.Context, ctxID string
 
 // CtxSchemeValidateWithBody Validate a marking in a context
 //
-// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7931,7 +7988,7 @@ func (c *Client) CtxSchemeValidateWithBody(ctx context.Context, ctxID string, ve
 
 // CtxSchemeValidate Validate a marking in a context
 //
-// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7948,34 +8005,13 @@ func (c *Client) CtxSchemeValidate(ctx context.Context, ctxID string, version st
 	return c.Client.Do(req)
 }
 
-// CtxSchemeViewWithBody Build scheme structural view in a context
-//
-// Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-func (c *Client) CtxSchemeViewWithBody(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCtxSchemeViewRequestWithBody(c.Server, ctxID, version, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // CtxSchemeView Build scheme structural view in a context
 //
 // Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-func (c *Client) CtxSchemeView(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, body CtxSchemeViewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCtxSchemeViewRequest(c.Server, ctxID, version, params, body)
+// Corresponds with GET /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
+func (c *Client) CtxSchemeView(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCtxSchemeViewRequest(c.Server, ctxID, version, params)
 	if err != nil {
 		return nil, err
 	}
@@ -8151,15 +8187,26 @@ func NewCtxDescribeRequest(server string, ctxID string, version string, params *
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -8345,15 +8392,26 @@ func NewCtxAccessRulesRequest(server string, ctxID string, version string, param
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -8401,15 +8459,26 @@ func NewCtxCrosswalkDescribeRequest(server string, ctxID string, version string,
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -8693,19 +8762,8 @@ func NewCtxGuideScanRequestWithBody(server string, ctxID string, version string,
 	return req, nil
 }
 
-// NewCtxGuideViewRequest calls the generic CtxGuideView builder with application/json body
-func NewCtxGuideViewRequest(server string, ctxID string, version string, params *CtxGuideViewParams, body CtxGuideViewJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCtxGuideViewRequestWithBody(server, ctxID, version, params, "application/json", bodyReader)
-}
-
-// NewCtxGuideViewRequestWithBody constructs an http.Request for the CtxGuideView method, with any body, and a specified content type
-func NewCtxGuideViewRequestWithBody(server string, ctxID string, version string, params *CtxGuideViewParams, contentType string, body io.Reader) (*http.Request, error) {
+// NewCtxGuideViewRequest constructs an http.Request for the CtxGuideView method
+func NewCtxGuideViewRequest(server string, ctxID string, version string, params *CtxGuideViewParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -8737,24 +8795,60 @@ func NewCtxGuideViewRequestWithBody(server string, ctxID string, version string,
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.GuideID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "guideId", *params.GuideID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
 
-	req.Header.Add("Content-Type", contentType)
-
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -8829,15 +8923,26 @@ func NewCtxSchemeSummaryRequest(server string, ctxID string, version string, par
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -9104,15 +9209,26 @@ func NewCtxSchemeCategoriesRequest(server string, ctxID string, version string, 
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -9283,15 +9399,26 @@ func NewCtxSchemeConceptsRequest(server string, ctxID string, version string, pa
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -9394,15 +9521,26 @@ func NewCtxSchemeDescribeConceptRequest(server string, ctxID string, version str
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -9669,15 +9807,26 @@ func NewCtxSchemeFormatsRequest(server string, ctxID string, version string, par
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -9752,15 +9901,26 @@ func NewCtxSchemeLabelPresetsRequest(server string, ctxID string, version string
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -10219,15 +10379,26 @@ func NewCtxSchemeScopesRequest(server string, ctxID string, version string, para
 
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -10523,19 +10694,8 @@ func NewCtxSchemeValidateRequestWithBody(server string, ctxID string, version st
 	return req, nil
 }
 
-// NewCtxSchemeViewRequest calls the generic CtxSchemeView builder with application/json body
-func NewCtxSchemeViewRequest(server string, ctxID string, version string, params *CtxSchemeViewParams, body CtxSchemeViewJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCtxSchemeViewRequestWithBody(server, ctxID, version, params, "application/json", bodyReader)
-}
-
-// NewCtxSchemeViewRequestWithBody constructs an http.Request for the CtxSchemeView method, with any body, and a specified content type
-func NewCtxSchemeViewRequestWithBody(server string, ctxID string, version string, params *CtxSchemeViewParams, contentType string, body io.Reader) (*http.Request, error) {
+// NewCtxSchemeViewRequest constructs an http.Request for the CtxSchemeView method
+func NewCtxSchemeViewRequest(server string, ctxID string, version string, params *CtxSchemeViewParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -10594,24 +10754,33 @@ func NewCtxSchemeViewRequestWithBody(server string, ctxID string, version string
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
 
-	req.Header.Add("Content-Type", contentType)
-
 	if params != nil {
 
-		if params.XEzclassifyApplicationID != nil {
+		if params.IfNoneMatch != nil {
 			var headerParam0 string
 
-			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 			if err != nil {
 				return nil, err
 			}
 
-			req.Header.Set("x-ezclassify-application-id", headerParam0)
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
 	}
@@ -10746,7 +10915,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessCheckWithBodyWithResponse Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10755,7 +10924,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessCheckWithResponse Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10764,7 +10933,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessDescribeRequirementsWithBodyWithResponse Describe access requirements for a target in a context
 	//
-	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10773,7 +10942,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessDescribeRequirementsWithResponse Describe access requirements for a target in a context
 	//
-	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+	// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10818,7 +10987,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentAuditWithBodyWithResponse Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10827,7 +10996,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentAuditWithResponse Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10854,7 +11023,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxGuideScanWithBodyWithResponse Scan text against context guides
 	//
-	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10863,30 +11032,21 @@ type ClientWithResponsesInterface interface {
 
 	// CtxGuideScanWithResponse Scan text against context guides
 	//
-	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+	// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/scan (the `CtxGuideScan` operationId).
 	CtxGuideScanWithResponse(ctx context.Context, ctxID string, version string, params *CtxGuideScanParams, body CtxGuideScanJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxGuideScanHTTP, error)
 
-	// CtxGuideViewWithBodyWithResponse Build guide structural view in a context
-	//
-	// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-	CtxGuideViewWithBodyWithResponse(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CtxGuideViewHTTP, error)
-
 	// CtxGuideViewWithResponse Build guide structural view in a context
 	//
-	// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
+	// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Name a guide with the `guideId` query parameter when the context has more than one; without it the first guide answers.
 	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-	CtxGuideViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, body CtxGuideViewJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxGuideViewHTTP, error)
+	// Corresponds with GET /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
+	CtxGuideViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, reqEditors ...RequestEditorFn) (*CtxGuideViewHTTP, error)
 
 	// CtxSchemeSummaryWithResponse Get the scheme summary in a context
 	//
@@ -10899,7 +11059,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeAggregateWithBodyWithResponse Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10908,7 +11068,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeAggregateWithResponse Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10944,7 +11104,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeCheckCoverageWithBodyWithResponse Check marking coverage in a context
 	//
-	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10953,7 +11113,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeCheckCoverageWithResponse Check marking coverage in a context
 	//
-	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+	// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10998,7 +11158,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeExplainWithBodyWithResponse Explain how a marking is processed in a context
 	//
-	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11007,7 +11167,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeExplainWithResponse Explain how a marking is processed in a context
 	//
-	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11052,7 +11212,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeProcessWithBodyWithResponse Process a marking in a context
 	//
-	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11061,7 +11221,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeProcessWithResponse Process a marking in a context
 	//
-	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11088,7 +11248,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeScanWithBodyWithResponse Scan text for markings in a context
 	//
-	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11097,7 +11257,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeScanWithResponse Scan text for markings in a context
 	//
-	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+	// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11151,7 +11311,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeValidateWithBodyWithResponse Validate a marking in a context
 	//
-	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11160,30 +11320,21 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeValidateWithResponse Validate a marking in a context
 	//
-	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/validate (the `CtxSchemeValidate` operationId).
 	CtxSchemeValidateWithResponse(ctx context.Context, ctxID string, version string, params *CtxSchemeValidateParams, body CtxSchemeValidateJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxSchemeValidateHTTP, error)
 
-	// CtxSchemeViewWithBodyWithResponse Build scheme structural view in a context
-	//
-	// Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-	CtxSchemeViewWithBodyWithResponse(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CtxSchemeViewHTTP, error)
-
 	// CtxSchemeViewWithResponse Build scheme structural view in a context
 	//
 	// Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-	CtxSchemeViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, body CtxSchemeViewJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxSchemeViewHTTP, error)
+	// Corresponds with GET /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
+	CtxSchemeViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, reqEditors ...RequestEditorFn) (*CtxSchemeViewHTTP, error)
 
 	// GetHealthWithResponse Health check
 	//
@@ -11204,12 +11355,22 @@ type ClientWithResponsesInterface interface {
 	GetReadyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetReadyHTTP, error)
 }
 
+// CtxListHTTP405Headers the declared response headers of an HTTP 405 response for CtxList
+type CtxListHTTP405Headers struct {
+	Allow *string
+}
+
 // CtxListHTTP429Headers the declared response headers of an HTTP 429 response for CtxList
 type CtxListHTTP429Headers struct {
 	RetryAfter          *int
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxListHTTP503Headers the declared response headers of an HTTP 503 response for CtxList
+type CtxListHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxListHTTP struct {
@@ -11221,12 +11382,22 @@ type CtxListHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxListHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxListHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxListHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11244,6 +11415,11 @@ func (r CtxListHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxListHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxListHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -11252,6 +11428,16 @@ func (r CtxListHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxListHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxListHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxListHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11283,12 +11469,22 @@ func (r CtxListHTTP) ContentType() string {
 	return ""
 }
 
+// CtxVersionsHTTP405Headers the declared response headers of an HTTP 405 response for CtxVersions
+type CtxVersionsHTTP405Headers struct {
+	Allow *string
+}
+
 // CtxVersionsHTTP429Headers the declared response headers of an HTTP 429 response for CtxVersions
 type CtxVersionsHTTP429Headers struct {
 	RetryAfter          *int
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxVersionsHTTP503Headers the declared response headers of an HTTP 503 response for CtxVersions
+type CtxVersionsHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxVersionsHTTP struct {
@@ -11300,12 +11496,22 @@ type CtxVersionsHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxVersionsHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxVersionsHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxVersionsHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11323,6 +11529,11 @@ func (r CtxVersionsHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxVersionsHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxVersionsHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -11331,6 +11542,16 @@ func (r CtxVersionsHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxVersionsHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxVersionsHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxVersionsHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11364,7 +11585,25 @@ func (r CtxVersionsHTTP) ContentType() string {
 
 // CtxDescribeHTTP200Headers the declared response headers of an HTTP 200 response for CtxDescribe
 type CtxDescribeHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxDescribeHTTP304Headers the declared response headers of an HTTP 304 response for CtxDescribe
+type CtxDescribeHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxDescribeHTTP405Headers the declared response headers of an HTTP 405 response for CtxDescribe
+type CtxDescribeHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxDescribeHTTP429Headers the declared response headers of an HTTP 429 response for CtxDescribe
@@ -11373,6 +11612,11 @@ type CtxDescribeHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxDescribeHTTP503Headers the declared response headers of an HTTP 503 response for CtxDescribe
+type CtxDescribeHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxDescribeHTTP struct {
@@ -11384,14 +11628,26 @@ type CtxDescribeHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxDescribeHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxDescribeHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxDescribeHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxDescribeHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxDescribeHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11409,6 +11665,11 @@ func (r CtxDescribeHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxDescribeHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxDescribeHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -11417,6 +11678,16 @@ func (r CtxDescribeHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxDescribeHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxDescribeHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxDescribeHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11450,7 +11721,13 @@ func (r CtxDescribeHTTP) ContentType() string {
 
 // CtxAccessCheckHTTP200Headers the declared response headers of an HTTP 200 response for CtxAccessCheck
 type CtxAccessCheckHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxAccessCheckHTTP405Headers the declared response headers of an HTTP 405 response for CtxAccessCheck
+type CtxAccessCheckHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxAccessCheckHTTP429Headers the declared response headers of an HTTP 429 response for CtxAccessCheck
@@ -11459,6 +11736,11 @@ type CtxAccessCheckHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxAccessCheckHTTP503Headers the declared response headers of an HTTP 503 response for CtxAccessCheck
+type CtxAccessCheckHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxAccessCheckHTTP struct {
@@ -11470,16 +11752,28 @@ type CtxAccessCheckHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *UnprocessableEntity
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxAccessCheckHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxAccessCheckHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxAccessCheckHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxAccessCheckHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11497,6 +11791,16 @@ func (r CtxAccessCheckHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxAccessCheckHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxAccessCheckHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CtxAccessCheckHTTP) GetJSON422() *UnprocessableEntity {
 	return r.JSON422
@@ -11510,6 +11814,16 @@ func (r CtxAccessCheckHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxAccessCheckHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxAccessCheckHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxAccessCheckHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11543,7 +11857,13 @@ func (r CtxAccessCheckHTTP) ContentType() string {
 
 // CtxAccessDescribeRequirementsHTTP200Headers the declared response headers of an HTTP 200 response for CtxAccessDescribeRequirements
 type CtxAccessDescribeRequirementsHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxAccessDescribeRequirementsHTTP405Headers the declared response headers of an HTTP 405 response for CtxAccessDescribeRequirements
+type CtxAccessDescribeRequirementsHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxAccessDescribeRequirementsHTTP429Headers the declared response headers of an HTTP 429 response for CtxAccessDescribeRequirements
@@ -11552,6 +11872,11 @@ type CtxAccessDescribeRequirementsHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxAccessDescribeRequirementsHTTP503Headers the declared response headers of an HTTP 503 response for CtxAccessDescribeRequirements
+type CtxAccessDescribeRequirementsHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxAccessDescribeRequirementsHTTP struct {
@@ -11563,16 +11888,28 @@ type CtxAccessDescribeRequirementsHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *UnprocessableEntity
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxAccessDescribeRequirementsHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxAccessDescribeRequirementsHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxAccessDescribeRequirementsHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxAccessDescribeRequirementsHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11590,6 +11927,16 @@ func (r CtxAccessDescribeRequirementsHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxAccessDescribeRequirementsHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxAccessDescribeRequirementsHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CtxAccessDescribeRequirementsHTTP) GetJSON422() *UnprocessableEntity {
 	return r.JSON422
@@ -11603,6 +11950,16 @@ func (r CtxAccessDescribeRequirementsHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxAccessDescribeRequirementsHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxAccessDescribeRequirementsHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxAccessDescribeRequirementsHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11636,7 +11993,25 @@ func (r CtxAccessDescribeRequirementsHTTP) ContentType() string {
 
 // CtxAccessRulesHTTP200Headers the declared response headers of an HTTP 200 response for CtxAccessRules
 type CtxAccessRulesHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxAccessRulesHTTP304Headers the declared response headers of an HTTP 304 response for CtxAccessRules
+type CtxAccessRulesHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxAccessRulesHTTP405Headers the declared response headers of an HTTP 405 response for CtxAccessRules
+type CtxAccessRulesHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxAccessRulesHTTP429Headers the declared response headers of an HTTP 429 response for CtxAccessRules
@@ -11645,6 +12020,11 @@ type CtxAccessRulesHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxAccessRulesHTTP503Headers the declared response headers of an HTTP 503 response for CtxAccessRules
+type CtxAccessRulesHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxAccessRulesHTTP struct {
@@ -11656,16 +12036,28 @@ type CtxAccessRulesHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *UnprocessableEntity
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxAccessRulesHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxAccessRulesHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxAccessRulesHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxAccessRulesHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxAccessRulesHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11683,6 +12075,11 @@ func (r CtxAccessRulesHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxAccessRulesHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CtxAccessRulesHTTP) GetJSON422() *UnprocessableEntity {
 	return r.JSON422
@@ -11696,6 +12093,16 @@ func (r CtxAccessRulesHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxAccessRulesHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxAccessRulesHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxAccessRulesHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11729,7 +12136,25 @@ func (r CtxAccessRulesHTTP) ContentType() string {
 
 // CtxCrosswalkDescribeHTTP200Headers the declared response headers of an HTTP 200 response for CtxCrosswalkDescribe
 type CtxCrosswalkDescribeHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxCrosswalkDescribeHTTP304Headers the declared response headers of an HTTP 304 response for CtxCrosswalkDescribe
+type CtxCrosswalkDescribeHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxCrosswalkDescribeHTTP405Headers the declared response headers of an HTTP 405 response for CtxCrosswalkDescribe
+type CtxCrosswalkDescribeHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxCrosswalkDescribeHTTP429Headers the declared response headers of an HTTP 429 response for CtxCrosswalkDescribe
@@ -11738,6 +12163,11 @@ type CtxCrosswalkDescribeHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxCrosswalkDescribeHTTP503Headers the declared response headers of an HTTP 503 response for CtxCrosswalkDescribe
+type CtxCrosswalkDescribeHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxCrosswalkDescribeHTTP struct {
@@ -11749,14 +12179,26 @@ type CtxCrosswalkDescribeHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxCrosswalkDescribeHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxCrosswalkDescribeHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxCrosswalkDescribeHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxCrosswalkDescribeHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxCrosswalkDescribeHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11774,6 +12216,11 @@ func (r CtxCrosswalkDescribeHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxCrosswalkDescribeHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxCrosswalkDescribeHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -11782,6 +12229,16 @@ func (r CtxCrosswalkDescribeHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxCrosswalkDescribeHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxCrosswalkDescribeHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxCrosswalkDescribeHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11815,7 +12272,13 @@ func (r CtxCrosswalkDescribeHTTP) ContentType() string {
 
 // CtxCrosswalkTranslateHTTP200Headers the declared response headers of an HTTP 200 response for CtxCrosswalkTranslate
 type CtxCrosswalkTranslateHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxCrosswalkTranslateHTTP405Headers the declared response headers of an HTTP 405 response for CtxCrosswalkTranslate
+type CtxCrosswalkTranslateHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxCrosswalkTranslateHTTP429Headers the declared response headers of an HTTP 429 response for CtxCrosswalkTranslate
@@ -11824,6 +12287,11 @@ type CtxCrosswalkTranslateHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxCrosswalkTranslateHTTP503Headers the declared response headers of an HTTP 503 response for CtxCrosswalkTranslate
+type CtxCrosswalkTranslateHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxCrosswalkTranslateHTTP struct {
@@ -11835,16 +12303,28 @@ type CtxCrosswalkTranslateHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *UnprocessableEntity
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxCrosswalkTranslateHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxCrosswalkTranslateHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxCrosswalkTranslateHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxCrosswalkTranslateHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11862,6 +12342,16 @@ func (r CtxCrosswalkTranslateHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxCrosswalkTranslateHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxCrosswalkTranslateHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CtxCrosswalkTranslateHTTP) GetJSON422() *UnprocessableEntity {
 	return r.JSON422
@@ -11875,6 +12365,16 @@ func (r CtxCrosswalkTranslateHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxCrosswalkTranslateHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxCrosswalkTranslateHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxCrosswalkTranslateHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -11908,7 +12408,13 @@ func (r CtxCrosswalkTranslateHTTP) ContentType() string {
 
 // CtxDocumentAuditHTTP200Headers the declared response headers of an HTTP 200 response for CtxDocumentAudit
 type CtxDocumentAuditHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxDocumentAuditHTTP405Headers the declared response headers of an HTTP 405 response for CtxDocumentAudit
+type CtxDocumentAuditHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxDocumentAuditHTTP429Headers the declared response headers of an HTTP 429 response for CtxDocumentAudit
@@ -11917,6 +12423,11 @@ type CtxDocumentAuditHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxDocumentAuditHTTP503Headers the declared response headers of an HTTP 503 response for CtxDocumentAudit
+type CtxDocumentAuditHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxDocumentAuditHTTP struct {
@@ -11928,16 +12439,28 @@ type CtxDocumentAuditHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Conflict
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxDocumentAuditHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxDocumentAuditHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxDocumentAuditHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxDocumentAuditHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -11955,9 +12478,19 @@ func (r CtxDocumentAuditHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxDocumentAuditHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r CtxDocumentAuditHTTP) GetJSON409() *Conflict {
 	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxDocumentAuditHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -11968,6 +12501,16 @@ func (r CtxDocumentAuditHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxDocumentAuditHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxDocumentAuditHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxDocumentAuditHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12001,7 +12544,13 @@ func (r CtxDocumentAuditHTTP) ContentType() string {
 
 // CtxGuideEvaluateHTTP200Headers the declared response headers of an HTTP 200 response for CtxGuideEvaluate
 type CtxGuideEvaluateHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxGuideEvaluateHTTP405Headers the declared response headers of an HTTP 405 response for CtxGuideEvaluate
+type CtxGuideEvaluateHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxGuideEvaluateHTTP429Headers the declared response headers of an HTTP 429 response for CtxGuideEvaluate
@@ -12010,6 +12559,11 @@ type CtxGuideEvaluateHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxGuideEvaluateHTTP503Headers the declared response headers of an HTTP 503 response for CtxGuideEvaluate
+type CtxGuideEvaluateHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxGuideEvaluateHTTP struct {
@@ -12021,16 +12575,28 @@ type CtxGuideEvaluateHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *UnprocessableEntity
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxGuideEvaluateHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxGuideEvaluateHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxGuideEvaluateHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxGuideEvaluateHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12048,6 +12614,16 @@ func (r CtxGuideEvaluateHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxGuideEvaluateHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxGuideEvaluateHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CtxGuideEvaluateHTTP) GetJSON422() *UnprocessableEntity {
 	return r.JSON422
@@ -12061,6 +12637,16 @@ func (r CtxGuideEvaluateHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxGuideEvaluateHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxGuideEvaluateHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxGuideEvaluateHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12094,7 +12680,13 @@ func (r CtxGuideEvaluateHTTP) ContentType() string {
 
 // CtxGuideScanHTTP200Headers the declared response headers of an HTTP 200 response for CtxGuideScan
 type CtxGuideScanHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxGuideScanHTTP405Headers the declared response headers of an HTTP 405 response for CtxGuideScan
+type CtxGuideScanHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxGuideScanHTTP429Headers the declared response headers of an HTTP 429 response for CtxGuideScan
@@ -12103,6 +12695,11 @@ type CtxGuideScanHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxGuideScanHTTP503Headers the declared response headers of an HTTP 503 response for CtxGuideScan
+type CtxGuideScanHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxGuideScanHTTP struct {
@@ -12114,16 +12711,28 @@ type CtxGuideScanHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *UnprocessableEntity
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxGuideScanHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxGuideScanHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxGuideScanHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxGuideScanHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12141,6 +12750,16 @@ func (r CtxGuideScanHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxGuideScanHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxGuideScanHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CtxGuideScanHTTP) GetJSON422() *UnprocessableEntity {
 	return r.JSON422
@@ -12154,6 +12773,16 @@ func (r CtxGuideScanHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxGuideScanHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxGuideScanHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxGuideScanHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12187,7 +12816,25 @@ func (r CtxGuideScanHTTP) ContentType() string {
 
 // CtxGuideViewHTTP200Headers the declared response headers of an HTTP 200 response for CtxGuideView
 type CtxGuideViewHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxGuideViewHTTP304Headers the declared response headers of an HTTP 304 response for CtxGuideView
+type CtxGuideViewHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxGuideViewHTTP405Headers the declared response headers of an HTTP 405 response for CtxGuideView
+type CtxGuideViewHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxGuideViewHTTP429Headers the declared response headers of an HTTP 429 response for CtxGuideView
@@ -12196,6 +12843,11 @@ type CtxGuideViewHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxGuideViewHTTP503Headers the declared response headers of an HTTP 503 response for CtxGuideView
+type CtxGuideViewHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxGuideViewHTTP struct {
@@ -12207,16 +12859,28 @@ type CtxGuideViewHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *UnprocessableEntity
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxGuideViewHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxGuideViewHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxGuideViewHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxGuideViewHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxGuideViewHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12234,6 +12898,11 @@ func (r CtxGuideViewHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxGuideViewHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
 func (r CtxGuideViewHTTP) GetJSON422() *UnprocessableEntity {
 	return r.JSON422
@@ -12247,6 +12916,16 @@ func (r CtxGuideViewHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxGuideViewHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxGuideViewHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxGuideViewHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12280,7 +12959,25 @@ func (r CtxGuideViewHTTP) ContentType() string {
 
 // CtxSchemeSummaryHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeSummary
 type CtxSchemeSummaryHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeSummaryHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeSummary
+type CtxSchemeSummaryHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeSummaryHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeSummary
+type CtxSchemeSummaryHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeSummaryHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeSummary
@@ -12289,6 +12986,11 @@ type CtxSchemeSummaryHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeSummaryHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeSummary
+type CtxSchemeSummaryHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeSummaryHTTP struct {
@@ -12300,14 +13002,26 @@ type CtxSchemeSummaryHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeSummaryHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeSummaryHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeSummaryHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeSummaryHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeSummaryHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12325,6 +13039,11 @@ func (r CtxSchemeSummaryHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeSummaryHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeSummaryHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12333,6 +13052,16 @@ func (r CtxSchemeSummaryHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeSummaryHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeSummaryHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeSummaryHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12366,7 +13095,13 @@ func (r CtxSchemeSummaryHTTP) ContentType() string {
 
 // CtxSchemeAggregateHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeAggregate
 type CtxSchemeAggregateHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeAggregateHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeAggregate
+type CtxSchemeAggregateHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeAggregateHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeAggregate
@@ -12375,6 +13110,11 @@ type CtxSchemeAggregateHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeAggregateHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeAggregate
+type CtxSchemeAggregateHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeAggregateHTTP struct {
@@ -12386,14 +13126,26 @@ type CtxSchemeAggregateHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeAggregateHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeAggregateHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeAggregateHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeAggregateHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12411,6 +13163,16 @@ func (r CtxSchemeAggregateHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeAggregateHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeAggregateHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeAggregateHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12419,6 +13181,16 @@ func (r CtxSchemeAggregateHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeAggregateHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeAggregateHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeAggregateHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12452,7 +13224,13 @@ func (r CtxSchemeAggregateHTTP) ContentType() string {
 
 // CtxSchemeApplyPresetHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeApplyPreset
 type CtxSchemeApplyPresetHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeApplyPresetHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeApplyPreset
+type CtxSchemeApplyPresetHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeApplyPresetHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeApplyPreset
@@ -12461,6 +13239,11 @@ type CtxSchemeApplyPresetHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeApplyPresetHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeApplyPreset
+type CtxSchemeApplyPresetHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeApplyPresetHTTP struct {
@@ -12472,14 +13255,26 @@ type CtxSchemeApplyPresetHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeApplyPresetHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeApplyPresetHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeApplyPresetHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeApplyPresetHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12497,6 +13292,16 @@ func (r CtxSchemeApplyPresetHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeApplyPresetHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeApplyPresetHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeApplyPresetHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12505,6 +13310,16 @@ func (r CtxSchemeApplyPresetHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeApplyPresetHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeApplyPresetHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeApplyPresetHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12538,7 +13353,25 @@ func (r CtxSchemeApplyPresetHTTP) ContentType() string {
 
 // CtxSchemeCategoriesHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeCategories
 type CtxSchemeCategoriesHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeCategoriesHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeCategories
+type CtxSchemeCategoriesHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeCategoriesHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeCategories
+type CtxSchemeCategoriesHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeCategoriesHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeCategories
@@ -12547,6 +13380,11 @@ type CtxSchemeCategoriesHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeCategoriesHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeCategories
+type CtxSchemeCategoriesHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeCategoriesHTTP struct {
@@ -12558,14 +13396,26 @@ type CtxSchemeCategoriesHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeCategoriesHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeCategoriesHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeCategoriesHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeCategoriesHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeCategoriesHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12583,6 +13433,11 @@ func (r CtxSchemeCategoriesHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeCategoriesHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeCategoriesHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12591,6 +13446,16 @@ func (r CtxSchemeCategoriesHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeCategoriesHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeCategoriesHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeCategoriesHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12624,7 +13489,13 @@ func (r CtxSchemeCategoriesHTTP) ContentType() string {
 
 // CtxSchemeCheckCoverageHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeCheckCoverage
 type CtxSchemeCheckCoverageHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeCheckCoverageHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeCheckCoverage
+type CtxSchemeCheckCoverageHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeCheckCoverageHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeCheckCoverage
@@ -12633,6 +13504,11 @@ type CtxSchemeCheckCoverageHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeCheckCoverageHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeCheckCoverage
+type CtxSchemeCheckCoverageHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeCheckCoverageHTTP struct {
@@ -12644,14 +13520,26 @@ type CtxSchemeCheckCoverageHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeCheckCoverageHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeCheckCoverageHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeCheckCoverageHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeCheckCoverageHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12669,6 +13557,16 @@ func (r CtxSchemeCheckCoverageHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeCheckCoverageHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeCheckCoverageHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeCheckCoverageHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12677,6 +13575,16 @@ func (r CtxSchemeCheckCoverageHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeCheckCoverageHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeCheckCoverageHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeCheckCoverageHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12710,7 +13618,25 @@ func (r CtxSchemeCheckCoverageHTTP) ContentType() string {
 
 // CtxSchemeConceptsHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeConcepts
 type CtxSchemeConceptsHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeConceptsHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeConcepts
+type CtxSchemeConceptsHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeConceptsHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeConcepts
+type CtxSchemeConceptsHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeConceptsHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeConcepts
@@ -12719,6 +13645,11 @@ type CtxSchemeConceptsHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeConceptsHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeConcepts
+type CtxSchemeConceptsHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeConceptsHTTP struct {
@@ -12730,14 +13661,26 @@ type CtxSchemeConceptsHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeConceptsHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeConceptsHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeConceptsHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeConceptsHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeConceptsHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12755,6 +13698,11 @@ func (r CtxSchemeConceptsHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeConceptsHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeConceptsHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12763,6 +13711,16 @@ func (r CtxSchemeConceptsHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeConceptsHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeConceptsHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeConceptsHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12796,7 +13754,25 @@ func (r CtxSchemeConceptsHTTP) ContentType() string {
 
 // CtxSchemeDescribeConceptHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeDescribeConcept
 type CtxSchemeDescribeConceptHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeDescribeConceptHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeDescribeConcept
+type CtxSchemeDescribeConceptHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeDescribeConceptHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeDescribeConcept
+type CtxSchemeDescribeConceptHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeDescribeConceptHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeDescribeConcept
@@ -12805,6 +13781,11 @@ type CtxSchemeDescribeConceptHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeDescribeConceptHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeDescribeConcept
+type CtxSchemeDescribeConceptHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeDescribeConceptHTTP struct {
@@ -12816,14 +13797,28 @@ type CtxSchemeDescribeConceptHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeDescribeConceptHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeDescribeConceptHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeDescribeConceptHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeDescribeConceptHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeDescribeConceptHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12841,6 +13836,16 @@ func (r CtxSchemeDescribeConceptHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeDescribeConceptHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeDescribeConceptHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeDescribeConceptHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12849,6 +13854,16 @@ func (r CtxSchemeDescribeConceptHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeDescribeConceptHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeDescribeConceptHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeDescribeConceptHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12882,7 +13897,13 @@ func (r CtxSchemeDescribeConceptHTTP) ContentType() string {
 
 // CtxSchemeDiffHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeDiff
 type CtxSchemeDiffHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeDiffHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeDiff
+type CtxSchemeDiffHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeDiffHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeDiff
@@ -12891,6 +13912,11 @@ type CtxSchemeDiffHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeDiffHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeDiff
+type CtxSchemeDiffHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeDiffHTTP struct {
@@ -12902,14 +13928,26 @@ type CtxSchemeDiffHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeDiffHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeDiffHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeDiffHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeDiffHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -12927,6 +13965,16 @@ func (r CtxSchemeDiffHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeDiffHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeDiffHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeDiffHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -12935,6 +13983,16 @@ func (r CtxSchemeDiffHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeDiffHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeDiffHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeDiffHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -12968,7 +14026,13 @@ func (r CtxSchemeDiffHTTP) ContentType() string {
 
 // CtxSchemeExplainHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeExplain
 type CtxSchemeExplainHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeExplainHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeExplain
+type CtxSchemeExplainHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeExplainHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeExplain
@@ -12977,6 +14041,11 @@ type CtxSchemeExplainHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeExplainHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeExplain
+type CtxSchemeExplainHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeExplainHTTP struct {
@@ -12988,14 +14057,26 @@ type CtxSchemeExplainHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeExplainHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeExplainHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeExplainHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeExplainHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13013,6 +14094,16 @@ func (r CtxSchemeExplainHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeExplainHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeExplainHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeExplainHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13021,6 +14112,16 @@ func (r CtxSchemeExplainHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeExplainHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeExplainHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeExplainHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13054,7 +14155,25 @@ func (r CtxSchemeExplainHTTP) ContentType() string {
 
 // CtxSchemeFormatsHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeFormats
 type CtxSchemeFormatsHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeFormatsHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeFormats
+type CtxSchemeFormatsHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeFormatsHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeFormats
+type CtxSchemeFormatsHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeFormatsHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeFormats
@@ -13063,6 +14182,11 @@ type CtxSchemeFormatsHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeFormatsHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeFormats
+type CtxSchemeFormatsHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeFormatsHTTP struct {
@@ -13074,14 +14198,26 @@ type CtxSchemeFormatsHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeFormatsHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeFormatsHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeFormatsHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeFormatsHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeFormatsHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13099,6 +14235,11 @@ func (r CtxSchemeFormatsHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeFormatsHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeFormatsHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13107,6 +14248,16 @@ func (r CtxSchemeFormatsHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeFormatsHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeFormatsHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeFormatsHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13140,7 +14291,25 @@ func (r CtxSchemeFormatsHTTP) ContentType() string {
 
 // CtxSchemeLabelPresetsHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeLabelPresets
 type CtxSchemeLabelPresetsHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeLabelPresetsHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeLabelPresets
+type CtxSchemeLabelPresetsHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeLabelPresetsHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeLabelPresets
+type CtxSchemeLabelPresetsHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeLabelPresetsHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeLabelPresets
@@ -13149,6 +14318,11 @@ type CtxSchemeLabelPresetsHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeLabelPresetsHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeLabelPresets
+type CtxSchemeLabelPresetsHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeLabelPresetsHTTP struct {
@@ -13160,14 +14334,26 @@ type CtxSchemeLabelPresetsHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeLabelPresetsHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeLabelPresetsHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeLabelPresetsHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeLabelPresetsHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeLabelPresetsHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13185,6 +14371,11 @@ func (r CtxSchemeLabelPresetsHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeLabelPresetsHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeLabelPresetsHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13193,6 +14384,16 @@ func (r CtxSchemeLabelPresetsHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeLabelPresetsHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeLabelPresetsHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeLabelPresetsHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13226,7 +14427,13 @@ func (r CtxSchemeLabelPresetsHTTP) ContentType() string {
 
 // CtxSchemeNoticesHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeNotices
 type CtxSchemeNoticesHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeNoticesHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeNotices
+type CtxSchemeNoticesHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeNoticesHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeNotices
@@ -13235,6 +14442,11 @@ type CtxSchemeNoticesHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeNoticesHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeNotices
+type CtxSchemeNoticesHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeNoticesHTTP struct {
@@ -13246,14 +14458,26 @@ type CtxSchemeNoticesHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeNoticesHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeNoticesHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeNoticesHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeNoticesHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13271,6 +14495,16 @@ func (r CtxSchemeNoticesHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeNoticesHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeNoticesHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeNoticesHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13279,6 +14513,16 @@ func (r CtxSchemeNoticesHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeNoticesHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeNoticesHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeNoticesHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13312,7 +14556,13 @@ func (r CtxSchemeNoticesHTTP) ContentType() string {
 
 // CtxSchemeProcessHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeProcess
 type CtxSchemeProcessHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeProcessHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeProcess
+type CtxSchemeProcessHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeProcessHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeProcess
@@ -13321,6 +14571,11 @@ type CtxSchemeProcessHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeProcessHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeProcess
+type CtxSchemeProcessHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeProcessHTTP struct {
@@ -13332,14 +14587,26 @@ type CtxSchemeProcessHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeProcessHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeProcessHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeProcessHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeProcessHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13357,6 +14624,16 @@ func (r CtxSchemeProcessHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeProcessHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeProcessHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeProcessHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13365,6 +14642,16 @@ func (r CtxSchemeProcessHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeProcessHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeProcessHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeProcessHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13398,7 +14685,13 @@ func (r CtxSchemeProcessHTTP) ContentType() string {
 
 // CtxSchemeRenderHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeRender
 type CtxSchemeRenderHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeRenderHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeRender
+type CtxSchemeRenderHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeRenderHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeRender
@@ -13407,6 +14700,11 @@ type CtxSchemeRenderHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeRenderHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeRender
+type CtxSchemeRenderHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeRenderHTTP struct {
@@ -13418,14 +14716,26 @@ type CtxSchemeRenderHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeRenderHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeRenderHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeRenderHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeRenderHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13443,6 +14753,16 @@ func (r CtxSchemeRenderHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeRenderHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeRenderHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeRenderHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13451,6 +14771,16 @@ func (r CtxSchemeRenderHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeRenderHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeRenderHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeRenderHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13484,7 +14814,13 @@ func (r CtxSchemeRenderHTTP) ContentType() string {
 
 // CtxSchemeScanHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeScan
 type CtxSchemeScanHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeScanHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeScan
+type CtxSchemeScanHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeScanHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeScan
@@ -13493,6 +14829,11 @@ type CtxSchemeScanHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeScanHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeScan
+type CtxSchemeScanHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeScanHTTP struct {
@@ -13504,14 +14845,26 @@ type CtxSchemeScanHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeScanHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeScanHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeScanHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeScanHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13529,6 +14882,16 @@ func (r CtxSchemeScanHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeScanHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeScanHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeScanHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13537,6 +14900,16 @@ func (r CtxSchemeScanHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeScanHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeScanHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeScanHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13570,7 +14943,25 @@ func (r CtxSchemeScanHTTP) ContentType() string {
 
 // CtxSchemeScopesHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeScopes
 type CtxSchemeScopesHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeScopesHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeScopes
+type CtxSchemeScopesHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeScopesHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeScopes
+type CtxSchemeScopesHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeScopesHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeScopes
@@ -13579,6 +14970,11 @@ type CtxSchemeScopesHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeScopesHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeScopes
+type CtxSchemeScopesHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeScopesHTTP struct {
@@ -13590,14 +14986,26 @@ type CtxSchemeScopesHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeScopesHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeScopesHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeScopesHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeScopesHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeScopesHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13615,6 +15023,11 @@ func (r CtxSchemeScopesHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeScopesHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeScopesHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13623,6 +15036,16 @@ func (r CtxSchemeScopesHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeScopesHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeScopesHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeScopesHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13656,7 +15079,13 @@ func (r CtxSchemeScopesHTTP) ContentType() string {
 
 // CtxSchemeSuggestHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeSuggest
 type CtxSchemeSuggestHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeSuggestHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeSuggest
+type CtxSchemeSuggestHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeSuggestHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeSuggest
@@ -13665,6 +15094,11 @@ type CtxSchemeSuggestHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeSuggestHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeSuggest
+type CtxSchemeSuggestHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeSuggestHTTP struct {
@@ -13676,14 +15110,26 @@ type CtxSchemeSuggestHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeSuggestHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeSuggestHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeSuggestHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeSuggestHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13701,6 +15147,16 @@ func (r CtxSchemeSuggestHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeSuggestHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeSuggestHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeSuggestHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13709,6 +15165,16 @@ func (r CtxSchemeSuggestHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeSuggestHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeSuggestHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeSuggestHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13742,7 +15208,13 @@ func (r CtxSchemeSuggestHTTP) ContentType() string {
 
 // CtxSchemeSuggestForCategoriesHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeSuggestForCategories
 type CtxSchemeSuggestForCategoriesHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeSuggestForCategoriesHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeSuggestForCategories
+type CtxSchemeSuggestForCategoriesHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeSuggestForCategoriesHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeSuggestForCategories
@@ -13751,6 +15223,11 @@ type CtxSchemeSuggestForCategoriesHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeSuggestForCategoriesHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeSuggestForCategories
+type CtxSchemeSuggestForCategoriesHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeSuggestForCategoriesHTTP struct {
@@ -13762,14 +15239,26 @@ type CtxSchemeSuggestForCategoriesHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeSuggestForCategoriesHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeSuggestForCategoriesHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeSuggestForCategoriesHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeSuggestForCategoriesHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13787,6 +15276,16 @@ func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13795,6 +15294,16 @@ func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeSuggestForCategoriesHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13828,7 +15337,13 @@ func (r CtxSchemeSuggestForCategoriesHTTP) ContentType() string {
 
 // CtxSchemeValidateHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeValidate
 type CtxSchemeValidateHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeValidateHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeValidate
+type CtxSchemeValidateHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeValidateHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeValidate
@@ -13837,6 +15352,11 @@ type CtxSchemeValidateHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeValidateHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeValidate
+type CtxSchemeValidateHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeValidateHTTP struct {
@@ -13848,14 +15368,26 @@ type CtxSchemeValidateHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeValidateHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeValidateHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeValidateHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeValidateHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13873,6 +15405,16 @@ func (r CtxSchemeValidateHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeValidateHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxSchemeValidateHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeValidateHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13881,6 +15423,16 @@ func (r CtxSchemeValidateHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeValidateHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeValidateHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeValidateHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13914,7 +15466,25 @@ func (r CtxSchemeValidateHTTP) ContentType() string {
 
 // CtxSchemeViewHTTP200Headers the declared response headers of an HTTP 200 response for CtxSchemeView
 type CtxSchemeViewHTTP200Headers struct {
-	XEzClassifyResolvedVersion *string
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeViewHTTP304Headers the declared response headers of an HTTP 304 response for CtxSchemeView
+type CtxSchemeViewHTTP304Headers struct {
+	CacheControl                   *string
+	ETag                           *string
+	Vary                           *string
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxSchemeViewHTTP405Headers the declared response headers of an HTTP 405 response for CtxSchemeView
+type CtxSchemeViewHTTP405Headers struct {
+	Allow *string
 }
 
 // CtxSchemeViewHTTP429Headers the declared response headers of an HTTP 429 response for CtxSchemeView
@@ -13923,6 +15493,11 @@ type CtxSchemeViewHTTP429Headers struct {
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// CtxSchemeViewHTTP503Headers the declared response headers of an HTTP 503 response for CtxSchemeView
+type CtxSchemeViewHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type CtxSchemeViewHTTP struct {
@@ -13934,14 +15509,26 @@ type CtxSchemeViewHTTP struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *CtxSchemeViewHTTP200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *CtxSchemeViewHTTP304Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxSchemeViewHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CtxSchemeViewHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxSchemeViewHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -13959,6 +15546,11 @@ func (r CtxSchemeViewHTTP) GetJSON404() *NotFound {
 	return r.JSON404
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxSchemeViewHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CtxSchemeViewHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -13967,6 +15559,16 @@ func (r CtxSchemeViewHTTP) GetJSON429() *TooManyRequests {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r CtxSchemeViewHTTP) GetJSON500() *InternalError {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxSchemeViewHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxSchemeViewHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -13998,12 +15600,22 @@ func (r CtxSchemeViewHTTP) ContentType() string {
 	return ""
 }
 
+// GetHealthHTTP405Headers the declared response headers of an HTTP 405 response for GetHealth
+type GetHealthHTTP405Headers struct {
+	Allow *string
+}
+
 // GetHealthHTTP429Headers the declared response headers of an HTTP 429 response for GetHealth
 type GetHealthHTTP429Headers struct {
 	RetryAfter          *int
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// GetHealthHTTP503Headers the declared response headers of an HTTP 503 response for GetHealth
+type GetHealthHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type GetHealthHTTP struct {
@@ -14013,10 +15625,20 @@ type GetHealthHTTP struct {
 	JSON200 *HealthResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *GetHealthHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetHealthHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetHealthHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -14029,9 +15651,24 @@ func (r GetHealthHTTP) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r GetHealthHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetHealthHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetHealthHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r GetHealthHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -14063,12 +15700,22 @@ func (r GetHealthHTTP) ContentType() string {
 	return ""
 }
 
+// GetReadyHTTP405Headers the declared response headers of an HTTP 405 response for GetReady
+type GetReadyHTTP405Headers struct {
+	Allow *string
+}
+
 // GetReadyHTTP429Headers the declared response headers of an HTTP 429 response for GetReady
 type GetReadyHTTP429Headers struct {
 	RetryAfter          *int
 	XRateLimitLimit     *int
 	XRateLimitRemaining *int
 	XRateLimitReset     *int
+}
+
+// GetReadyHTTP503Headers the declared response headers of an HTTP 503 response for GetReady
+type GetReadyHTTP503Headers struct {
+	RetryAfter *int
 }
 
 type GetReadyHTTP struct {
@@ -14078,12 +15725,20 @@ type GetReadyHTTP struct {
 	JSON200 *ReadyResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *NotReady
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *GetReadyHTTP405Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetReadyHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetReadyHTTP503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -14096,6 +15751,11 @@ func (r GetReadyHTTP) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r GetReadyHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetReadyHTTP) GetJSON429() *TooManyRequests {
 	return r.JSON429
@@ -14104,6 +15764,11 @@ func (r GetReadyHTTP) GetJSON429() *TooManyRequests {
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
 func (r GetReadyHTTP) GetJSON503() *NotReady {
 	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r GetReadyHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
 }
 
 // GetBody returns the raw response body bytes
@@ -14182,7 +15847,7 @@ func (c *ClientWithResponses) CtxDescribeWithResponse(ctx context.Context, ctxID
 
 // CtxAccessCheckWithBodyWithResponse Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14197,7 +15862,7 @@ func (c *ClientWithResponses) CtxAccessCheckWithBodyWithResponse(ctx context.Con
 
 // CtxAccessCheckWithResponse Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest".
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `context`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `context`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14212,7 +15877,7 @@ func (c *ClientWithResponses) CtxAccessCheckWithResponse(ctx context.Context, ct
 
 // CtxAccessDescribeRequirementsWithBodyWithResponse Describe access requirements for a target in a context
 //
-// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14227,7 +15892,7 @@ func (c *ClientWithResponses) CtxAccessDescribeRequirementsWithBodyWithResponse(
 
 // CtxAccessDescribeRequirementsWithResponse Describe access requirements for a target in a context
 //
-// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`.
+// Describes requirements imposed by immutable policy for a trusted target supplied as `marking`, structured `assertions`, or both. Both target forms are normalized through the same Context scheme path used by access check. These are policy requirements for the supplied target, not remediation instructions and not advice to change immutable `userAttributes`. A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial list, and a body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14302,7 +15967,7 @@ func (c *ClientWithResponses) CtxCrosswalkTranslateWithResponse(ctx context.Cont
 
 // CtxDocumentAuditWithBodyWithResponse Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14317,7 +15982,7 @@ func (c *ClientWithResponses) CtxDocumentAuditWithBodyWithResponse(ctx context.C
 
 // CtxDocumentAuditWithResponse Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14362,7 +16027,7 @@ func (c *ClientWithResponses) CtxGuideEvaluateWithResponse(ctx context.Context, 
 
 // CtxGuideScanWithBodyWithResponse Scan text against context guides
 //
-// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14377,7 +16042,7 @@ func (c *ClientWithResponses) CtxGuideScanWithBodyWithResponse(ctx context.Conte
 
 // CtxGuideScanWithResponse Scan text against context guides
 //
-// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted.
+// Scans the provided text against the guides attached to the context and returns per-guide scan results. The optional `guideId` body field restricts the scan to a single guide; otherwise every guide in the context is consulted. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14390,30 +16055,15 @@ func (c *ClientWithResponses) CtxGuideScanWithResponse(ctx context.Context, ctxI
 	return ParseCtxGuideScanHTTP(rsp)
 }
 
-// CtxGuideViewWithBodyWithResponse Build guide structural view in a context
-//
-// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-func (c *ClientWithResponses) CtxGuideViewWithBodyWithResponse(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CtxGuideViewHTTP, error) {
-	rsp, err := c.CtxGuideViewWithBody(ctx, ctxID, version, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCtxGuideViewHTTP(rsp)
-}
-
 // CtxGuideViewWithResponse Build guide structural view in a context
 //
-// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Pass guideId to disambiguate when the context has multiple guides.
+// Returns a structural view of the context-bound guide (categories, rule index, outcomes) suitable for rendering a picker UI. Name a guide with the `guideId` query parameter when the context has more than one; without it the first guide answers.
 //
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+// Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
-func (c *ClientWithResponses) CtxGuideViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, body CtxGuideViewJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxGuideViewHTTP, error) {
-	rsp, err := c.CtxGuideView(ctx, ctxID, version, params, body, reqEditors...)
+// Corresponds with GET /v1/ctx/{ctxId}/{version}/guide/view (the `CtxGuideView` operationId).
+func (c *ClientWithResponses) CtxGuideViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxGuideViewParams, reqEditors ...RequestEditorFn) (*CtxGuideViewHTTP, error) {
+	rsp, err := c.CtxGuideView(ctx, ctxID, version, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -14437,7 +16087,7 @@ func (c *ClientWithResponses) CtxSchemeSummaryWithResponse(ctx context.Context, 
 
 // CtxSchemeAggregateWithBodyWithResponse Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14452,7 +16102,7 @@ func (c *ClientWithResponses) CtxSchemeAggregateWithBodyWithResponse(ctx context
 
 // CtxSchemeAggregateWithResponse Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest".
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14512,7 +16162,7 @@ func (c *ClientWithResponses) CtxSchemeCategoriesWithResponse(ctx context.Contex
 
 // CtxSchemeCheckCoverageWithBodyWithResponse Check marking coverage in a context
 //
-// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14527,7 +16177,7 @@ func (c *ClientWithResponses) CtxSchemeCheckCoverageWithBodyWithResponse(ctx con
 
 // CtxSchemeCheckCoverageWithResponse Check marking coverage in a context
 //
-// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest".
+// Aggregates the child markings using the context's composed scheme and checks whether the result is covered by the parent marking. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14602,7 +16252,7 @@ func (c *ClientWithResponses) CtxSchemeDiffWithResponse(ctx context.Context, ctx
 
 // CtxSchemeExplainWithBodyWithResponse Explain how a marking is processed in a context
 //
-// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14617,7 +16267,7 @@ func (c *ClientWithResponses) CtxSchemeExplainWithBodyWithResponse(ctx context.C
 
 // CtxSchemeExplainWithResponse Explain how a marking is processed in a context
 //
-// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Processes the input exactly as the process operation does and returns the trace of that processing instead of its result: what was read, what was repaired, what the scheme's rules inferred, what was found wrong, and what was written. Use it to answer why a marking came out the way it did. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14692,7 +16342,7 @@ func (c *ClientWithResponses) CtxSchemeNoticesWithResponse(ctx context.Context, 
 
 // CtxSchemeProcessWithBodyWithResponse Process a marking in a context
 //
-// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14707,7 +16357,7 @@ func (c *ClientWithResponses) CtxSchemeProcessWithBodyWithResponse(ctx context.C
 
 // CtxSchemeProcessWithResponse Process a marking in a context
 //
-// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The author's call. Reads the input marking text, together with any facts already chosen, against the context's composed scheme (base + layers), settles it, and returns everything validate returns plus what an author needs: the corrections to the text, proven fix paths, the outputs named in `outputs` and, when `suggestFor` names categories, the picker options for them. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14752,7 +16402,7 @@ func (c *ClientWithResponses) CtxSchemeRenderWithResponse(ctx context.Context, c
 
 // CtxSchemeScanWithBodyWithResponse Scan text for markings in a context
 //
-// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14767,7 +16417,7 @@ func (c *ClientWithResponses) CtxSchemeScanWithBodyWithResponse(ctx context.Cont
 
 // CtxSchemeScanWithResponse Scan text for markings in a context
 //
-// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest".
+// Scans the provided text for marking occurrences against the context's composed scheme and returns the results in a resolved Context envelope. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one scan may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a scan that reaches its work ceiling answers with what it read and reports how far it got in `limits`, with `status` `resource-limit` and the ceiling in `limitHit`. An `inputFormat` or `outputFormat` so long that reading it spends the work ceiling of the scan is refused before the scan, with 413 and code `WORK_LIMIT`, rather than answered.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14857,7 +16507,7 @@ func (c *ClientWithResponses) CtxSchemeSuggestForCategoriesWithResponse(ctx cont
 
 // CtxSchemeValidateWithBodyWithResponse Validate a marking in a context
 //
-// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14872,7 +16522,7 @@ func (c *ClientWithResponses) CtxSchemeValidateWithBodyWithResponse(ctx context.
 
 // CtxSchemeValidateWithResponse Validate a marking in a context
 //
-// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// The reader's call. Judges a marking, given as text or as the facts it states, against the context's composed scheme (base + layers). The marking is settled exactly as process settles it, so `valid` and `inputWasValid` mean what they mean on every route. `surface`, `context` and `parts` say what the marking is judged as, as they do on process. Returns the settled facts, the verdicts, errors and warnings, the changes settling made, the marking written back with what that writing left out, how recognition read it, the notices it requires, and its display color. Fix paths and corrections to the text belong to process. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14885,30 +16535,15 @@ func (c *ClientWithResponses) CtxSchemeValidateWithResponse(ctx context.Context,
 	return ParseCtxSchemeValidateHTTP(rsp)
 }
 
-// CtxSchemeViewWithBodyWithResponse Build scheme structural view in a context
-//
-// Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-func (c *ClientWithResponses) CtxSchemeViewWithBodyWithResponse(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CtxSchemeViewHTTP, error) {
-	rsp, err := c.CtxSchemeViewWithBody(ctx, ctxID, version, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCtxSchemeViewHTTP(rsp)
-}
-
 // CtxSchemeViewWithResponse Build scheme structural view in a context
 //
 // Returns a categorized structural view of the context's composed scheme (base + layers), suitable for rendering a picker UI. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+// Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
-func (c *ClientWithResponses) CtxSchemeViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, body CtxSchemeViewJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxSchemeViewHTTP, error) {
-	rsp, err := c.CtxSchemeView(ctx, ctxID, version, params, body, reqEditors...)
+// Corresponds with GET /v1/ctx/{ctxId}/{version}/scheme/view (the `CtxSchemeView` operationId).
+func (c *ClientWithResponses) CtxSchemeViewWithResponse(ctx context.Context, ctxID string, version string, params *CtxSchemeViewParams, reqEditors ...RequestEditorFn) (*CtxSchemeViewHTTP, error) {
+	rsp, err := c.CtxSchemeView(ctx, ctxID, version, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -14980,6 +16615,13 @@ func ParseCtxListHTTP(rsp *http.Response) (*CtxListHTTP, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -14994,9 +16636,33 @@ func ParseCtxListHTTP(rsp *http.Response) (*CtxListHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
+	case rsp.StatusCode == 405:
+		var headers CtxListHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxListHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15028,6 +16694,16 @@ func ParseCtxListHTTP(rsp *http.Response) (*CtxListHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxListHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15068,6 +16744,13 @@ func ParseCtxVersionsHTTP(rsp *http.Response) (*CtxVersionsHTTP, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15082,9 +16765,33 @@ func ParseCtxVersionsHTTP(rsp *http.Response) (*CtxVersionsHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
+	case rsp.StatusCode == 405:
+		var headers CtxVersionsHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxVersionsHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15116,6 +16823,16 @@ func ParseCtxVersionsHTTP(rsp *http.Response) (*CtxVersionsHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxVersionsHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15142,6 +16859,9 @@ func ParseCtxDescribeHTTP(rsp *http.Response) (*CtxDescribeHTTP, error) {
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15155,6 +16875,13 @@ func ParseCtxDescribeHTTP(rsp *http.Response) (*CtxDescribeHTTP, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -15170,11 +16897,53 @@ func ParseCtxDescribeHTTP(rsp *http.Response) (*CtxDescribeHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxDescribeHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15183,6 +16952,54 @@ func ParseCtxDescribeHTTP(rsp *http.Response) (*CtxDescribeHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxDescribeHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxDescribeHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxDescribeHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15214,6 +17031,16 @@ func ParseCtxDescribeHTTP(rsp *http.Response) (*CtxDescribeHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxDescribeHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15254,6 +17081,20 @@ func ParseCtxAccessCheckHTTP(rsp *http.Response) (*CtxAccessCheckHTTP, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableEntity
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15275,11 +17116,32 @@ func ParseCtxAccessCheckHTTP(rsp *http.Response) (*CtxAccessCheckHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxAccessCheckHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15288,6 +17150,16 @@ func ParseCtxAccessCheckHTTP(rsp *http.Response) (*CtxAccessCheckHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxAccessCheckHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxAccessCheckHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15319,6 +17191,16 @@ func ParseCtxAccessCheckHTTP(rsp *http.Response) (*CtxAccessCheckHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxAccessCheckHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15359,6 +17241,20 @@ func ParseCtxAccessDescribeRequirementsHTTP(rsp *http.Response) (*CtxAccessDescr
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableEntity
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15380,11 +17276,32 @@ func ParseCtxAccessDescribeRequirementsHTTP(rsp *http.Response) (*CtxAccessDescr
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxAccessDescribeRequirementsHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15393,6 +17310,16 @@ func ParseCtxAccessDescribeRequirementsHTTP(rsp *http.Response) (*CtxAccessDescr
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxAccessDescribeRequirementsHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxAccessDescribeRequirementsHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15424,6 +17351,16 @@ func ParseCtxAccessDescribeRequirementsHTTP(rsp *http.Response) (*CtxAccessDescr
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxAccessDescribeRequirementsHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15450,6 +17387,9 @@ func ParseCtxAccessRulesHTTP(rsp *http.Response) (*CtxAccessRulesHTTP, error) {
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15463,6 +17403,13 @@ func ParseCtxAccessRulesHTTP(rsp *http.Response) (*CtxAccessRulesHTTP, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableEntity
@@ -15485,11 +17432,53 @@ func ParseCtxAccessRulesHTTP(rsp *http.Response) (*CtxAccessRulesHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxAccessRulesHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15498,6 +17487,54 @@ func ParseCtxAccessRulesHTTP(rsp *http.Response) (*CtxAccessRulesHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxAccessRulesHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxAccessRulesHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxAccessRulesHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15529,6 +17566,16 @@ func ParseCtxAccessRulesHTTP(rsp *http.Response) (*CtxAccessRulesHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxAccessRulesHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15555,6 +17602,9 @@ func ParseCtxCrosswalkDescribeHTTP(rsp *http.Response) (*CtxCrosswalkDescribeHTT
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15568,6 +17618,13 @@ func ParseCtxCrosswalkDescribeHTTP(rsp *http.Response) (*CtxCrosswalkDescribeHTT
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -15583,11 +17640,53 @@ func ParseCtxCrosswalkDescribeHTTP(rsp *http.Response) (*CtxCrosswalkDescribeHTT
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxCrosswalkDescribeHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15596,6 +17695,54 @@ func ParseCtxCrosswalkDescribeHTTP(rsp *http.Response) (*CtxCrosswalkDescribeHTT
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxCrosswalkDescribeHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxCrosswalkDescribeHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxCrosswalkDescribeHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15627,6 +17774,16 @@ func ParseCtxCrosswalkDescribeHTTP(rsp *http.Response) (*CtxCrosswalkDescribeHTT
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxCrosswalkDescribeHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15667,6 +17824,20 @@ func ParseCtxCrosswalkTranslateHTTP(rsp *http.Response) (*CtxCrosswalkTranslateH
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableEntity
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15688,11 +17859,32 @@ func ParseCtxCrosswalkTranslateHTTP(rsp *http.Response) (*CtxCrosswalkTranslateH
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxCrosswalkTranslateHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15701,6 +17893,16 @@ func ParseCtxCrosswalkTranslateHTTP(rsp *http.Response) (*CtxCrosswalkTranslateH
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxCrosswalkTranslateHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxCrosswalkTranslateHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15732,6 +17934,16 @@ func ParseCtxCrosswalkTranslateHTTP(rsp *http.Response) (*CtxCrosswalkTranslateH
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxCrosswalkTranslateHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15772,12 +17984,26 @@ func ParseCtxDocumentAuditHTTP(rsp *http.Response) (*CtxDocumentAuditHTTP, error
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest Conflict
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -15793,11 +18019,32 @@ func ParseCtxDocumentAuditHTTP(rsp *http.Response) (*CtxDocumentAuditHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxDocumentAuditHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15806,6 +18053,16 @@ func ParseCtxDocumentAuditHTTP(rsp *http.Response) (*CtxDocumentAuditHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxDocumentAuditHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxDocumentAuditHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15837,6 +18094,16 @@ func ParseCtxDocumentAuditHTTP(rsp *http.Response) (*CtxDocumentAuditHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxDocumentAuditHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15877,6 +18144,20 @@ func ParseCtxGuideEvaluateHTTP(rsp *http.Response) (*CtxGuideEvaluateHTTP, error
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableEntity
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15898,11 +18179,32 @@ func ParseCtxGuideEvaluateHTTP(rsp *http.Response) (*CtxGuideEvaluateHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxGuideEvaluateHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -15911,6 +18213,16 @@ func ParseCtxGuideEvaluateHTTP(rsp *http.Response) (*CtxGuideEvaluateHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxGuideEvaluateHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxGuideEvaluateHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -15942,6 +18254,16 @@ func ParseCtxGuideEvaluateHTTP(rsp *http.Response) (*CtxGuideEvaluateHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxGuideEvaluateHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -15982,6 +18304,20 @@ func ParseCtxGuideScanHTTP(rsp *http.Response) (*CtxGuideScanHTTP, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableEntity
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16003,11 +18339,32 @@ func ParseCtxGuideScanHTTP(rsp *http.Response) (*CtxGuideScanHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxGuideScanHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16016,6 +18373,16 @@ func ParseCtxGuideScanHTTP(rsp *http.Response) (*CtxGuideScanHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxGuideScanHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxGuideScanHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16047,6 +18414,16 @@ func ParseCtxGuideScanHTTP(rsp *http.Response) (*CtxGuideScanHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxGuideScanHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16073,6 +18450,9 @@ func ParseCtxGuideViewHTTP(rsp *http.Response) (*CtxGuideViewHTTP, error) {
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16086,6 +18466,13 @@ func ParseCtxGuideViewHTTP(rsp *http.Response) (*CtxGuideViewHTTP, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest UnprocessableEntity
@@ -16108,11 +18495,53 @@ func ParseCtxGuideViewHTTP(rsp *http.Response) (*CtxGuideViewHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxGuideViewHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16121,6 +18550,54 @@ func ParseCtxGuideViewHTTP(rsp *http.Response) (*CtxGuideViewHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxGuideViewHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxGuideViewHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxGuideViewHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16152,6 +18629,16 @@ func ParseCtxGuideViewHTTP(rsp *http.Response) (*CtxGuideViewHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxGuideViewHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16178,6 +18665,9 @@ func ParseCtxSchemeSummaryHTTP(rsp *http.Response) (*CtxSchemeSummaryHTTP, error
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16191,6 +18681,13 @@ func ParseCtxSchemeSummaryHTTP(rsp *http.Response) (*CtxSchemeSummaryHTTP, error
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -16206,11 +18703,53 @@ func ParseCtxSchemeSummaryHTTP(rsp *http.Response) (*CtxSchemeSummaryHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeSummaryHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16219,6 +18758,54 @@ func ParseCtxSchemeSummaryHTTP(rsp *http.Response) (*CtxSchemeSummaryHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeSummaryHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeSummaryHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeSummaryHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16250,6 +18837,16 @@ func ParseCtxSchemeSummaryHTTP(rsp *http.Response) (*CtxSchemeSummaryHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeSummaryHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16290,6 +18887,20 @@ func ParseCtxSchemeAggregateHTTP(rsp *http.Response) (*CtxSchemeAggregateHTTP, e
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16304,11 +18915,32 @@ func ParseCtxSchemeAggregateHTTP(rsp *http.Response) (*CtxSchemeAggregateHTTP, e
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeAggregateHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16317,6 +18949,16 @@ func ParseCtxSchemeAggregateHTTP(rsp *http.Response) (*CtxSchemeAggregateHTTP, e
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeAggregateHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeAggregateHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16348,6 +18990,16 @@ func ParseCtxSchemeAggregateHTTP(rsp *http.Response) (*CtxSchemeAggregateHTTP, e
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeAggregateHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16388,6 +19040,20 @@ func ParseCtxSchemeApplyPresetHTTP(rsp *http.Response) (*CtxSchemeApplyPresetHTT
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16402,11 +19068,32 @@ func ParseCtxSchemeApplyPresetHTTP(rsp *http.Response) (*CtxSchemeApplyPresetHTT
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeApplyPresetHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16415,6 +19102,16 @@ func ParseCtxSchemeApplyPresetHTTP(rsp *http.Response) (*CtxSchemeApplyPresetHTT
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeApplyPresetHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeApplyPresetHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16446,6 +19143,16 @@ func ParseCtxSchemeApplyPresetHTTP(rsp *http.Response) (*CtxSchemeApplyPresetHTT
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeApplyPresetHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16472,6 +19179,9 @@ func ParseCtxSchemeCategoriesHTTP(rsp *http.Response) (*CtxSchemeCategoriesHTTP,
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16485,6 +19195,13 @@ func ParseCtxSchemeCategoriesHTTP(rsp *http.Response) (*CtxSchemeCategoriesHTTP,
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -16500,11 +19217,53 @@ func ParseCtxSchemeCategoriesHTTP(rsp *http.Response) (*CtxSchemeCategoriesHTTP,
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeCategoriesHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16513,6 +19272,54 @@ func ParseCtxSchemeCategoriesHTTP(rsp *http.Response) (*CtxSchemeCategoriesHTTP,
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeCategoriesHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeCategoriesHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeCategoriesHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16544,6 +19351,16 @@ func ParseCtxSchemeCategoriesHTTP(rsp *http.Response) (*CtxSchemeCategoriesHTTP,
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeCategoriesHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16584,6 +19401,20 @@ func ParseCtxSchemeCheckCoverageHTTP(rsp *http.Response) (*CtxSchemeCheckCoverag
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16598,11 +19429,32 @@ func ParseCtxSchemeCheckCoverageHTTP(rsp *http.Response) (*CtxSchemeCheckCoverag
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeCheckCoverageHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16611,6 +19463,16 @@ func ParseCtxSchemeCheckCoverageHTTP(rsp *http.Response) (*CtxSchemeCheckCoverag
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeCheckCoverageHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeCheckCoverageHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16642,6 +19504,16 @@ func ParseCtxSchemeCheckCoverageHTTP(rsp *http.Response) (*CtxSchemeCheckCoverag
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeCheckCoverageHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16668,6 +19540,9 @@ func ParseCtxSchemeConceptsHTTP(rsp *http.Response) (*CtxSchemeConceptsHTTP, err
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16681,6 +19556,13 @@ func ParseCtxSchemeConceptsHTTP(rsp *http.Response) (*CtxSchemeConceptsHTTP, err
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -16696,11 +19578,53 @@ func ParseCtxSchemeConceptsHTTP(rsp *http.Response) (*CtxSchemeConceptsHTTP, err
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeConceptsHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16709,6 +19633,54 @@ func ParseCtxSchemeConceptsHTTP(rsp *http.Response) (*CtxSchemeConceptsHTTP, err
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeConceptsHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeConceptsHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeConceptsHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16740,6 +19712,16 @@ func ParseCtxSchemeConceptsHTTP(rsp *http.Response) (*CtxSchemeConceptsHTTP, err
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeConceptsHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16766,6 +19748,9 @@ func ParseCtxSchemeDescribeConceptHTTP(rsp *http.Response) (*CtxSchemeDescribeCo
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16779,6 +19764,20 @@ func ParseCtxSchemeDescribeConceptHTTP(rsp *http.Response) (*CtxSchemeDescribeCo
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -16794,11 +19793,53 @@ func ParseCtxSchemeDescribeConceptHTTP(rsp *http.Response) (*CtxSchemeDescribeCo
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeDescribeConceptHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16807,6 +19848,54 @@ func ParseCtxSchemeDescribeConceptHTTP(rsp *http.Response) (*CtxSchemeDescribeCo
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeDescribeConceptHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeDescribeConceptHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeDescribeConceptHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16838,6 +19927,16 @@ func ParseCtxSchemeDescribeConceptHTTP(rsp *http.Response) (*CtxSchemeDescribeCo
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeDescribeConceptHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16878,6 +19977,20 @@ func ParseCtxSchemeDiffHTTP(rsp *http.Response) (*CtxSchemeDiffHTTP, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16892,11 +20005,32 @@ func ParseCtxSchemeDiffHTTP(rsp *http.Response) (*CtxSchemeDiffHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeDiffHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -16905,6 +20039,16 @@ func ParseCtxSchemeDiffHTTP(rsp *http.Response) (*CtxSchemeDiffHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeDiffHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeDiffHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -16936,6 +20080,16 @@ func ParseCtxSchemeDiffHTTP(rsp *http.Response) (*CtxSchemeDiffHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeDiffHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -16976,6 +20130,20 @@ func ParseCtxSchemeExplainHTTP(rsp *http.Response) (*CtxSchemeExplainHTTP, error
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16990,11 +20158,32 @@ func ParseCtxSchemeExplainHTTP(rsp *http.Response) (*CtxSchemeExplainHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeExplainHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17003,6 +20192,16 @@ func ParseCtxSchemeExplainHTTP(rsp *http.Response) (*CtxSchemeExplainHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeExplainHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeExplainHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17034,6 +20233,16 @@ func ParseCtxSchemeExplainHTTP(rsp *http.Response) (*CtxSchemeExplainHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeExplainHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17060,6 +20269,9 @@ func ParseCtxSchemeFormatsHTTP(rsp *http.Response) (*CtxSchemeFormatsHTTP, error
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17073,6 +20285,13 @@ func ParseCtxSchemeFormatsHTTP(rsp *http.Response) (*CtxSchemeFormatsHTTP, error
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -17088,11 +20307,53 @@ func ParseCtxSchemeFormatsHTTP(rsp *http.Response) (*CtxSchemeFormatsHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeFormatsHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17101,6 +20362,54 @@ func ParseCtxSchemeFormatsHTTP(rsp *http.Response) (*CtxSchemeFormatsHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeFormatsHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeFormatsHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeFormatsHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17132,6 +20441,16 @@ func ParseCtxSchemeFormatsHTTP(rsp *http.Response) (*CtxSchemeFormatsHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeFormatsHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17158,6 +20477,9 @@ func ParseCtxSchemeLabelPresetsHTTP(rsp *http.Response) (*CtxSchemeLabelPresetsH
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17171,6 +20493,13 @@ func ParseCtxSchemeLabelPresetsHTTP(rsp *http.Response) (*CtxSchemeLabelPresetsH
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -17186,11 +20515,53 @@ func ParseCtxSchemeLabelPresetsHTTP(rsp *http.Response) (*CtxSchemeLabelPresetsH
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeLabelPresetsHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17199,6 +20570,54 @@ func ParseCtxSchemeLabelPresetsHTTP(rsp *http.Response) (*CtxSchemeLabelPresetsH
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeLabelPresetsHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeLabelPresetsHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeLabelPresetsHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17230,6 +20649,16 @@ func ParseCtxSchemeLabelPresetsHTTP(rsp *http.Response) (*CtxSchemeLabelPresetsH
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeLabelPresetsHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17270,6 +20699,20 @@ func ParseCtxSchemeNoticesHTTP(rsp *http.Response) (*CtxSchemeNoticesHTTP, error
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17284,11 +20727,32 @@ func ParseCtxSchemeNoticesHTTP(rsp *http.Response) (*CtxSchemeNoticesHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeNoticesHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17297,6 +20761,16 @@ func ParseCtxSchemeNoticesHTTP(rsp *http.Response) (*CtxSchemeNoticesHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeNoticesHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeNoticesHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17328,6 +20802,16 @@ func ParseCtxSchemeNoticesHTTP(rsp *http.Response) (*CtxSchemeNoticesHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeNoticesHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17368,6 +20852,20 @@ func ParseCtxSchemeProcessHTTP(rsp *http.Response) (*CtxSchemeProcessHTTP, error
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17382,11 +20880,32 @@ func ParseCtxSchemeProcessHTTP(rsp *http.Response) (*CtxSchemeProcessHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeProcessHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17395,6 +20914,16 @@ func ParseCtxSchemeProcessHTTP(rsp *http.Response) (*CtxSchemeProcessHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeProcessHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeProcessHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17426,6 +20955,16 @@ func ParseCtxSchemeProcessHTTP(rsp *http.Response) (*CtxSchemeProcessHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeProcessHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17466,6 +21005,20 @@ func ParseCtxSchemeRenderHTTP(rsp *http.Response) (*CtxSchemeRenderHTTP, error) 
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17480,11 +21033,32 @@ func ParseCtxSchemeRenderHTTP(rsp *http.Response) (*CtxSchemeRenderHTTP, error) 
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeRenderHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17493,6 +21067,16 @@ func ParseCtxSchemeRenderHTTP(rsp *http.Response) (*CtxSchemeRenderHTTP, error) 
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeRenderHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeRenderHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17524,6 +21108,16 @@ func ParseCtxSchemeRenderHTTP(rsp *http.Response) (*CtxSchemeRenderHTTP, error) 
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeRenderHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17564,6 +21158,20 @@ func ParseCtxSchemeScanHTTP(rsp *http.Response) (*CtxSchemeScanHTTP, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17578,11 +21186,32 @@ func ParseCtxSchemeScanHTTP(rsp *http.Response) (*CtxSchemeScanHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeScanHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17591,6 +21220,16 @@ func ParseCtxSchemeScanHTTP(rsp *http.Response) (*CtxSchemeScanHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeScanHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeScanHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17622,6 +21261,16 @@ func ParseCtxSchemeScanHTTP(rsp *http.Response) (*CtxSchemeScanHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeScanHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17648,6 +21297,9 @@ func ParseCtxSchemeScopesHTTP(rsp *http.Response) (*CtxSchemeScopesHTTP, error) 
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17661,6 +21313,13 @@ func ParseCtxSchemeScopesHTTP(rsp *http.Response) (*CtxSchemeScopesHTTP, error) 
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -17676,11 +21335,53 @@ func ParseCtxSchemeScopesHTTP(rsp *http.Response) (*CtxSchemeScopesHTTP, error) 
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeScopesHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17689,6 +21390,54 @@ func ParseCtxSchemeScopesHTTP(rsp *http.Response) (*CtxSchemeScopesHTTP, error) 
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeScopesHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeScopesHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeScopesHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17720,6 +21469,16 @@ func ParseCtxSchemeScopesHTTP(rsp *http.Response) (*CtxSchemeScopesHTTP, error) 
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeScopesHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17760,6 +21519,20 @@ func ParseCtxSchemeSuggestHTTP(rsp *http.Response) (*CtxSchemeSuggestHTTP, error
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17774,11 +21547,32 @@ func ParseCtxSchemeSuggestHTTP(rsp *http.Response) (*CtxSchemeSuggestHTTP, error
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeSuggestHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17787,6 +21581,16 @@ func ParseCtxSchemeSuggestHTTP(rsp *http.Response) (*CtxSchemeSuggestHTTP, error
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeSuggestHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeSuggestHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17818,6 +21622,16 @@ func ParseCtxSchemeSuggestHTTP(rsp *http.Response) (*CtxSchemeSuggestHTTP, error
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeSuggestHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17858,6 +21672,20 @@ func ParseCtxSchemeSuggestForCategoriesHTTP(rsp *http.Response) (*CtxSchemeSugge
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17872,11 +21700,32 @@ func ParseCtxSchemeSuggestForCategoriesHTTP(rsp *http.Response) (*CtxSchemeSugge
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeSuggestForCategoriesHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17885,6 +21734,16 @@ func ParseCtxSchemeSuggestForCategoriesHTTP(rsp *http.Response) (*CtxSchemeSugge
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeSuggestForCategoriesHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeSuggestForCategoriesHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -17916,6 +21775,16 @@ func ParseCtxSchemeSuggestForCategoriesHTTP(rsp *http.Response) (*CtxSchemeSugge
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeSuggestForCategoriesHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -17956,6 +21825,20 @@ func ParseCtxSchemeValidateHTTP(rsp *http.Response) (*CtxSchemeValidateHTTP, err
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17970,11 +21853,32 @@ func ParseCtxSchemeValidateHTTP(rsp *http.Response) (*CtxSchemeValidateHTTP, err
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeValidateHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -17983,6 +21887,16 @@ func ParseCtxSchemeValidateHTTP(rsp *http.Response) (*CtxSchemeValidateHTTP, err
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeValidateHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeValidateHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -18014,6 +21928,16 @@ func ParseCtxSchemeValidateHTTP(rsp *http.Response) (*CtxSchemeValidateHTTP, err
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeValidateHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -18040,6 +21964,9 @@ func ParseCtxSchemeViewHTTP(rsp *http.Response) (*CtxSchemeViewHTTP, error) {
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -18053,6 +21980,13 @@ func ParseCtxSchemeViewHTTP(rsp *http.Response) (*CtxSchemeViewHTTP, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -18068,11 +22002,53 @@ func ParseCtxSchemeViewHTTP(rsp *http.Response) (*CtxSchemeViewHTTP, error) {
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers CtxSchemeViewHTTP200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
 		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -18081,6 +22057,54 @@ func ParseCtxSchemeViewHTTP(rsp *http.Response) (*CtxSchemeViewHTTP, error) {
 			headers.XEzClassifyResolvedVersion = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers CtxSchemeViewHTTP304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Vary"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Vary", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Vary = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxSchemeViewHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers CtxSchemeViewHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -18112,6 +22136,16 @@ func ParseCtxSchemeViewHTTP(rsp *http.Response) (*CtxSchemeViewHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxSchemeViewHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -18145,6 +22179,13 @@ func ParseGetHealthHTTP(rsp *http.Response) (*GetHealthHTTP, error) {
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -18152,9 +22193,33 @@ func ParseGetHealthHTTP(rsp *http.Response) (*GetHealthHTTP, error) {
 		}
 		response.JSON429 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
+	case rsp.StatusCode == 405:
+		var headers GetHealthHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetHealthHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -18186,6 +22251,16 @@ func ParseGetHealthHTTP(rsp *http.Response) (*GetHealthHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetHealthHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -18219,6 +22294,13 @@ func ParseGetReadyHTTP(rsp *http.Response) (*GetReadyHTTP, error) {
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -18233,9 +22315,26 @@ func ParseGetReadyHTTP(rsp *http.Response) (*GetReadyHTTP, error) {
 		}
 		response.JSON503 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
 	}
 
 	switch {
+	case rsp.StatusCode == 405:
+		var headers GetReadyHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetReadyHTTP429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
@@ -18267,6 +22366,16 @@ func ParseGetReadyHTTP(rsp *http.Response) (*GetReadyHTTP, error) {
 			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetReadyHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil
