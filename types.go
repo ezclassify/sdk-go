@@ -226,6 +226,7 @@ const (
 	RecognitionLimitInputLength = api.InputLength
 	RecognitionLimitLiveStates  = api.LiveStates
 	RecognitionLimitLookups     = api.Lookups
+	RecognitionLimitSweep       = api.Sweep
 	RecognitionLimitTransitions = api.Transitions
 
 	UnrepresentableFactReasonAmbiguousIdentity = api.AmbiguousIdentity
@@ -294,12 +295,10 @@ type (
 	CtxSchemeSuggestForCategoriesRequest = api.CtxSchemeSuggestForCategoriesJSONRequestBody
 	CtxSchemeDiffRequest                 = api.CtxSchemeDiffJSONRequestBody
 	CtxSchemeNoticesRequest              = api.CtxSchemeNoticesJSONRequestBody
-	CtxSchemeViewRequest                 = api.CtxSchemeViewJSONRequestBody
 	CtxDocumentAuditRequest              = api.CtxDocumentAuditJSONRequestBody
 	CtxGuideScanRequest                  = api.CtxGuideScanJSONRequestBody
 	CtxGuideEvaluateRequest              = api.CtxGuideEvaluateJSONRequestBody
 	GuideRuleSelection                   = api.GuideRuleSelection
-	CtxGuideViewRequest                  = api.CtxGuideViewJSONRequestBody
 	CtxAccessCheckRequest                = api.CtxAccessCheckJSONRequestBody
 	CtxAccessDescribeRequirementsRequest = api.CtxAccessDescribeRequirementsJSONRequestBody
 	CtxCrosswalkTranslateRequest         = api.CtxCrosswalkTranslateJSONRequestBody

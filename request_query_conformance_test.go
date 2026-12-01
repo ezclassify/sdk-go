@@ -164,6 +164,14 @@ var readCases = []readCase{
 		_, err := cx.Crosswalk.Describe(ctx)
 		return err
 	}},
+	{"scheme.view", "get", requestRoutePrefix + "scheme/view", func(ctx context.Context, _ *ezclassify.Client, cx *ezclassify.EzClassifyContext) error {
+		_, err := cx.Schemes.Get("acme").View(ctx)
+		return err
+	}},
+	{"guide.view", "get", requestRoutePrefix + "guide/view", func(ctx context.Context, _ *ezclassify.Client, cx *ezclassify.EzClassifyContext) error {
+		_, err := cx.Guide.View(ctx, ptr("g1"))
+		return err
+	}},
 }
 
 // sendRead drives one read case against a stub that answers every request with

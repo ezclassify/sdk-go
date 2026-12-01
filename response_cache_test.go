@@ -170,52 +170,62 @@ func TestContextAccessDecisionIsNeverServedFromClientMemory(t *testing.T) {
 	}
 }
 
-func TestContextCacheClearsOnUnauthorizedAndVersionChange(t *testing.T) {
+// The handle drops its cached results on a 401, and on an answer naming a
+// different resolved composition. A different resolved version alone says
+// nothing the composition does not, so it clears nothing.
+func TestContextCacheClearsOnUnauthorizedAndCompositionMove(t *testing.T) {
 	var calls atomic.Int32
-	var version atomic.Int32
+	var version, composition atomic.Value
+	version.Store("1.0.0")
+	composition.Store("first")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/v1/ctx/c/latest" {
-			version.Store(2)
-			w.Header().Set("X-EzClassify-Resolved-Version", "2.0.0")
-			_, _ = io.WriteString(w, fixtureAs[ezclassify.ContextDescription](`{"id":"c","version":"2.0.0"}`))
-			return
-		}
+		w.Header().Set("X-EzClassify-Resolved-Version", version.Load().(string))
+		w.Header().Set("X-EzClassify-Resolved-Composition", composition.Load().(string))
 		if r.URL.Path == "/v1/ctx/c/latest/scheme/validate" {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = io.WriteString(w, `{"error":"expired"}`)
 			return
 		}
-		if version.Load() == 1 {
-			w.Header().Set("X-EzClassify-Resolved-Version", "1.0.0")
-		} else {
-			w.Header().Set("X-EzClassify-Resolved-Version", "2.0.0")
-		}
 		_, _ = io.WriteString(w, cachedProcessBody)
 	}))
 	t.Cleanup(srv.Close)
-	version.Store(1)
 	cx := ezclassify.Connect(srv.URL, "c", "latest")
 	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
-	_, _ = cx.Scheme.Process(context.Background(), req)
-	_, _ = cx.Scheme.Process(context.Background(), req)
+	process := func() {
+		t.Helper()
+		if _, err := cx.Scheme.Process(context.Background(), req); err != nil {
+			t.Fatalf("Process: %v", err)
+		}
+	}
+	process()
+	process()
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("warm cache used %d calls, want 1", got)
 	}
 	if _, err := cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{Input: ptr("H")}); err == nil {
 		t.Fatal("401 should fail")
 	}
-	_, _ = cx.Scheme.Process(context.Background(), req)
+	process()
 	if got := calls.Load(); got != 3 {
 		t.Fatalf("401 did not clear cached process: %d calls, want 3", got)
 	}
-	if err := cx.Resolve(context.Background()); err != nil {
-		t.Fatalf("Resolve: %v", err)
+	version.Store("2.0.0")
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "X"}); err != nil {
+		t.Fatalf("Process: %v", err)
 	}
-	_, _ = cx.Scheme.Process(context.Background(), req)
-	if got := calls.Load(); got != 5 {
-		t.Fatalf("version change did not clear cache: %d calls, want 5", got)
+	process()
+	if got := calls.Load(); got != 4 {
+		t.Fatalf("a new resolved version alone cleared the cache: %d calls, want 4", got)
+	}
+	composition.Store("second")
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "Y"}); err != nil {
+		t.Fatalf("Process: %v", err)
+	}
+	process()
+	if got := calls.Load(); got != 6 {
+		t.Fatalf("a moved composition did not clear the cache: %d calls, want 6", got)
 	}
 }
 
@@ -554,5 +564,94 @@ func TestContextCachedResultsAreIndependentCopies(t *testing.T) {
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("the repeat used %d wire requests, want 1", calls.Load())
+	}
+}
+
+// compositionServer answers process, check-coverage and summary requests under
+// whatever composition is current, counting each path.
+func compositionServer(t *testing.T, composition *atomic.Value) (*httptest.Server, func(path string) int32) {
+	t.Helper()
+	var mu sync.Mutex
+	calls := map[string]int32{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		calls[r.URL.Path]++
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-EzClassify-Resolved-Version", "1.0.0")
+		w.Header().Set("X-EzClassify-Resolved-Composition", composition.Load().(string))
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/scheme"):
+			_, _ = io.WriteString(w, `{"id":"levels","version":"1.0.0","name":"Levels","referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"},"hasParts":true}`)
+		case strings.HasSuffix(r.URL.Path, "/scheme/check-coverage"):
+			_, _ = io.WriteString(w, contextFixture(r.URL.Path, `{"resolution":{"contextId":"c","resolvedVersion":"1.0.0","artifacts":[]},"result":{}}`))
+		default:
+			_, _ = io.WriteString(w, cachedProcessBody)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, func(path string) int32 {
+		mu.Lock()
+		defer mu.Unlock()
+		return calls[path]
+	}
+}
+
+// The answer that reports a composition move belongs to the new composition:
+// a cached operation's answer is filed and a scheme resource read is held, so
+// repeating either costs nothing.
+func TestCompositionMoveKeepsTheAnswerThatReportedIt(t *testing.T) {
+	var composition atomic.Value
+	composition.Store("first")
+	srv, calls := compositionServer(t, &composition)
+	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
+	ctx := context.Background()
+	if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "A"}); err != nil {
+		t.Fatal(err)
+	}
+	composition.Store("second")
+	for range 2 {
+		if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "B"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := calls("/v1/ctx/c/1.0.0/scheme/process"); got != 2 {
+		t.Fatalf("the cached answer that reported the move was not filed: %d process requests, want 2", got)
+	}
+	composition.Store("third")
+	for range 2 {
+		if _, err := cx.Scheme.Summary(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := calls("/v1/ctx/c/1.0.0/scheme"); got != 1 {
+		t.Fatalf("the held read that reported the move was not held: %d summary requests, want 1", got)
+	}
+}
+
+// Any answer naming a composition other than the recorded one moves the
+// binding, one it held before included, and each move empties the cache.
+func TestCompositionMoveBackToAnEarlierOneStillMoves(t *testing.T) {
+	var composition atomic.Value
+	composition.Store("first")
+	srv, calls := compositionServer(t, &composition)
+	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
+	ctx := context.Background()
+	process := func() {
+		t.Helper()
+		if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "A"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	process()
+	for _, next := range []string{"second", "first"} {
+		composition.Store(next)
+		if _, err := cx.Scheme.CheckCoverage(ctx, ezclassify.CtxSchemeCheckCoverageRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		process()
+	}
+	if got := calls("/v1/ctx/c/1.0.0/scheme/process"); got != 3 {
+		t.Fatalf("%d process requests, want 3: every move empties the cache", got)
 	}
 }

@@ -75,6 +75,12 @@ func loadWireCorpus(specDir string) (wireCorpus, error) {
 	}
 	ids := map[string]bool{}
 	ops := map[string]bool{}
+	for i := range c.Cases {
+		// A recorded null body is a response that carries none, such as a 304.
+		if string(c.Cases[i].Response.Body) == "null" {
+			c.Cases[i].Response.Body = nil
+		}
+	}
 	for _, r := range c.Cases {
 		if r.ID == "" || ids[r.ID] {
 			return c, fmt.Errorf("duplicate/empty wire id %q", r.ID)

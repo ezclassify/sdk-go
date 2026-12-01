@@ -637,10 +637,6 @@ var requestCases = []requestCase{
 		_, err := cx.Schemes.Get("acme").Notices(ctx, ezclassify.CtxSchemeNoticesRequest{Assertions: []ezclassify.Assertion{caseLevel}})
 		return err
 	}},
-	{"scheme.view", "scheme/view", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").View(ctx)
-		return err
-	}},
 	{"scheme.apply-preset", "scheme/apply-preset", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
 		_, err := cx.Schemes.Get("acme").ApplyPreset(ctx, ezclassify.ApplyPresetRequest{PresetID: "default-label", OutputFormat: ptr("banner")})
 		return err
@@ -655,10 +651,6 @@ var requestCases = []requestCase{
 	}},
 	{"guide.evaluateMany", "guide/evaluate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
 		_, err := cx.Guide.Evaluate(ctx, ezclassify.CtxGuideEvaluateRequest{Selections: &[]ezclassify.GuideRuleSelection{{GuideID: "g1", RuleID: "r1"}}})
-		return err
-	}},
-	{"guide.view", "guide/view", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Guide.View(ctx, ptr("g1"))
 		return err
 	}},
 	{"access.check", "access/check", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {

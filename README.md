@@ -208,9 +208,9 @@ false
 resolved: 1.0.0
 ```
 
-The lowercase input matched an alias and came back corrected to the canonical rendering. `Connect(baseURL, contextID, version)` constructs its own client; `ConnectWith` reuses one. Omit the version, by passing `""`, to let the server choose: the Context token's default version, or the newest published. `"latest"` means the same. The concrete version each call resolved to is on `ResolvedVersion()`, read from the `X-EzClassify-Resolved-Version` response header. The operation groups are `cx.Scheme`, `cx.Guide`, `cx.Access`, `cx.Document`, and `cx.Crosswalk`, and an `EzClassifyContext` is safe for concurrent use.
+The lowercase input matched an alias and came back corrected to the canonical rendering. `Connect(baseURL, contextID, version)` constructs its own client; `ConnectWith` reuses one. A concrete version pins the binding. `"latest"` asks for the newest version the caller may see: the Context token's default version, or the newest published. An empty version, `""`, leaves the version segment out of operation requests so the Context token alone chooses. The concrete version each call resolved to is on `ResolvedVersion()`, read from the `X-EzClassify-Resolved-Version` response header. The operation groups are `cx.Scheme`, `cx.Guide`, `cx.Access`, `cx.Document`, and `cx.Crosswalk`, and an `EzClassifyContext` is safe for concurrent use.
 
-The Context facade caches repeated calls; see [Caching](#caching). `cx.Describe(ctx)` returns the Context's description for an audit trail: its scheme, guides, access policy and crosswalks, each with the version it declares beside the concrete version that answered.
+The Context facade caches repeated calls; see [Caching](#caching). `cx.Describe(ctx)` returns the Context's description for an audit trail: its scheme, guides, access policy and crosswalks, each with the version it declares beside the concrete version that answered. The handle reads the description once and holds it, so later calls cost no request. `cx.Resolve(ctx)` reads it up front, which checks the binding before the first operation.
 
 ```go
 description, err := cx.Describe(ctx)
@@ -231,7 +231,7 @@ Optional fields in generated request structs are pointers, hence `&input` and `&
 
 A repeated identical call to the same Context handle does not go over the wire twice. The cache belongs to the handle (`cx`), holds up to 500 results, and is keyed by operation, Context binding, the scheme a [scheme view](#a-contexts-other-schemes) addresses, and the whole request body. Every field of the request is part of the key, so two `Process` calls that name different `Outputs` or `SuggestFor` are two entries, and `Explain` never answers from a `Process` entry for the same request. A field left nil and a field never set are the same request.
 
-These calls are cached: `Scheme.ApplyPreset`, `Process`, `Validate`, `Explain`, `Suggest`, `SuggestForCategories`, `Aggregate`, `Scan`, `Render`, `DescribeConcept`, `Diff`, `Access.Rules`, and `Crosswalk.Describe`. Everything else reaches the server on every call: the guide operations, `CheckCoverage`, `Notices`, the scheme views and resources (`Summary`, `Concepts`, `Categories`, `Formats`, `Scopes`, `LabelPresets`), `Describe`, and the composed document, access and crosswalk operations (`Document.Audit`, `Access.DescribeRequirements`, `Crosswalk.Translate`). The generated `Ctx*WithResponse` methods are direct wire methods and never use the cache. The same behavior holds in every EzClassify client; the [cache contract](https://github.com/ezclassify/contracts/blob/main/libs/conformance/cache/v1/CACHE-SEMANTICS.md) states it, and every client runs the same executable plans against it.
+These calls are cached: `Scheme.ApplyPreset`, `Process`, `Validate`, `Explain`, `Suggest`, `SuggestForCategories`, `Aggregate`, `Scan`, `Render`, `DescribeConcept`, `Diff`, `Scheme.View`, `Guide.View`, `Access.Rules`, and `Crosswalk.Describe`. The Context description and the scheme resources (`Summary`, `Concepts`, `Categories`, `Formats`, `Scopes`, `LabelPresets`) are read once and held as connection state, outside the cache: a repeat costs no request, and neither does a read after `ClearCache` or any time later. A resource is read at a concrete version, never at `latest`: a concrete binding's own version, which needs no description request, or under `latest` or an empty version the one the held description names, read first when none is held. Concurrent first reads of the description, or of one resource, share one request, and calling `Resolve` again once the description is held costs nothing. Everything else reaches the server on every call: `Guide.Scan`, `Guide.Evaluate`, `CheckCoverage`, `Notices`, and the composed document, access and crosswalk operations (`Document.Audit`, `Access.Check`, `Access.DescribeRequirements`, `Crosswalk.Translate`). The generated `Ctx*WithResponse` methods are direct wire methods and never use the cache. The same behavior holds in every EzClassify client; the [cache contract](https://github.com/ezclassify/contracts/blob/main/libs/conformance/cache/v1/CACHE-SEMANTICS.md) states it, and every client runs the same executable plans against it.
 
 Concurrent identical calls share one request. Canceling one caller's `context.Context` ends that caller's call and leaves the others on the shared request alone; the request itself is canceled when its last caller has gone. A caller that arrives already canceled gets `context.Canceled` without touching the cache.
 
@@ -246,9 +246,11 @@ if errors.As(err, &malformed) {
 
 Every call returns its own result. A `*T` you receive is yours to change, whether it came from the wire, from the cache, or from a request you joined, and nothing you do to it reaches another caller or a later read.
 
-Lifetime depends on the binding. A concrete Context version never changes once published, so its entries are kept until the 500-entry limit evicts them. An unpinned binding, an empty version or `latest`, can move to a newer version, so its entries expire: after five minutes, two for `Scan`, and one hour for `DescribeConcept` and `Access.Rules`.
+Lifetime depends on the binding. Under a concrete version, entries have no time limit; the 500-entry limit is their only bound. An unpinned binding, `latest` or an empty version, can move to a newer version, so its entries expire: after two minutes for `Scan`, one hour for `DescribeConcept`, `Access.Rules` and `Crosswalk.Describe`, and five minutes for the rest. These lifetimes are fixed and not configurable, so every EzClassify client spends the same round trips on the same calls.
 
-The cache clears itself when an unpinned binding's resolved version changes, and when the server answers a request with HTTP 401 or with its constant denial-shaped 404 (`{"error":"not_found"}`), since the credential behind the client is no longer the caller the entries were computed for. A 404 that names a missing resource leaves the cache alone. Call `cx.ClearCache()` to drop every entry yourself, or build the client with `ezclassify.WithResponseCacheDisabled()` to always call the server. Use one client for one caller identity, and build a new client when the caller changes, including when HTTP middleware supplies user credentials from request context values.
+Every answer the runtime gives once it has resolved the Context, a success or an error, names the resolved composition in `X-EzClassify-Resolved-Composition`. It changes when any component of the Context changes, including a floating component republished under the same Context version. When an answer names a different composition than the one the handle recorded, even one it held before, the handle drops its cached results and its connection state, the held description and resources, and reads each again the next time it is needed. That holds for a concrete version too. The answer that reported the move belongs to the new composition, so a successful one is cached or held as usual; any other answer that was in flight when the move was recorded still reaches its caller, but nothing of it is kept.
+
+The cache also clears itself when the server answers a request with HTTP 401 or with its constant denial-shaped 404 (`{"error":"not_found"}`), since the credential behind the client is no longer the caller the entries were computed for. A 404 that names a missing resource, such as a guide id the Context does not hold, leaves the cache alone. Call `cx.ClearCache()` to drop every cached result yourself; it keeps the connection state. Build the client with `ezclassify.WithResponseCacheDisabled()` to send every cached operation to the server; the description and scheme resources are still held. Use one client for one caller identity, and build a new client when the caller changes, including when HTTP middleware supplies user credentials from request context values.
 
 ### Access decisions
 
@@ -376,11 +378,34 @@ The same key returns the same view, and a view shares the handle's binding and c
 
 ## Errors and rate limits
 
-Every non-2xx response is an `*APIError` carrying the operation, the status, the raw body, and the decoded error body when it has one. A 404 that names a missing Context is a `*ContextNotFoundError` wrapping it. A 2xx that breaks the response contract is a `*MalformedResponseError` (see [Caching](#caching)). A request the client refuses before sending it, such as a validate or suggest request with both or neither of `Input` and `Assertions`, or scan or audit text that is not valid UTF-8, is an `*InvalidInputError` whose `Detail` says why without echoing the value.
+Every non-2xx response is an `*APIError` carrying the operation, the status, the raw body, and the decoded error body when it has one. Some come back as a typed error that wraps it, so `errors.As` finds either:
+
+| Answer | Error |
+| --- | --- |
+| 404 that names a missing Context | `*ContextNotFoundError` |
+| 404 with code `guide_not_found` | `*GuideNotFoundError` |
+| 400 with code `INVALID_INPUT` | `*InvalidInputError`, with the server's `detail` in `Detail` |
+| 413 with code `WORK_LIMIT` | `*WorkLimitError`, with the limit the call reached in `Limit` |
+| 413 with code `BODY_LIMIT` | `*BodyLimitError` |
+| 503 | `*UnavailableError` |
+| 504 | `*ServerTimeoutError` |
+
+A 2xx that breaks the response contract is a `*MalformedResponseError` (see [Caching](#caching)). A request the client refuses before sending it, such as a validate or suggest request with both or neither of `Input` and `Assertions`, or scan or audit text that is not valid UTF-8, is also an `*InvalidInputError`, with no `APIError` and a `Detail` that says why without echoing the value.
 
 The server refuses a request that names a query parameter or body field its operation does not declare, with a 400 whose `code` is `INVALID_INPUT` and whose `detail` names it. The request types in this package carry only declared fields, and the SDK adds no others.
 
-The rate limiter answers ahead of every route, so any operation can return a 429. `APIError.RetryAfter` is the wait the server asks for, read from the `Retry-After` header and, if that is absent, from the body. It is zero on any other status. The client never sleeps or retries on its own. When you wait, bound the wait yourself, since the value comes from the server:
+A deployment bounds the request body and the work one call may spend. A call over either gets nothing back rather than a partial answer, and the same request gets the same refusal, so send less: fewer entries or a shorter document. `WorkLimitError.Limit` is `input-length`, `transitions`, `lookups`, `live-states` or `sweep`, or empty when the server names none. `Scan` is the exception: when it reaches the work ceiling it answers with what it read and reports how far it got in `Limits`.
+
+```go
+var workLimit *ezclassify.WorkLimitError
+if errors.As(err, &workLimit) {
+	log.Printf("%s hit the %s limit; split the input", workLimit.APIError.Op, workLimit.Limit)
+}
+```
+
+A `*ServerTimeoutError` is the deployment's own time limit for one request. Your own deadline is still `context.DeadlineExceeded`; see [Timeouts](#timeouts).
+
+The rate limiter answers ahead of every route, so any operation can return a 429, and a server already handling as many requests as it allows answers 503. `APIError.RetryAfter` is the wait the server asks for, read from the `Retry-After` header and, on a 429 without it, from the body. It is zero on any other status and when the server names no wait. The client never sleeps or retries on its own. When you wait, bound the wait yourself, since the value comes from the server:
 
 ```go
 var apiErr *ezclassify.APIError

@@ -23,6 +23,7 @@ const (
 	undeclaredRoute          = "no public method sends a route or method the contract does not declare"
 	requiredMemberAlwaysSent = "a typed request always sends the members the contract requires"
 	refusedBeforeTransport   = "the public method refuses this request before transport with an InvalidInputError"
+	conditionalRead          = "the client never sends If-None-Match; a 304 answers an HTTP cache beneath it"
 )
 
 var rawWireReasons = map[string]bool{
@@ -32,6 +33,7 @@ var rawWireReasons = map[string]bool{
 	undeclaredRoute:          true,
 	requiredMemberAlwaysSent: true,
 	refusedBeforeTransport:   true,
+	conditionalRead:          true,
 }
 
 // wireDrivers registers every corpus case literally, so a recording added
@@ -47,6 +49,7 @@ var wireDrivers = map[string]string{
 	"ctx-document-audit.ok":                                    publicDriver,
 	"ctx-document-audit.empty-text":                            publicDriver,
 	"ctx-describe.presets":                                     publicDriver,
+	"ctx-describe.pinned":                                      publicDriver,
 	"ctx-scheme-summary.ok":                                    publicDriver,
 	"ctx-scheme-concepts.ok":                                   publicDriver,
 	"ctx-scheme-categories.ok":                                 publicDriver,
@@ -60,6 +63,7 @@ var wireDrivers = map[string]string{
 	"ctx-scheme-apply-preset.ok":                               publicDriver,
 	"ctx-scheme-apply-preset.unknown":                          publicDriver,
 	"ctx-scheme-summary.full":                                  publicDriver,
+	"ctx-scheme-summary.not-modified":                          conditionalRead,
 	"ctx-scheme-concepts.full":                                 publicDriver,
 	"ctx-scheme-categories.full":                               publicDriver,
 	"ctx-scheme-formats.full":                                  publicDriver,
@@ -105,6 +109,7 @@ var wireDrivers = map[string]string{
 	"ctx-scheme-check-coverage.pipeline-narrowed":              publicDriver,
 	"ctx-scheme-describe-concept.unknown-concept":              publicDriver,
 	"ctx-scheme-describe-concept.ok":                           publicDriver,
+	"ctx-scheme-describe-concept.work-limit":                   publicDriver,
 	"ctx-access-check.marking":                                 publicDriver,
 	"ctx-access-check.assertions":                              publicDriver,
 	"ctx-access-check.two-attributes":                          publicDriver,
@@ -118,6 +123,8 @@ var wireDrivers = map[string]string{
 	"ctx-guide-view.by-id":                                     publicDriver,
 	"ctx-guide-view.ok":                                        publicDriver,
 	"ctx-guide-view.marked":                                    publicDriver,
+	"ctx-guide-view.unknown-guide":                             publicDriver,
+	"ctx-guide-view.blank-guide":                               publicDriver,
 	"ctx-crosswalk-translate.marking":                          publicDriver,
 	"ctx-crosswalk-translate.assertions":                       publicDriver,
 	"ctx-crosswalk-describe.ok":                                publicDriver,
@@ -241,8 +248,8 @@ func driveWire(ctx context.Context, h *ez.EzClassifyContext, r wireCase, u *url.
 		if e != nil {
 			return nil, e
 		}
-		if h.ResolvedVersion() != r.Response.Headers["x-ezclassify-resolved-version"] {
-			return nil, fmt.Errorf("changed resolved version")
+		if h.ResolvedVersion() != description.Version {
+			return nil, fmt.Errorf("resolved version %q does not match the description's %q", h.ResolvedVersion(), description.Version)
 		}
 		return description, nil
 	case "ctxSchemeSummary":
@@ -306,11 +313,7 @@ func driveWire(ctx context.Context, h *ez.EzClassifyContext, r wireCase, u *url.
 	case "ctxCrosswalkTranslate":
 		return wireCall[ez.CtxCrosswalkTranslateRequest](r.Request.Body, func(v ez.CtxCrosswalkTranslateRequest) (interface{}, error) { return h.Crosswalk.Translate(ctx, v) })
 	case "ctxGuideView":
-		v, e := decodeWireRequest[ez.CtxGuideViewRequest](r.Request.Body)
-		if e != nil {
-			return nil, e
-		}
-		return h.Guide.View(ctx, v.GuideID)
+		return h.Guide.View(ctx, wireOptionalQuery(u, "guideId"))
 	default:
 		return nil, fmt.Errorf("unmapped public operation %q", r.Operation)
 	}

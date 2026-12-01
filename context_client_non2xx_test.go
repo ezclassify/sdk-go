@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/ezclassify/sdk-go"
@@ -489,5 +490,65 @@ func TestCtxOps2xxUndecodableIsNotAPIError(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not mention %q", err.Error(), want)
 		}
+	}
+}
+
+// A guide id the Context does not hold, a blank one included, goes to the
+// server as given and comes back as a GuideNotFoundError, never as a missing
+// Context. The 404 is not cached and leaves what the cache holds in place.
+func TestGuideNotFoundIsItsOwnErrorAndLeavesTheCache(t *testing.T) {
+	var mu sync.Mutex
+	queries := []string{}
+	processCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-EzClassify-Resolved-Version", "1.0.0")
+		mu.Lock()
+		defer mu.Unlock()
+		if strings.HasSuffix(r.URL.Path, "/scheme/process") {
+			processCalls++
+			_, _ = io.WriteString(w, processedFixture)
+			return
+		}
+		queries = append(queries, r.URL.RawQuery)
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, `{"code":"guide_not_found","error":"Guide not found in context: "}`)
+	}))
+	t.Cleanup(srv.Close)
+	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
+	ctx := context.Background()
+	process := func() {
+		t.Helper()
+		if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	process()
+	for _, id := range []string{"no-such-guide", ""} {
+		for range 2 {
+			_, err := cx.Guide.View(ctx, &id)
+			var missing *ezclassify.GuideNotFoundError
+			var contextMissing *ezclassify.ContextNotFoundError
+			if !errors.As(err, &missing) || errors.As(err, &contextMissing) {
+				t.Fatalf("guide %q: got %T (%v), want *GuideNotFoundError", id, err, err)
+			}
+			if missing.APIError.StatusCode != http.StatusNotFound {
+				t.Fatalf("guide %q: status %d", id, missing.APIError.StatusCode)
+			}
+		}
+	}
+	_, err := cx.Guide.Scan(ctx, ezclassify.CtxGuideScanRequest{Text: "x", GuideID: ptr("")})
+	if missing := (*ezclassify.GuideNotFoundError)(nil); !errors.As(err, &missing) {
+		t.Fatalf("scan: got %T (%v), want *GuideNotFoundError", err, err)
+	}
+	process()
+	mu.Lock()
+	defer mu.Unlock()
+	want := []string{"guideId=no-such-guide", "guideId=no-such-guide", "guideId=", "guideId=", ""}
+	if fmt.Sprint(queries) != fmt.Sprint(want) {
+		t.Fatalf("guide requests sent %q, want %q", queries, want)
+	}
+	if processCalls != 1 {
+		t.Fatalf("the guide 404 cleared the cache: %d process requests, want 1", processCalls)
 	}
 }

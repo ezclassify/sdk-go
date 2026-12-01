@@ -49,9 +49,11 @@ package exposes aliases and small Go-native transport conveniences.
   health call, and version compatibility warnings. [`options.go`](options.go) owns the
   functional options (credentials, timeout, HTTP client, response handling).
 - [`context_client.go`](context_client.go) owns a thin Context-bound facade, operation grouping,
-  resolved-version capture, strict response handling, and typed Go errors. Its
+  resolved-version and resolved-composition capture, the response cache and
+  held connection state, strict response handling, and typed Go errors. Its
   Scheme, Guide, Access, and Document methods call generated HTTP operations;
-  they do not evaluate those operations locally.
+  they do not evaluate those operations locally. [`api_errors.go`](api_errors.go) owns the
+  typed errors a classified refusal maps to, such as a work-limit 413.
 - [`offsets.go`](offsets.go) owns checked conversion between Go rune indices and UTF-8 byte
   offsets. [`spec_version.go`](spec_version.go) is a release-stamped compatibility constant.
 - [`internal/conformancerunner/`](internal/conformancerunner/), [`internal/replayer/`](internal/replayer/), and

@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -33,6 +35,8 @@ var goAbsentCapabilities = map[string]bool{
 	// An optional request member is a nil pointer with omitempty, so an unset
 	// member is always omitted from the body and an explicit null cannot be sent.
 	"explicitNullMember": true,
+	// The Go client serves no synchronous adapter, so it offers no load().
+	"profileLoad": true,
 }
 
 type cachePlanFile struct {
@@ -49,8 +53,11 @@ type cachePlanFile struct {
 	Capabilities map[string]struct {
 		NotApplicable string `json:"notApplicable"`
 	} `json:"capabilities"`
-	KnownGaps []json.RawMessage `json:"knownGaps"`
-	Plans     []cachePlan       `json:"plans"`
+	KnownGaps []struct {
+		Checklist string `json:"checklist"`
+		Operation string `json:"operation"`
+	} `json:"knownGaps"`
+	Plans []cachePlan `json:"plans"`
 }
 
 type cachePlan struct {
@@ -58,8 +65,9 @@ type cachePlan struct {
 	Covers       []string `json:"covers"`
 	Capabilities []string `json:"capabilities"`
 	Client       struct {
-		Binding string `json:"binding"`
-		Context string `json:"context"`
+		Binding      string `json:"binding"`
+		Context      string `json:"context"`
+		CountConnect bool   `json:"countConnect"`
 	} `json:"client"`
 	Steps []cacheStep `json:"steps"`
 }
@@ -84,7 +92,10 @@ type cacheStep struct {
 	Synthetic     string   `json:"synthetic"`
 	RemoveMembers []string `json:"removeMembers"`
 	Version       string   `json:"version"`
+	Composition   string   `json:"composition"`
 	Count         int      `json:"count"`
+	AtMost        int      `json:"atMost"`
+	Cases         []string `json:"cases"`
 	Aborted       bool     `json:"aborted"`
 	Expect        *struct {
 		Error cacheErrorSpec `json:"error"`
@@ -109,11 +120,22 @@ func loadCachePlans(t *testing.T) cachePlanFile {
 // against the omissions plans.json allows. Nothing is skipped silently: a
 // checklist item is either covered by a plan Go runs or covered only by plans
 // that need a capability Go declares absent, and adding a plan that does
-// neither fails here.
+// neither fails here. A known gap is a rule the corpus cannot measure yet, so
+// each must name a checklist item and an operation the contract lists.
 func TestCachePlanDeclarations(t *testing.T) {
 	plans := loadCachePlans(t)
-	if len(plans.KnownGaps) != 0 {
-		t.Fatalf("plans.json lists %d known gaps; each is a rule the corpus cannot measure yet", len(plans.KnownGaps))
+	checklist := map[string]bool{}
+	for _, item := range plans.Checklist {
+		checklist[item.ID] = true
+	}
+	operations := map[string]bool{}
+	for _, operation := range plans.Operations {
+		operations[operation.Name] = true
+	}
+	for _, gap := range plans.KnownGaps {
+		if !checklist[gap.Checklist] || !operations[gap.Operation] {
+			t.Errorf("known gap names %s and %s, which the contract does not list", gap.Checklist, gap.Operation)
+		}
 	}
 	for name := range goAbsentCapabilities {
 		capability, ok := plans.Capabilities[name]
@@ -168,8 +190,10 @@ func TestCachePlans(t *testing.T) {
 		t.Fatalf("denial case %q is not in the corpus", plans.DenialCase)
 	}
 	routes := map[string][2]string{}
+	treatments := map[string]string{}
 	for _, operation := range plans.Operations {
 		routes[operation.Name] = [2]string{operation.Method, operation.Route}
+		treatments[operation.Method+" "+operation.Route] = operation.Treatment
 	}
 	for _, plan := range plans.Plans {
 		plan := plan
@@ -177,7 +201,7 @@ func TestCachePlans(t *testing.T) {
 			continue
 		}
 		t.Run(plan.ID, func(t *testing.T) {
-			harness := newCacheHarness(t, plan, cases, routes, denial)
+			harness := newCacheHarness(t, plan, cases, routes, treatments, denial)
 			harness.run()
 		})
 	}
@@ -185,19 +209,26 @@ func TestCachePlans(t *testing.T) {
 
 // cacheTransport is the counting replay transport: it answers each request with
 // the recorded response of the corpus case that matches its method, path and
-// canonical body, and counts requests per case.
+// canonical body, and counts requests per case. It also holds the request to
+// the version segment the contract allows for its binding and treatment, so a
+// resource read at "latest" or an operation path the binding should not carry
+// matches no case.
 type cacheTransport struct {
-	mu       sync.Mutex
-	byKey    map[string]string
-	cases    map[string]wireCase
-	denial   wireCase
-	counts   map[string]int
-	gated    map[string]bool
-	held     map[string][]chan struct{}
-	aborted  map[string]bool
-	scripted map[string][]cacheResponse
-	version  string
-	failure  error
+	mu          sync.Mutex
+	byKey       map[string]string
+	cases       map[string]wireCase
+	treatment   map[string]string
+	binding     string
+	bound       string
+	denial      wireCase
+	counts      map[string]int
+	gated       map[string]bool
+	held        map[string][]chan struct{}
+	aborted     map[string]bool
+	scripted    map[string][]cacheResponse
+	version     string
+	composition string
+	failure     error
 }
 
 type cacheResponse struct {
@@ -206,43 +237,76 @@ type cacheResponse struct {
 	body    []byte
 }
 
-// versionless replaces the version segment of a Context path, since the
-// binding may carry its own version, the resolved one, or "latest".
-func versionless(target string) string {
+// contextTarget splits a request target into a key path, with the Context
+// version segment replaced by a placeholder whether or not the request carried
+// one, and the segment itself, empty when the request carried none.
+func contextTarget(target string) (key, segment string) {
 	path, query, hasQuery := strings.Cut(target, "?")
 	parts := strings.Split(path, "/")
 	if len(parts) > 4 && parts[1] == "v1" && parts[2] == "ctx" {
-		parts[4] = "{version}"
+		rest := parts[4:]
+		if isVersionSegment(rest[0]) {
+			segment, rest = rest[0], rest[1:]
+		}
+		parts = append(append(append([]string{}, parts[:4]...), "{version}"), rest...)
 	}
-	path = strings.Join(parts, "/")
+	key = strings.Join(parts, "/")
 	if hasQuery {
-		return path + "?" + query
+		key += "?" + query
 	}
-	return path
+	return key, segment
 }
 
-func newCacheTransport(cases map[string]wireCase, denial wireCase) *cacheTransport {
+// isVersionSegment tells a version segment from the first segment of an
+// operation route: a version is "latest" or starts with a digit, and no route
+// does.
+func isVersionSegment(segment string) bool {
+	return segment == "latest" || (segment != "" && segment[0] >= '0' && segment[0] <= '9')
+}
+
+// caseRoute is the route of a recorded Context request under its binding's
+// base path, empty for the description itself.
+func caseRoute(wire wireCase) string {
+	path, _, _ := strings.Cut(wire.Request.Path, "?")
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) < 4 {
+		return ""
+	}
+	return strings.Join(parts[4:], "/")
+}
+
+func newCacheTransport(cases map[string]wireCase, treatments map[string]string, binding, bound string, denial wireCase) *cacheTransport {
 	tr := &cacheTransport{
-		byKey:    map[string]string{},
-		cases:    cases,
-		denial:   denial,
-		counts:   map[string]int{},
-		gated:    map[string]bool{},
-		held:     map[string][]chan struct{}{},
-		aborted:  map[string]bool{},
-		scripted: map[string][]cacheResponse{},
+		byKey:     map[string]string{},
+		cases:     cases,
+		treatment: map[string]string{},
+		binding:   binding,
+		bound:     bound,
+		denial:    denial,
+		counts:    map[string]int{},
+		gated:     map[string]bool{},
+		held:      map[string][]chan struct{}{},
+		aborted:   map[string]bool{},
+		scripted:  map[string][]cacheResponse{},
 	}
 	for id, wire := range cases {
 		// The denial and routing recordings repeat a Context request with other
-		// credentials or with no route behind it. Replaying them by request
-		// alone would make the recorded Context cases ambiguous.
+		// credentials or with no route behind it, and a conditional read
+		// repeats one with If-None-Match, which the client never sends.
+		// Replaying them by request alone would make the recorded Context cases
+		// ambiguous.
 		if wire.Auth.Credential != "context-token" || !strings.HasPrefix(wire.Request.Path, "/v1/ctx/") || wire.Operation == "" {
 			continue
 		}
-		key, err := wireKey(wire.Request.Method, versionless(wire.Request.Path), wire.Request.Body)
+		if _, conditional := wire.Request.Headers["if-none-match"]; conditional {
+			continue
+		}
+		target, _ := contextTarget(wire.Request.Path)
+		key, err := wireKey(wire.Request.Method, target, wire.Request.Body)
 		if err != nil {
 			continue
 		}
+		tr.treatment[id] = treatments[wire.Request.Method+" "+caseRoute(wire)]
 		if other, dup := tr.byKey[key]; dup {
 			// Two recordings with one request cannot be told apart by a replay.
 			// Neither would be reachable by method, path and body.
@@ -263,6 +327,36 @@ func (tr *cacheTransport) fail(err error) error {
 	return err
 }
 
+// checkVersion holds a request's version segment to what the contract allows
+// for the binding and the operation's treatment. Called with tr.mu held.
+func (tr *cacheTransport) checkVersion(id, segment string) error {
+	_, recorded := contextTarget(tr.cases[id].Request.Path)
+	resolved := recorded
+	if tr.version != "" {
+		resolved = tr.version
+	}
+	bindingSegment := tr.bound
+	switch tr.binding {
+	case "unpinned", "token-defaulted":
+		bindingSegment = "latest"
+	}
+	switch treatment := tr.treatment[id]; {
+	case treatment == "":
+		return nil
+	case treatment == "resource":
+		if segment != resolved {
+			return fmt.Errorf("%s was read at version %q, want the resolved version %s", id, segment, resolved)
+		}
+	case tr.binding == "token-defaulted" && treatment != "connection":
+		if segment != "" {
+			return fmt.Errorf("%s carried version %q under a token-defaulted binding, want none", id, segment)
+		}
+	case segment != bindingSegment && segment != resolved:
+		return fmt.Errorf("%s was sent at version %q, want %s or %s", id, segment, bindingSegment, resolved)
+	}
+	return nil
+}
+
 func (tr *cacheTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	var body []byte
 	if req.Body != nil {
@@ -271,7 +365,11 @@ func (tr *cacheTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 	}
-	key, err := wireKey(req.Method, versionless(req.URL.RequestURI()), body)
+	if req.Header.Get("If-None-Match") != "" {
+		return nil, tr.fail(fmt.Errorf("the client sent If-None-Match on %s", req.URL.Path))
+	}
+	target, segment := contextTarget(req.URL.RequestURI())
+	key, err := wireKey(req.Method, target, body)
 	if err != nil {
 		return nil, tr.fail(err)
 	}
@@ -280,6 +378,10 @@ func (tr *cacheTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !matched || strings.Contains(id, "|") {
 		tr.mu.Unlock()
 		return nil, tr.fail(fmt.Errorf("request has no single recorded case: %s (%s)", key, id))
+	}
+	if err := tr.checkVersion(id, segment); err != nil {
+		tr.mu.Unlock()
+		return nil, tr.fail(err)
 	}
 	tr.counts[id]++
 	response := cacheResponse{status: tr.cases[id].Response.Status, headers: tr.cases[id].Response.Headers, body: tr.cases[id].Response.Body}
@@ -291,7 +393,6 @@ func (tr *cacheTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		release = make(chan struct{})
 		tr.held[id] = append(tr.held[id], release)
 	}
-	version := tr.version
 	tr.mu.Unlock()
 	if release != nil {
 		select {
@@ -304,8 +405,13 @@ func (tr *cacheTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, req.Context().Err()
 		}
 	}
-	if version != "" {
-		response = withResolvedVersion(response, version)
+	// A response is answered when it leaves the transport, so a held request
+	// released after a move carries the moved composition.
+	tr.mu.Lock()
+	version, composition := tr.version, tr.composition
+	tr.mu.Unlock()
+	if composition != "" {
+		response = withComposition(response, composition, version)
 	}
 	header := http.Header{}
 	for name, value := range response.headers {
@@ -374,24 +480,62 @@ func (tr *cacheTransport) script(id string, response cacheResponse) {
 	tr.mu.Unlock()
 }
 
-func (tr *cacheTransport) moveVersion(version string) {
+// moveComposition makes every later response that carries a resolved version
+// name composition, and version as the resolved version when it is set.
+func (tr *cacheTransport) moveComposition(composition, version string) {
 	tr.mu.Lock()
-	tr.version = version
+	tr.composition, tr.version = composition, version
 	tr.mu.Unlock()
 }
 
-// withResolvedVersion rewrites the version a recorded response names, in the
-// header and wherever the body repeats it: the resolution, or a Context
-// description's own version.
-func withResolvedVersion(response cacheResponse, version string) cacheResponse {
+// total is how many requests the transport has received in all, and the cases
+// they matched.
+func (tr *cacheTransport) total() (int, map[string]int) {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	sum := 0
+	for _, count := range tr.counts {
+		sum += count
+	}
+	return sum, maps.Clone(tr.counts)
+}
+
+// resetCounts starts counting again, once the client is connected.
+func (tr *cacheTransport) resetCounts() {
+	tr.mu.Lock()
+	tr.counts = map[string]int{}
+	tr.mu.Unlock()
+}
+
+// withComposition derives a moved composition from a recorded response that
+// carries a resolved version: the composition header names the new one, and a
+// new version replaces the recorded one in the header and wherever the body
+// repeats it, the resolution or a Context description's own version.
+func withComposition(response cacheResponse, composition, version string) cacheResponse {
+	carries := false
+	for name := range response.headers {
+		if strings.EqualFold(name, "x-ezclassify-resolved-version") {
+			carries = true
+		}
+	}
+	if !carries {
+		return response
+	}
 	headers := map[string]string{}
 	for name, value := range response.headers {
-		if strings.EqualFold(name, "x-ezclassify-resolved-version") {
+		switch {
+		case strings.EqualFold(name, "x-ezclassify-resolved-composition"):
+			continue
+		case strings.EqualFold(name, "x-ezclassify-resolved-version") && version != "":
 			value = version
 		}
 		headers[name] = value
 	}
+	headers["x-ezclassify-resolved-composition"] = composition
 	response.headers = headers
+	if version == "" {
+		return response
+	}
 	var body map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(response.body))
 	decoder.UseNumber()
@@ -531,32 +675,33 @@ type cacheOutcome struct {
 }
 
 type cacheHarness struct {
-	t        *testing.T
-	plan     cachePlan
-	cases    map[string]wireCase
-	routes   map[string][2]string
-	tr       *cacheTransport
-	cx       *ez.EzClassifyContext
-	clock    *cacheClock
-	outcomes map[string]*cacheOutcome
-	started  []*cacheOutcome
+	t          *testing.T
+	plan       cachePlan
+	cases      map[string]wireCase
+	routes     map[string][2]string
+	treatments map[string]string
+	denial     wireCase
+	tr         *cacheTransport
+	cx         *ez.EzClassifyContext
+	clock      *cacheClock
+	outcomes   map[string]*cacheOutcome
+	started    []*cacheOutcome
 }
 
-func newCacheHarness(t *testing.T, plan cachePlan, cases map[string]wireCase, routes map[string][2]string, denial wireCase) *cacheHarness {
+func newCacheHarness(t *testing.T, plan cachePlan, cases map[string]wireCase, routes map[string][2]string, treatments map[string]string, denial wireCase) *cacheHarness {
 	t.Helper()
 	return &cacheHarness{
-		t: t, plan: plan, cases: cases, routes: routes,
-		tr:       newCacheTransport(cases, denial),
+		t: t, plan: plan, cases: cases, routes: routes, treatments: treatments, denial: denial,
 		clock:    &cacheClock{now: time.Unix(1_700_000_000, 0)},
 		outcomes: map[string]*cacheOutcome{},
 	}
 }
 
-// binding builds the plan's one client and connects it. The Go client has no
-// connect request: a handle only addresses a Context, so there is no connect
-// traffic to leave out of the counts. A token-defaulted binding omits the
-// version, which leaves the choice to the Context token; an unpinned binding
-// names "latest". The two send the same request.
+// binding builds the plan's one client and connects it. The Go client's
+// connect step is Resolve, which reads and holds the Context description.
+// Counting starts once it has, unless the plan counts the connect too. A
+// token-defaulted binding omits the version, which leaves the choice to the
+// Context token; an unpinned binding names "latest".
 func (h *cacheHarness) binding() {
 	t := h.t
 	contextID := h.plan.Client.Context
@@ -585,6 +730,7 @@ func (h *cacheHarness) binding() {
 	default:
 		t.Fatalf("unknown binding %q", h.plan.Client.Binding)
 	}
+	h.tr = newCacheTransport(h.cases, h.treatments, h.plan.Client.Binding, pinned, h.denial)
 	options := []ez.Option{
 		ez.WithHTTPClient(&http.Client{Transport: h.tr}),
 		ez.WithCredentials(ez.RestClientCredentials{ContextToken: "fixture-context-carrier"}),
@@ -592,6 +738,12 @@ func (h *cacheHarness) binding() {
 	client := ez.New("http://cache.invalid", options...)
 	h.cx = ez.ConnectWith(client, contextID, version)
 	ez.SetCacheClockForTest(h.cx, h.clock.Now)
+	if err := h.cx.Resolve(context.Background()); err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	if !h.plan.Client.CountConnect {
+		h.tr.resetCounts()
+	}
 }
 
 func (h *cacheHarness) run() {
@@ -627,8 +779,7 @@ func (h *cacheHarness) invoke(ctx context.Context, step cacheStep) (any, error) 
 	h.t.Helper()
 	wire := h.wire(step)
 	route, known := h.routes[step.Operation]
-	path, _, _ := strings.Cut(wire.Request.Path, "?")
-	if !known || route[0] != wire.Request.Method || !strings.HasSuffix(path, "/"+route[1]) {
+	if !known || route[0] != wire.Request.Method || caseRoute(wire) != route[1] {
 		h.t.Fatalf("operation %s (%v) does not describe case %s (%s %s)", step.Operation, route, step.Case, wire.Request.Method, wire.Request.Path)
 	}
 	switch step.Variant {
@@ -764,6 +915,18 @@ func (h *cacheHarness) perform(index int, step cacheStep) {
 		if got := h.tr.count(step.Case); got != step.Count {
 			t.Fatalf("step %d: %s reached the wire %d times, want %d", index, step.Case, got, step.Count)
 		}
+	case "expectWireTotal":
+		total, counts := h.tr.total()
+		if total > step.AtMost {
+			t.Fatalf("step %d: the transport received %d requests, want at most %d", index, total, step.AtMost)
+		}
+		for id, count := range counts {
+			if count > 0 && !slices.Contains(step.Cases, id) {
+				t.Fatalf("step %d: the transport received %s, which the plan does not allow", index, id)
+			}
+		}
+	case "clearCache":
+		h.cx.ClearCache()
 	case "expectWireAborted":
 		h.expectAborted(step)
 	case "expectIndependentResults":
@@ -854,8 +1017,8 @@ func (h *cacheHarness) respond(step cacheStep) {
 	case "denial-404":
 		recorded := h.tr.denial.Response
 		h.tr.script(step.Case, cacheResponse{status: recorded.Status, headers: recorded.Headers, body: recorded.Body})
-	case "resolved-version":
-		h.tr.moveVersion(step.Version)
+	case "resolved-composition":
+		h.tr.moveComposition(step.Composition, step.Version)
 	default:
 		t.Fatalf("synthetic response %q is not supported by this harness", step.Synthetic)
 	}

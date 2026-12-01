@@ -50,6 +50,7 @@ ezclassify, const RecognitionCorrectionReasonSeparator
 ezclassify, const RecognitionLimitInputLength
 ezclassify, const RecognitionLimitLiveStates
 ezclassify, const RecognitionLimitLookups
+ezclassify, const RecognitionLimitSweep
 ezclassify, const RecognitionLimitTransitions
 ezclassify, const RecognitionStatusAmbiguous
 ezclassify, const RecognitionStatusComplete
@@ -80,6 +81,8 @@ ezclassify, func WithHTTPClient(*http.Client) Option
 ezclassify, func WithResponseCacheDisabled() Option
 ezclassify, func WithTimeout(time.Duration) Option
 ezclassify, method (*APIError) Error() string
+ezclassify, method (*BodyLimitError) Error() string
+ezclassify, method (*BodyLimitError) Unwrap() error
 ezclassify, method (*Client) EngineSpecVersion() string
 ezclassify, method (*Client) ListContextVersions(context.Context, string) (*ContextVersionsResponse, error)
 ezclassify, method (*Client) ListContexts(context.Context) (*ContextListResponse, error)
@@ -122,8 +125,17 @@ ezclassify, method (*EzClassifyContext) ID() string
 ezclassify, method (*EzClassifyContext) Resolve(context.Context) error
 ezclassify, method (*EzClassifyContext) ResolvedVersion() string
 ezclassify, method (*EzClassifyContext) Version() string
+ezclassify, method (*GuideNotFoundError) Error() string
+ezclassify, method (*GuideNotFoundError) Unwrap() error
 ezclassify, method (*InvalidInputError) Error() string
+ezclassify, method (*InvalidInputError) Unwrap() error
 ezclassify, method (*MalformedResponseError) Error() string
+ezclassify, method (*ServerTimeoutError) Error() string
+ezclassify, method (*ServerTimeoutError) Unwrap() error
+ezclassify, method (*UnavailableError) Error() string
+ezclassify, method (*UnavailableError) Unwrap() error
+ezclassify, method (*WorkLimitError) Error() string
+ezclassify, method (*WorkLimitError) Unwrap() error
 ezclassify, type APIError struct
 ezclassify, type APIError struct, Body []byte
 ezclassify, type APIError struct, Op string
@@ -147,6 +159,8 @@ ezclassify, type AssertionConfidence = api.AssertionConfidence
 ezclassify, type AssertionReference = api.AssertionReference
 ezclassify, type AssertionSupport = api.AssertionSupport
 ezclassify, type AssessmentLimitation = api.AssessmentLimitation
+ezclassify, type BodyLimitError struct
+ezclassify, type BodyLimitError struct, APIError *APIError
 ezclassify, type CategoryPositionOverrides = api.CategoryPositionOverrides
 ezclassify, type CategoryView = api.CategoryView
 ezclassify, type Change = api.Change
@@ -195,7 +209,6 @@ ezclassify, type CtxDocumentAuditRequest = api.CtxDocumentAuditJSONRequestBody
 ezclassify, type CtxGuide struct
 ezclassify, type CtxGuideEvaluateRequest = api.CtxGuideEvaluateJSONRequestBody
 ezclassify, type CtxGuideScanRequest = api.CtxGuideScanJSONRequestBody
-ezclassify, type CtxGuideViewRequest = api.CtxGuideViewJSONRequestBody
 ezclassify, type CtxScheme struct
 ezclassify, type CtxSchemeAggregateRequest = api.CtxSchemeAggregateJSONRequestBody
 ezclassify, type CtxSchemeCheckCoverageRequest = api.CtxSchemeCheckCoverageJSONRequestBody
@@ -209,7 +222,6 @@ ezclassify, type CtxSchemeScanRequest = api.CtxSchemeScanJSONRequestBody
 ezclassify, type CtxSchemeSuggestForCategoriesRequest = api.CtxSchemeSuggestForCategoriesJSONRequestBody
 ezclassify, type CtxSchemeSuggestRequest = api.CtxSchemeSuggestJSONRequestBody
 ezclassify, type CtxSchemeValidateRequest = api.CtxSchemeValidateJSONRequestBody
-ezclassify, type CtxSchemeViewRequest = api.CtxSchemeViewJSONRequestBody
 ezclassify, type CtxSchemes struct
 ezclassify, type DecisionProposalOrigin = api.DecisionProposalOrigin
 ezclassify, type DiffResult = api.DiffResult
@@ -245,12 +257,15 @@ ezclassify, type GuideFactReference = api.GuideFactReference
 ezclassify, type GuideFindingDecision = api.GuideFindingDecision
 ezclassify, type GuideFindingDetermination = api.GuideFindingDetermination
 ezclassify, type GuideNomination = api.GuideNomination
+ezclassify, type GuideNotFoundError struct
+ezclassify, type GuideNotFoundError struct, APIError *APIError
 ezclassify, type GuideRuleSelection = api.GuideRuleSelection
 ezclassify, type GuideScanResult = api.GuideScanResult
 ezclassify, type GuideScopeCoverage = api.GuideScopeCoverage
 ezclassify, type GuideUnitEvaluation = api.GuideUnitEvaluation
 ezclassify, type GuideView = api.GuideViewResponse
 ezclassify, type InvalidInputError struct
+ezclassify, type InvalidInputError struct, APIError *APIError
 ezclassify, type InvalidInputError struct, Detail string
 ezclassify, type InvalidInputError struct, Op string
 ezclassify, type LabelPresetView = api.LabelPresetView
@@ -291,10 +306,14 @@ ezclassify, type ScanStatus = api.ScanStatus
 ezclassify, type SchemeScope = api.SchemeScope
 ezclassify, type SchemeSummary = api.SchemeSummary
 ezclassify, type SchemeView = api.SchemeViewResponse
+ezclassify, type ServerTimeoutError struct
+ezclassify, type ServerTimeoutError struct, APIError *APIError
 ezclassify, type SuggestResult = api.SuggestResult
 ezclassify, type SuggestResultsByCategory = api.SuggestResultsByCategory
 ezclassify, type Suggestion = api.Suggestion
 ezclassify, type TraceEntry = api.TraceEntry
+ezclassify, type UnavailableError struct
+ezclassify, type UnavailableError struct, APIError *APIError
 ezclassify, type UnreadMark = api.UnreadMark
 ezclassify, type UnrepresentableFact = api.UnrepresentableFact
 ezclassify, type UnrepresentableFactReason = api.UnrepresentableFactReason
@@ -305,4 +324,7 @@ ezclassify, type ValidateResult = api.ValidateResult
 ezclassify, type ValidationError = api.ValidationError
 ezclassify, type Warning = api.Warning
 ezclassify, type WarningKind = api.WarningKind
+ezclassify, type WorkLimitError struct
+ezclassify, type WorkLimitError struct, APIError *APIError
+ezclassify, type WorkLimitError struct, Limit string
 ezclassify, var ErrResponseTooLarge

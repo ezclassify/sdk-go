@@ -45,7 +45,7 @@ func (e *MalformedResponseError) Error() string {
 // or whose body lacks a required member, is a [MalformedResponseError].
 func successResult[T any](op string, resp *http.Response, status int, body []byte, val *T) (*T, error) {
 	if status < 200 || status >= 300 {
-		return nil, newAPIError(op, status, headerOf(resp), body)
+		return nil, classifyAPIError(newAPIError(op, status, headerOf(resp), body))
 	}
 	if val == nil {
 		return nil, &MalformedResponseError{Op: op, StatusCode: status}

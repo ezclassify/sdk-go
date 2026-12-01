@@ -12,12 +12,12 @@ func TestResponseCachePendingRequestOutlivesTTL(t *testing.T) {
 	var calls atomic.Int32
 	entered := make(chan struct{})
 	release := make(chan struct{})
-	call := func(context.Context) (any, bool, error) {
+	call := func(context.Context) (any, filing, error) {
 		if calls.Add(1) == 1 {
 			close(entered)
 			<-release
 		}
-		return "answer", true, nil
+		return "answer", fileInPlace, nil
 	}
 	first := make(chan error, 1)
 	go func() {
@@ -64,11 +64,11 @@ func TestResponseCacheLastCallerCancelsWireRequest(t *testing.T) {
 	wireCanceled := make(chan struct{})
 	result := make(chan error, 1)
 	go func() {
-		_, err := cache.load(ctx, "same", time.Minute, true, func(shared context.Context) (any, bool, error) {
+		_, err := cache.load(ctx, "same", time.Minute, true, func(shared context.Context) (any, filing, error) {
 			close(entered)
 			<-shared.Done()
 			close(wireCanceled)
-			return nil, false, shared.Err()
+			return nil, fileNothing, shared.Err()
 		})
 		result <- err
 	}()
@@ -81,5 +81,43 @@ func TestResponseCacheLastCallerCancelsWireRequest(t *testing.T) {
 	case <-wireCanceled:
 	case <-time.After(time.Second):
 		t.Fatal("last canceled caller left wire request running")
+	}
+}
+
+// An answer that reported a move is installed in the generation that move
+// began, and not in one a later clear began while it was settling.
+func TestResponseCacheInstallsAMoveReporterOnlyInItsOwnGeneration(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		clears    int
+		reported  uint64
+		installed bool
+	}{
+		{"current generation", 1, 1, true},
+		{"superseded generation", 2, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cache := newResponseCache(4)
+			var calls atomic.Int32
+			_, err := cache.load(context.Background(), "key", time.Minute, true, func(context.Context) (any, filing, error) {
+				calls.Add(1)
+				for range tc.clears {
+					cache.clear()
+				}
+				return "answer", filing{install: true, generation: tc.reported}, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := cache.load(context.Background(), "key", time.Minute, true, func(context.Context) (any, filing, error) {
+				calls.Add(1)
+				return "answer", fileInPlace, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if got := calls.Load() == 1; got != tc.installed {
+				t.Fatalf("installed = %v, want %v", got, tc.installed)
+			}
+		})
 	}
 }
