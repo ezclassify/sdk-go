@@ -102,6 +102,9 @@ func runWireCorpus(t *testing.T, specDir string, socket bool) {
 				if !errors.As(err, &apiErr) || apiErr.StatusCode != r.Response.Status || !equalWireJSON(apiErr.Body, r.Response.Body) {
 					t.Fatalf("missing exact API error: %v", err)
 				}
+				if e := checkTypedRefusal(r, err); e != nil {
+					t.Fatal(e)
+				}
 				return
 			}
 			if err != nil {
@@ -271,6 +274,29 @@ func writeWireControl(wire, dir string, yaml []byte, mutation string) error {
 		}
 		if e = os.WriteFile(filepath.Join(wire, name), b, 0600); e != nil {
 			return e
+		}
+	}
+	return nil
+}
+
+// checkTypedRefusal holds a recorded refusal whose code the client classifies
+// to the typed error that code maps to, carrying the recorded detail.
+func checkTypedRefusal(r wireCase, err error) error {
+	var body struct {
+		Code   string `json:"code"`
+		Detail string `json:"detail"`
+	}
+	_ = json.Unmarshal(r.Response.Body, &body)
+	switch {
+	case r.Response.Status == http.StatusRequestEntityTooLarge && body.Code == "WORK_LIMIT":
+		var typed *ez.WorkLimitError
+		if !errors.As(err, &typed) || "workLimit: "+typed.Limit != body.Detail {
+			return fmt.Errorf("%s: got %T, want a WorkLimitError naming %q", r.ID, err, body.Detail)
+		}
+	case r.Response.Status == http.StatusBadRequest && body.Code == "INVALID_INPUT":
+		var typed *ez.InvalidInputError
+		if !errors.As(err, &typed) || typed.Detail != body.Detail || typed.APIError == nil {
+			return fmt.Errorf("%s: got %T, want an InvalidInputError with detail %q", r.ID, err, body.Detail)
 		}
 	}
 	return nil

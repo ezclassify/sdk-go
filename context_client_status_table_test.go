@@ -19,10 +19,12 @@ import (
 //
 //   - 404 → *ContextNotFoundError with ContextID populated, unless the body
 //     classifies it as an unmatched route or a missing concept
-//   - any other non-2xx → *APIError whose message includes the numeric
+//   - any other non-2xx → *APIError, alone or wrapped in a typed error such
+//     as *UnavailableError for a 503, whose message includes the numeric
 //     status code and the raw response body bytes
 //
 // The table covers 400, 401, 403, 404, 422, 429, 500, 502, and 503.
+// TestRefusalsMapToTypedErrors covers the typed errors themselves.
 // Body-content propagation is verified here in addition to the status code.
 //
 // Bodies are always valid JSON so the generated response parser does not

@@ -164,3 +164,71 @@ func TestContextNotFoundErrorUnwrapNil(t *testing.T) {
 		t.Error("errors.As(*APIError) matched a ContextNotFoundError with no APIError")
 	}
 }
+
+// TestRefusalsMapToTypedErrors pins the typed error each classified refusal
+// becomes. Each still matches *APIError, so a caller that branches on status
+// alone keeps working.
+func TestRefusalsMapToTypedErrors(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+		check  func(t *testing.T, err error)
+	}{
+		{"work limit names the limit", http.StatusRequestEntityTooLarge, `{"error":"limit","code":"WORK_LIMIT","detail":"workLimit: sweep"}`, func(t *testing.T, err error) {
+			var typed *ezclassify.WorkLimitError
+			if !errors.As(err, &typed) || typed.Limit != "sweep" {
+				t.Fatalf("got %T %v, want *WorkLimitError with limit sweep", err, err)
+			}
+		}},
+		{"work limit without a detail names none", http.StatusRequestEntityTooLarge, `{"error":"limit","code":"WORK_LIMIT"}`, func(t *testing.T, err error) {
+			var typed *ezclassify.WorkLimitError
+			if !errors.As(err, &typed) || typed.Limit != "" {
+				t.Fatalf("got %T %v, want *WorkLimitError with no limit", err, err)
+			}
+		}},
+		{"body limit", http.StatusRequestEntityTooLarge, `{"error":"too large","code":"BODY_LIMIT"}`, func(t *testing.T, err error) {
+			var typed *ezclassify.BodyLimitError
+			if !errors.As(err, &typed) {
+				t.Fatalf("got %T %v, want *BodyLimitError", err, err)
+			}
+		}},
+		{"invalid input carries the server detail", http.StatusBadRequest, `{"error":"invalid_input","code":"INVALID_INPUT","detail":"outputFormat: nope"}`, func(t *testing.T, err error) {
+			var typed *ezclassify.InvalidInputError
+			if !errors.As(err, &typed) || typed.Detail != "outputFormat: nope" || typed.APIError == nil || typed.Op != "scheme.process" {
+				t.Fatalf("got %T %+v, want *InvalidInputError with the server's detail", err, err)
+			}
+		}},
+		{"a 400 without the code stays an APIError", http.StatusBadRequest, `{"error":"bad"}`, func(t *testing.T, err error) {
+			var typed *ezclassify.InvalidInputError
+			if errors.As(err, &typed) {
+				t.Fatalf("a 400 with no code became %T", err)
+			}
+		}},
+		{"busy", http.StatusServiceUnavailable, `{"error":"The service is busy; retry shortly."}`, func(t *testing.T, err error) {
+			var typed *ezclassify.UnavailableError
+			if !errors.As(err, &typed) {
+				t.Fatalf("got %T %v, want *UnavailableError", err, err)
+			}
+		}},
+		{"server deadline", http.StatusGatewayTimeout, `{"error":"Request timed out"}`, func(t *testing.T, err error) {
+			var typed *ezclassify.ServerTimeoutError
+			if !errors.As(err, &typed) || errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("got %T %v, want *ServerTimeoutError distinct from the caller's deadline", err, err)
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(stubStatus(tc.status, tc.body))
+			t.Cleanup(srv.Close)
+			cx := ezclassify.Connect(srv.URL, "ctx-id", "1.0.0")
+			_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			tc.check(t, err)
+			var apiErr *ezclassify.APIError
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != tc.status {
+				t.Fatalf("got %T %v, want it to wrap an APIError with status %d", err, err, tc.status)
+			}
+		})
+	}
+}

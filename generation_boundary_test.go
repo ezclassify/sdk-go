@@ -95,6 +95,7 @@ func assertRootStructBoundary(t *testing.T) {
 	t.Helper()
 	allowed := map[string]bool{
 		"APIError":               true,
+		"BodyLimitError":         true,
 		"Client":                 true,
 		"ContextNotFoundError":   true,
 		"CtxAccess":              true,
@@ -108,6 +109,9 @@ func assertRootStructBoundary(t *testing.T) {
 		"MalformedResponseError": true,
 		"PingResult":             true,
 		"RestClientCredentials":  true,
+		"ServerTimeoutError":     true,
+		"UnavailableError":       true,
+		"WorkLimitError":         true,
 		"callResult":             true,
 		"clientConfig":           true,
 		"deadlineBody":           true,

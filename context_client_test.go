@@ -93,13 +93,15 @@ func ctxServer(t *testing.T, resolved string, routes map[string]string) (*httpte
 
 func ptr[T any](v T) *T { return &v }
 
-func TestConnectDefaultsToLatest(t *testing.T) {
+// An omitted version binds the Context id alone: operation requests carry no
+// version segment, so the Context token chooses the version.
+func TestConnectWithoutVersionOmitsTheSegment(t *testing.T) {
 	srv, last := ctxServer(t, "2.4.0", map[string]string{
 		"/scheme/process": `{"valid":true,"rendered":"H","inputWasValid":true,"notices":[]}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "acme-ctx", "")
-	if cx.Version() != "latest" {
-		t.Fatalf("Version() = %q, want latest", cx.Version())
+	if cx.Version() != "" {
+		t.Fatalf("Version() = %q, want empty", cx.Version())
 	}
 	if cx.ID() != "acme-ctx" {
 		t.Fatalf("ID() = %q, want acme-ctx", cx.ID())
@@ -107,18 +109,32 @@ func TestConnectDefaultsToLatest(t *testing.T) {
 	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
 		t.Fatalf("Process: %v", err)
 	}
-	if got := last().path; got != "/v1/ctx/acme-ctx/latest/scheme/process" {
-		t.Fatalf("path = %q", got)
+	if got := last().path; got != "/v1/ctx/acme-ctx/scheme/process" {
+		t.Fatalf("path = %q, want no version segment", got)
 	}
 	if cx.ResolvedVersion() != "2.4.0" {
 		t.Fatalf("ResolvedVersion() = %q, want 2.4.0", cx.ResolvedVersion())
 	}
 }
 
-// An omitted version leaves the choice to the server: under a Context token
-// the runtime answers "latest" with the token's default version. Describe
-// sends that request with the token and reports the version the server chose,
-// and the binding stays unpinned.
+// "latest" is a binding of its own and sends its segment.
+func TestConnectLatestSendsTheSegment(t *testing.T) {
+	srv, last := ctxServer(t, "2.4.0", map[string]string{
+		"/scheme/process": `{"valid":true,"rendered":"H","inputWasValid":true,"notices":[]}`,
+	})
+	cx := ezclassify.Connect(srv.URL, "acme-ctx", "latest")
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+		t.Fatalf("Process: %v", err)
+	}
+	if got := last().path; got != "/v1/ctx/acme-ctx/latest/scheme/process" {
+		t.Fatalf("path = %q", got)
+	}
+}
+
+// An omitted version leaves the choice to the Context token. The description
+// has no URL without a version segment, so Describe reads it at "latest",
+// which the runtime answers with the token's default version, and reports the
+// version the server chose.
 func TestOmittedVersionLetsTheServerChooseUnderAContextToken(t *testing.T) {
 	var method, path, token string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -140,8 +156,8 @@ func TestOmittedVersionLetsTheServerChooseUnderAContextToken(t *testing.T) {
 	if description.Version != "1.4.0" || cx.ResolvedVersion() != "1.4.0" {
 		t.Fatalf("description version %q, resolved %q, want the token default 1.4.0", description.Version, cx.ResolvedVersion())
 	}
-	if cx.Version() != "latest" {
-		t.Fatalf("Version() = %q, want the binding to stay unpinned", cx.Version())
+	if cx.Version() != "" {
+		t.Fatalf("Version() = %q, want the binding to stay token-defaulted", cx.Version())
 	}
 }
 
@@ -636,14 +652,14 @@ func TestContextSchemeLabelPresets(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"id":"state-assessment-staff","label":"State Assessment Staff"}]`)
 	}))
 	t.Cleanup(srv.Close)
-	presets, err := ezclassify.Connect(srv.URL, "cedar-valley-protection", "latest").Scheme.LabelPresets(context.Background())
+	presets, err := ezclassify.Connect(srv.URL, "cedar-valley-protection", "1.0.0").Scheme.LabelPresets(context.Background())
 	if err != nil {
 		t.Fatalf("LabelPresets: %v", err)
 	}
 	if presets == nil || len(*presets) != 1 || (*presets)[0].ID != "state-assessment-staff" {
 		t.Fatalf("LabelPresets = %+v", presets)
 	}
-	if gotPath != "/v1/ctx/cedar-valley-protection/latest/scheme/label-presets" {
+	if gotPath != "/v1/ctx/cedar-valley-protection/1.0.0/scheme/label-presets" {
 		t.Fatalf("path = %q", gotPath)
 	}
 }
@@ -727,7 +743,7 @@ func TestContextSchemeScopes(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"id":"public","label":"Public"},{"id":"internal","label":"Internal"}]`)
 	}))
 	t.Cleanup(srv.Close)
-	result, err := ezclassify.Connect(srv.URL, "cedar-valley-protection", "latest").Scheme.Scopes(context.Background())
+	result, err := ezclassify.Connect(srv.URL, "cedar-valley-protection", "1.0.0").Scheme.Scopes(context.Background())
 	if err != nil {
 		t.Fatalf("Scopes: %v", err)
 	}
@@ -744,7 +760,7 @@ func TestContextSchemeScopes(t *testing.T) {
 	if scopes[1].ID != "internal" {
 		t.Fatalf("scopes[1].ID = %q, want internal", scopes[1].ID)
 	}
-	if gotPath != "/v1/ctx/cedar-valley-protection/latest/scheme/scopes" {
+	if gotPath != "/v1/ctx/cedar-valley-protection/1.0.0/scheme/scopes" {
 		t.Fatalf("path = %q", gotPath)
 	}
 }
@@ -1091,8 +1107,8 @@ func TestDescribeReturnsCrosswalksWithDeclaredAndResolvedVersions(t *testing.T) 
 	if gotMethod != http.MethodGet || gotPath != "/v1/ctx/c/latest" {
 		t.Fatalf("Describe sent %s %s, want GET /v1/ctx/c/latest", gotMethod, gotPath)
 	}
-	if calls.Load() != 2 {
-		t.Fatalf("Describe used %d wire requests for two calls, want every call to reach the server", calls.Load())
+	if calls.Load() != 1 {
+		t.Fatalf("Describe used %d wire requests for two calls, want the second answered from the held description", calls.Load())
 	}
 	if cx.ResolvedVersion() != "1.0.4" {
 		t.Fatalf("ResolvedVersion() = %q, want the version Describe observed", cx.ResolvedVersion())

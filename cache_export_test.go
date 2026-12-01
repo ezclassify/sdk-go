@@ -15,17 +15,19 @@ func SetCacheClockForTest(cx *EzClassifyContext, now func() time.Time) {
 	cx.cache.mu.Unlock()
 }
 
-// CacheWaitersForTest reports how many callers are blocked on in-flight cache
-// entries of the Context, so a test can tell that every caller has joined.
+// CacheWaitersForTest reports how many callers are blocked on in-flight
+// entries of the Context, operation results and held connection state alike,
+// so a test can tell that every caller has joined.
 func CacheWaitersForTest(cx *EzClassifyContext) int {
-	cache := cx.cache
-	cache.mu.Lock()
-	defer cache.mu.Unlock()
 	total := 0
-	for _, entry := range cache.entries {
-		if entry.pending {
-			total += entry.waiters
+	for _, cache := range []*responseCache{cx.cache, cx.held} {
+		cache.mu.Lock()
+		for _, entry := range cache.entries {
+			if entry.pending {
+				total += entry.waiters
+			}
 		}
+		cache.mu.Unlock()
 	}
 	return total
 }

@@ -154,15 +154,35 @@ func TestPingReadsRetryAfterFromAnIntermediarys429(t *testing.T) {
 	}
 }
 
-// Retry-After on another status is not the rate limiter's wait: the field
-// describes the 429 the contract declares and nothing else.
-func TestRetryAfterIsZeroOffA429(t *testing.T) {
-	for _, status := range []int{http.StatusBadRequest, http.StatusServiceUnavailable} {
+// Retry-After on a status that states no wait is not a wait: the field
+// describes the 429 and the 503 the contract declares and nothing else.
+func TestRetryAfterIsZeroOffA429And503(t *testing.T) {
+	for _, status := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
 		srv := httptest.NewServer(rateLimited("30", `{"error":"x","retryAfter":30}`, status))
 		_, err := ezclassify.New(srv.URL).ListContexts(context.Background())
 		srv.Close()
 		if apiErr, got := retryAfterOf(t, err); got != 0 || apiErr.StatusCode != status {
 			t.Errorf("status %d: RetryAfter %v", status, got)
+		}
+	}
+}
+
+// A busy server's 503 states its wait in the header only, so a body member is
+// never read as one.
+func TestBusyRetryAfterComesFromTheHeader(t *testing.T) {
+	for _, tc := range []struct {
+		header string
+		want   time.Duration
+	}{{"7", 7 * time.Second}, {"", 0}} {
+		srv := httptest.NewServer(rateLimited(tc.header, `{"error":"The service is busy; retry shortly.","retryAfter":30}`, http.StatusServiceUnavailable))
+		_, err := ezclassify.New(srv.URL).ListContexts(context.Background())
+		srv.Close()
+		var unavailable *ezclassify.UnavailableError
+		if !errors.As(err, &unavailable) {
+			t.Fatalf("header %q: got %T, want *UnavailableError", tc.header, err)
+		}
+		if got := unavailable.APIError.RetryAfter; got != tc.want {
+			t.Errorf("header %q: RetryAfter %v, want %v", tc.header, got, tc.want)
 		}
 	}
 }

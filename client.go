@@ -380,7 +380,7 @@ func (c *Client) Ping(ctx context.Context) (PingResult, error) {
 		// A read failure here only truncates the diagnostic body; the call is
 		// already failing with the HTTP status, so the partial body is kept.
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxHealthErrorBody))
-		return PingResult{}, newAPIError("health", resp.StatusCode, resp.Header, body)
+		return PingResult{}, classifyAPIError(newAPIError("health", resp.StatusCode, resp.Header, body))
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -424,14 +424,19 @@ func newAPIError(op string, statusCode int, header http.Header, body []byte) *AP
 	if err := json.Unmarshal(body, &response); err == nil && response.Error != "" {
 		apiErr.Response = &response
 	}
-	if statusCode == http.StatusTooManyRequests {
+	switch statusCode {
+	case http.StatusTooManyRequests:
 		apiErr.RetryAfter = retryAfter(header, body)
+	case http.StatusServiceUnavailable:
+		// A busy server states its wait only in the header; its error body has
+		// no retryAfter member.
+		apiErr.RetryAfter = retryAfter(header, nil)
 	}
 	return apiErr
 }
 
-// retryAfter reads how long a 429 asks the caller to wait. The Retry-After
-// header, whole seconds, is the authority; the body's retryAfter carries the
+// retryAfter reads how long a 429 or 503 asks the caller to wait. The Retry-After
+// header, whole seconds, is the authority; a 429 body's retryAfter carries the
 // same value and answers when a proxy has dropped the header. A missing,
 // malformed, or negative value reads as zero, and an enormous one saturates at
 // the largest representable duration instead of wrapping negative.
@@ -440,7 +445,7 @@ func retryAfter(header http.Header, body []byte) time.Duration {
 		return secondsToDuration(float64(seconds))
 	}
 	var limit api.RateLimitError
-	if err := json.Unmarshal(body, &limit); err != nil {
+	if body == nil || json.Unmarshal(body, &limit) != nil {
 		return 0
 	}
 	return secondsToDuration(float64(limit.RetryAfter))

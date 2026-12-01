@@ -35,9 +35,11 @@
 //
 // # Context-bound operations
 //
-// Use [ConnectWith] to bind one published Context. Omit the version, by
-// passing "", to let the server choose: the Context token's default version,
-// or the newest published. "latest" means the same:
+// Use [ConnectWith] to bind one published Context. A concrete version pins
+// the binding. "latest" asks for the newest version the caller may see: the
+// Context token's default version, or the newest published. An empty version
+// leaves the version segment out of operation requests, so the Context token
+// alone chooses:
 //
 //	cx := ezclassify.ConnectWith(client, "my-ctx", "")
 //	resp, err := cx.Scheme.Process(ctx,
@@ -95,7 +97,11 @@
 // HTTP failure is an [APIError] carrying the operation name, the status code,
 // and the raw response body. A 404 is reported as [ContextNotFoundError] unless
 // the server identifies an unmatched route or a missing concept. Those resource
-// errors remain plain APIError values; ContextNotFoundError wraps the APIError:
+// errors remain plain APIError values; ContextNotFoundError wraps the APIError.
+// A 400 with code INVALID_INPUT is an [InvalidInputError], a 413 a
+// [WorkLimitError] or [BodyLimitError] by its code, a 503 an
+// [UnavailableError], and a 504 a [ServerTimeoutError]; each wraps the
+// APIError too:
 //
 //	_, err := cx.Scheme.Process(ctx, req)
 //	var notFound *ezclassify.ContextNotFoundError
@@ -107,8 +113,8 @@
 //	    // any non-2xx, including 404: apiErr.StatusCode, apiErr.Body
 //	}
 //
-// A 429 from the rate limiter, which can answer any operation, sets
-// [APIError.RetryAfter] to the wait the server asks for. The client never
+// A 429 from the rate limiter, which can answer any operation, and a 503 from
+// a busy server set [APIError.RetryAfter] to the wait the server asks for. The client never
 // retries or sleeps itself; a caller that waits should bound the wait.
 //
 // Transport failures and JSON decode failures propagate as-is, not as
