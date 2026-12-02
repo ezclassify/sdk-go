@@ -33,7 +33,7 @@ License texts live alongside each module under `vendor/`:
 | --- | --- | --- | --- |
 | `github.com/apapsch/go-jsonmerge/v2` | v2.0.0 | MIT | Copyright (c) 2016-2019 Artur Kraev |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | Copyright (c) 2009,2014 Google Inc. All rights reserved. |
-| `github.com/oapi-codegen/runtime` | v1.7.0 | Apache-2.0 | Copyright the oapi-codegen authors |
+| `github.com/oapi-codegen/runtime` | v1.9.1 | Apache-2.0 | Copyright the oapi-codegen authors |
 
 ### github.com/apapsch/go-jsonmerge/v2
 
