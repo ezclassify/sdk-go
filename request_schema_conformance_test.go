@@ -718,7 +718,7 @@ var requestCases = []requestCase{
 			Text:                "document text",
 			DocumentDate:        ptr("2026-12-05"),
 			Actor:               caseActor,
-			Decision:            caseDeterminations.Findings[0],
+			Determination:       caseDeterminations.Findings[0],
 			GuideDeterminations: &caseDeterminations,
 			ResponseProfile:     ptr(ezclassify.DocumentResponseProfileFull),
 		})

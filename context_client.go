@@ -1237,9 +1237,11 @@ func (d *CtxDocument) Audit(ctx context.Context, req CtxDocumentAuditRequest) (*
 }
 
 // Decide records one person's decision on a guide finding and answers with the
-// audit that decision leads to. The request's Decision names the finding and
+// audit that decision leads to. The request's Determination names the finding and
 // whether it applies, and its Actor names the person as your application
-// identified them.
+// identified them. The runtime judges the Actor, the DocumentDate and the
+// determination's Reason, and refuses them as an [InvalidInputError] with detail
+// "invalid-actor", "invalid-document-date" or "invalid-reason".
 //
 // The result's Recorded is true only when the runtime's audit log kept the
 // record. The call is never cached, and it is sent exactly once: after a

@@ -42,9 +42,9 @@ var publicCalls = map[string]func(context.Context, *ezclassify.Client) error{
 	},
 	"Document.Decide (recorded)": func(ctx context.Context, c *ezclassify.Client) error {
 		_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
-			Text:     "text",
-			Actor:    ezclassify.GuideActor{ID: "reviewer-1", Name: "A. Reviewer"},
-			Decision: ezclassify.GuideFindingDetermination{FindingID: "f", Decision: ezclassify.GuideFindingDecisionAccepted},
+			Text:          "text",
+			Actor:         ezclassify.GuideActor{ID: "reviewer-1", Name: "A. Reviewer"},
+			Determination: ezclassify.GuideFindingDetermination{FindingID: "f", Decision: ezclassify.GuideFindingDecisionAccepted},
 		})
 		return err
 	},

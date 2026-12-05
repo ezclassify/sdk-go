@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@87da8fa5389493faf2a12f2bf61057c4baa3556419f3dc66c8fb4f86cf43d748 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@7397f65f903ed7df53b87f1df7e3814070fb4b10be5f4a4d8fee84945e6122ea by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -257,6 +257,9 @@ const (
 	ConflictingGuideDetermination    DocumentInputErrorDetail = "conflicting-guide-determination"
 	ConflictingManualSelection       DocumentInputErrorDetail = "conflicting-manual-selection"
 	EmptyDocument                    DocumentInputErrorDetail = "empty-document"
+	InvalidActor                     DocumentInputErrorDetail = "invalid-actor"
+	InvalidDocumentDate              DocumentInputErrorDetail = "invalid-document-date"
+	InvalidReason                    DocumentInputErrorDetail = "invalid-reason"
 	InvalidUnicode                   DocumentInputErrorDetail = "invalid-unicode"
 	ManualSelectionDuplicatesFinding DocumentInputErrorDetail = "manual-selection-duplicates-finding"
 	StaleManualSelection             DocumentInputErrorDetail = "stale-manual-selection"
@@ -271,6 +274,12 @@ func (e DocumentInputErrorDetail) Valid() bool {
 	case ConflictingManualSelection:
 		return true
 	case EmptyDocument:
+		return true
+	case InvalidActor:
+		return true
+	case InvalidDocumentDate:
+		return true
+	case InvalidReason:
 		return true
 	case InvalidUnicode:
 		return true
@@ -2503,39 +2512,51 @@ type CtxDescribeResponseBody struct {
 // CtxDocumentAuditRequestBody POST /v1/ctx/{ctxId}/{version?}/document/audit
 type CtxDocumentAuditRequestBody struct {
 	// Actor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+	//
+	// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
 	Actor *GuideActor `json:"actor,omitempty"`
 
-	// DocumentDate The document's date, a real calendar date as YYYY-MM-DD, which a duration in years counts from. Absent, such a duration is not resolved.
+	// DocumentDate The document's date, a real calendar date as YYYY-MM-DD, which a duration in years counts from. Absent, such a duration is not resolved. A date that is not a real calendar date is refused with 400 `INVALID_INPUT` and the detail `invalid-document-date`.
 	DocumentDate *string `json:"documentDate,omitempty"`
 
 	// GuideDeterminations Set-semantic analyst input supplied to guide evaluation.
 	GuideDeterminations *GuideDeterminationInput `json:"guideDeterminations,omitempty"`
 
 	// ResponseProfile Controls how much evidence detail a document operation returns.
+	//
+	// - `summary`: statuses and counts, without the guide evaluation.
+	// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+	// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
 	ResponseProfile *DocumentResponseProfile `json:"responseProfile,omitempty"`
 
 	// Text Full document text to scan for markings.
 	Text string `json:"text"`
 }
 
-// CtxDocumentDecisionRequestBody POST /v1/ctx/{ctxId}/{version?}/document/decision
+// CtxDocumentDecisionRequestBody POST /v1/ctx/{ctxId}/{version?}/document/decision. The audit's members, with the person deciding required, and the determination to record.
 type CtxDocumentDecisionRequestBody struct {
 	// Actor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+	//
+	// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
 	Actor GuideActor `json:"actor"`
 
-	// Decision Records an explicit analyst decision about one lexical nomination.
-	Decision GuideFindingDetermination `json:"decision"`
+	// Determination Records an explicit analyst decision about one lexical nomination.
+	Determination GuideFindingDetermination `json:"determination"`
 
-	// DocumentDate The document's date, a real calendar date as YYYY-MM-DD, which a duration in years counts from. Absent, such a duration is not resolved.
+	// DocumentDate The document's date, a real calendar date as YYYY-MM-DD, which a duration in years counts from. Absent, such a duration is not resolved. A date that is not a real calendar date is refused with 400 `INVALID_INPUT` and the detail `invalid-document-date`.
 	DocumentDate *string `json:"documentDate,omitempty"`
 
 	// GuideDeterminations Set-semantic analyst input supplied to guide evaluation.
 	GuideDeterminations *GuideDeterminationInput `json:"guideDeterminations,omitempty"`
 
 	// ResponseProfile Controls how much evidence detail a document operation returns.
+	//
+	// - `summary`: statuses and counts, without the guide evaluation.
+	// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+	// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
 	ResponseProfile *DocumentResponseProfile `json:"responseProfile,omitempty"`
 
-	// Text Full document text the decision was made on.
+	// Text Full document text to scan for markings.
 	Text string `json:"text"`
 }
 
@@ -2825,8 +2846,8 @@ type DocumentAuditReport struct {
 
 	// Limitations Document-level assessment limitations. With scope `guide`, a code is one of:
 	//
-	// - `duration-not-resolved`: a duration in years, and no `documentDate`.
-	// - `duration-not-combined`: differing events, or a date and an event.
+	// - `duration-not-resolved`: a duration in years and no `documentDate`, or   an end date that cannot be represented.
+	// - `duration-not-combined`: differing events, a date and an event, or   contributing rules that do not all state a duration.
 	// - `basis-not-combined`: several bases, and no concept for them.
 	Limitations []AssessmentLimitation `json:"limitations"`
 
@@ -2923,7 +2944,10 @@ type DocumentGuideAssessment struct {
 
 // DocumentInputErrorDetail Stable INVALID_INPUT detail values emitted by document operations.
 //
-// `unknown-finding` is answered only by the decision route, with status 400, when the decision names a finding the document does not hold. The audit route ignores such a determination instead of refusing it.
+// - `unknown-finding`: answered only by the decision route, with status 400,   when the decision names a finding the document does not hold. The audit   route ignores such a determination instead of refusing it.
+// - `invalid-document-date`: the `documentDate` is not a real calendar date.
+// - `invalid-actor`: the `actor` has an `id` or `name` that is empty after   trimming, or that contains a control character or a line break.
+// - `invalid-reason`: a determination's `reason` contains a control character   other than a line break or a tab.
 type DocumentInputErrorDetail string
 
 // DocumentMarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
@@ -2972,7 +2996,7 @@ type DocumentPartAssessment struct {
 	Validation MarkingValidation `json:"validation"`
 }
 
-// DocumentPassage The paragraph a finding was found in.
+// DocumentPassage The passage a finding was found in: one or more whole paragraphs holding the evidence. Findings of one rule whose passages overlap are one finding.
 type DocumentPassage struct {
 	// End Zero-based exclusive UTF-8 byte offset.
 	End int `json:"end"`
@@ -2983,7 +3007,7 @@ type DocumentPassage struct {
 	// Start Zero-based inclusive UTF-8 byte offset.
 	Start int `json:"start"`
 
-	// Text The passage's text, present only in the full response profile.
+	// Text The passage's text, present in the standard and full response profiles.
 	Text *string `json:"text,omitempty"`
 }
 
@@ -3000,6 +3024,10 @@ type DocumentResponseCounts struct {
 }
 
 // DocumentResponseProfile Controls how much evidence detail a document operation returns.
+//
+// - `summary`: statuses and counts, without the guide evaluation.
+// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
 type DocumentResponseProfile string
 
 // DocumentResponseProjection Describes the explicit projection applied after full evaluation.
@@ -3014,6 +3042,10 @@ type DocumentResponseProjection struct {
 	OmittedFields []string `json:"omittedFields"`
 
 	// Profile Controls how much evidence detail a document operation returns.
+	//
+	// - `summary`: statuses and counts, without the guide evaluation.
+	// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+	// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
 	Profile DocumentResponseProfile `json:"profile"`
 }
 
@@ -3274,6 +3306,8 @@ type FormatView struct {
 }
 
 // GuideActor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+//
+// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
 type GuideActor struct {
 	// ID The identifier the host knows the person by.
 	ID string `json:"id"`
@@ -3411,6 +3445,8 @@ type GuideContentEvaluation struct {
 // GuideDecisionRecord What a decision on a guide finding was, as the runtime keeps it.
 type GuideDecisionRecord struct {
 	// Actor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+	//
+	// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
 	Actor GuideActor `json:"actor"`
 
 	// DecidedAt When the runtime answered, as an ISO 8601 timestamp.
@@ -3418,6 +3454,11 @@ type GuideDecisionRecord struct {
 
 	// Decision Analyst determination for a nominated guide finding.
 	Decision GuideFindingDecision `json:"decision"`
+
+	// DecisionDigest Digest of the decision and what it was decided about: `findingId`, `decision`, `proposalOrigin`, `guide`, `rule`, `ruleName`, `reference`, `passageText`, `passageTruncated`, `evidence`, `documentDate` and `documentDigest`. It does not cover the time, the person, the person's `reason` or the `result`.
+	//
+	// It is not unique per record. The same decision confirmed again, or by another person, has the same digest. A record is told apart by who decided and when.
+	DecisionDigest string `json:"decisionDigest"`
 
 	// DocumentDate The document's date, when the request gave one: a real calendar date, as YYYY-MM-DD.
 	DocumentDate *string `json:"documentDate,omitempty"`
@@ -3445,9 +3486,6 @@ type GuideDecisionRecord struct {
 
 	// Reason The analyst's note, when one was given.
 	Reason *string `json:"reason,omitempty"`
-
-	// RecordID Content identifier of the decision and what it was decided about: the finding, decision, reason, proposal origin, guide, rule, passage, evidence, document date and document digest. It leaves out `decidedAt`, `actor` and `result`, so confirming the same decision again, by anyone, yields the same identifier, and a copy of the record that hides the person carries the same one.
-	RecordID string `json:"recordId"`
 
 	// Reference The rule's reference in its guide, such as an item number.
 	Reference *string `json:"reference,omitempty"`
@@ -3518,13 +3556,13 @@ type GuideFindingDetermination struct {
 	// Decision Analyst determination for a nominated guide finding.
 	Decision GuideFindingDecision `json:"decision"`
 
-	// FindingID The nominated occurrence decided on. Its identifier is the content address of the rule and the passage it was found in. It depends on the rule and the passage's words only, so it stays the same while that passage reads the same, wherever it moves, and a decision carries across revisions of the scheme and the composition. It changes, and the finding is asked about again, when the rule itself or the passage's words change. Markings in the passage do not count. The audit ignores a determination naming a finding the document does not hold; the decision route refuses a decision on one with `unknown-finding`.
+	// FindingID The nominated occurrence decided on. Its identifier is the content address of the rule and the passage it was found in. It depends on the rule and the passage's words only, so it stays the same while that passage reads the same, wherever it moves, and a decision carries across revisions of the scheme and the composition. Identical passages of one rule are told apart by their order in the document. It changes, and the finding is asked about again, when the rule itself or the passage's words change. Markings in the passage do not count. The audit ignores a determination naming a finding the document does not hold; the decision route refuses a decision on one with `unknown-finding`.
 	FindingID string `json:"findingId"`
 
 	// ProposalOrigin Describes how a decision proposal entered the analyst workflow.
 	ProposalOrigin *DecisionProposalOrigin `json:"proposalOrigin,omitempty"`
 
-	// Reason Optional note from the analyst on the decision.
+	// Reason Optional note from the analyst on the decision. It may run to several lines. The runtime refuses a reason that contains a control character other than a line break or a tab, with 400 `INVALID_INPUT` and the detail `invalid-reason`. It sets no limit on its length beyond the deployment's request body limit.
 	Reason *string `json:"reason,omitempty"`
 }
 
@@ -3557,7 +3595,7 @@ type GuideNomination struct {
 	// Evidence Evidence occurrences supporting the nomination.
 	Evidence []ContentEvidenceSpan `json:"evidence"`
 
-	// FindingID Deterministic identity of this evidence occurrence: the content address of the rule and the passage it was found in. It depends on the rule and the passage's words only, so it stays the same while that passage reads the same, wherever it moves, and a decision carries across revisions of the scheme and the composition. It changes, and the finding is asked about again, when the rule itself or the passage's words change. Markings in the passage do not count.
+	// FindingID Deterministic identity of this finding: the content address of the rule and the passage it was found in. It depends on the rule and the passage's words only, so it stays the same while that passage reads the same, wherever it moves, and a decision carries across revisions of the scheme and the composition. Identical passages of one rule are told apart by their order in the document. It changes, and the finding is asked about again, when the rule itself or the passage's words change. Markings in the passage do not count.
 	FindingID string `json:"findingId"`
 
 	// Origin Nomination source; lexical evidence is never authoritative itself.
@@ -3565,7 +3603,7 @@ type GuideNomination struct {
 	// Always `lexical`, and fixed for this major version. A nomination is by definition a rule's evidence matched in the document text, and the counts, determinations and advisory results that refer to nominations all mean lexical ones. A proposal from any other source (an analyst, an agent, a host) reaches the analyst as a manual selection with its own `proposalOrigin`. A new nomination source would change what this list means, so it would arrive as a new field, not as a new value here.
 	Origin string `json:"origin"`
 
-	// Passage The paragraph a finding was found in.
+	// Passage The passage a finding was found in: one or more whole paragraphs holding the evidence. Findings of one rule whose passages overlap are one finding.
 	Passage DocumentPassage `json:"passage"`
 
 	// ProposedAssertions Assertions the rule would propose if accepted.
@@ -3748,8 +3786,11 @@ type GuideSummary struct {
 	// Contact Whom to ask about the guide. Shown only: nothing is ever sent to it.
 	Contact *string `json:"contact,omitempty"`
 
-	// Guide Identifies an immutable artifact participating in a composed operation.
-	Guide ArtifactReference `json:"guide"`
+	// Digest Content digest when the resolver can supply one.
+	Digest *string `json:"digest,omitempty"`
+
+	// ID Artifact identifier.
+	ID string `json:"id"`
 
 	// Issued The date the guide was issued or last reviewed, a real calendar date as YYYY-MM-DD.
 	Issued *string `json:"issued,omitempty"`
@@ -3757,8 +3798,14 @@ type GuideSummary struct {
 	// Issuer Who issued the guide and owns the decisions in it.
 	Issuer *string `json:"issuer,omitempty"`
 
+	// Kind Closed artifact families participating in a composed operation.
+	Kind ArtifactKind `json:"kind"`
+
 	// Name The guide's name.
 	Name string `json:"name"`
+
+	// Version Resolved immutable artifact version.
+	Version string `json:"version"`
 
 	// Vocabulary Author-facing vocabulary: an open map from a term key (e.g. "rule", "concept", "tag") to the display words. Term keys are not enumerated here; consumers pick the keys that matter to them.
 	//
@@ -4503,8 +4550,8 @@ type RenderedSurface struct {
 	// Rendered The surface rendered in its default view.
 	Rendered string `json:"rendered"`
 
-	// Surface The surface's scope id.
-	Surface string `json:"surface"`
+	// ScopeID The scope id of the surface.
+	ScopeID string `json:"scopeId"`
 
 	// Valid Whether the surface stands once settled, as `ValidateResult.valid` defines it.
 	Valid bool `json:"valid"`
@@ -7017,7 +7064,7 @@ type ClientInterface interface {
 
 	// CtxDocumentAuditWithBody Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7026,7 +7073,7 @@ type ClientInterface interface {
 
 	// CtxDocumentAudit Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7035,7 +7082,7 @@ type ClientInterface interface {
 
 	// CtxDocumentDecisionWithBody Record a decision on a guide finding in a context
 	//
-	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7044,7 +7091,7 @@ type ClientInterface interface {
 
 	// CtxDocumentDecision Record a decision on a guide finding in a context
 	//
-	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7582,7 +7629,7 @@ func (c *Client) CtxCrosswalkTranslate(ctx context.Context, ctxID string, versio
 
 // CtxDocumentAuditWithBody Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7601,7 +7648,7 @@ func (c *Client) CtxDocumentAuditWithBody(ctx context.Context, ctxID string, ver
 
 // CtxDocumentAudit Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7620,7 +7667,7 @@ func (c *Client) CtxDocumentAudit(ctx context.Context, ctxID string, version str
 
 // CtxDocumentDecisionWithBody Record a decision on a guide finding in a context
 //
-// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7639,7 +7686,7 @@ func (c *Client) CtxDocumentDecisionWithBody(ctx context.Context, ctxID string, 
 
 // CtxDocumentDecision Record a decision on a guide finding in a context
 //
-// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -11375,7 +11422,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentAuditWithBodyWithResponse Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11384,7 +11431,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentAuditWithResponse Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11393,7 +11440,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentDecisionWithBodyWithResponse Record a decision on a guide finding in a context
 	//
-	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11402,7 +11449,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentDecisionWithResponse Record a decision on a guide finding in a context
 	//
-	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16509,7 +16556,7 @@ func (c *ClientWithResponses) CtxCrosswalkTranslateWithResponse(ctx context.Cont
 
 // CtxDocumentAuditWithBodyWithResponse Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -16524,7 +16571,7 @@ func (c *ClientWithResponses) CtxDocumentAuditWithBodyWithResponse(ctx context.C
 
 // CtxDocumentAuditWithResponse Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -16539,7 +16586,7 @@ func (c *ClientWithResponses) CtxDocumentAuditWithResponse(ctx context.Context, 
 
 // CtxDocumentDecisionWithBodyWithResponse Record a decision on a guide finding in a context
 //
-// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -16554,7 +16601,7 @@ func (c *ClientWithResponses) CtxDocumentDecisionWithBodyWithResponse(ctx contex
 
 // CtxDocumentDecisionWithResponse Record a decision on a guide finding in a context
 //
-// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `decision` replaces any determination on the same finding. A decision on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
