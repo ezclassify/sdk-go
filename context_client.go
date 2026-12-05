@@ -1235,3 +1235,28 @@ func (d *CtxDocument) Audit(ctx context.Context, req CtxDocumentAuditRequest) (*
 		return callResult[ContextDocumentAuditResult]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
 	})
 }
+
+// Decide records one person's decision on a guide finding and answers with the
+// audit that decision leads to. The request's Decision names the finding and
+// whether it applies, and its Actor names the person as your application
+// identified them.
+//
+// The result's Recorded is true only when the runtime's audit log kept the
+// record. The call is never cached, and it is sent exactly once: after a
+// transport failure it returns the error rather than sending the decision
+// again, since the server may already have written the record. Ask again only
+// when you want a second record. A decision on a finding the document does not
+// hold is refused as an [InvalidInputError] with detail "unknown-finding". The
+// call ends with ctx and the client's request timeout.
+func (d *CtxDocument) Decide(ctx context.Context, req CtxDocumentDecisionRequest) (*ContextDocumentDecisionResult, error) {
+	if err := rejectInvalidText("document.decide", req.Text); err != nil {
+		return nil, err
+	}
+	return do(d.cx, ctx, "document.decide", func(wireCtx context.Context) (callResult[ContextDocumentDecisionResult], error) {
+		r, err := d.cx.client.wire.CtxDocumentDecisionWithResponse(wireCtx, d.cx.id, d.cx.segment, nil, req, d.cx.editors...)
+		if err != nil {
+			return callResult[ContextDocumentDecisionResult]{}, err
+		}
+		return callResult[ContextDocumentDecisionResult]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
+	})
+}

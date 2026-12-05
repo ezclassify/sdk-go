@@ -15,4 +15,5 @@ provides a Go HTTP client and generated wire models in package `ezclassify`.
 The first public release. An Apache-licensed HTTP client for a licensed
 EzClassify REST runtime, importable as `github.com/ezclassify/sdk-go` with
 package name `ezclassify`. It contains generated wire models and client
-ergonomics, not the proprietary engine or enterprise content.
+ergonomics, not the proprietary engine or enterprise content. It records a
+person's decision on a guide finding with `Document.Decide`.

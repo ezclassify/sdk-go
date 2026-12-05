@@ -411,6 +411,12 @@ func TestEveryRequiredMemberIsRefusedWhenAbsentOrNull(t *testing.T) {
 	}
 }
 
+// successesNotRecorded names each operation whose corpus holds no successful
+// exchange, with where its success body is decoded instead.
+var successesNotRecorded = map[string]string{
+	"ctxDocumentDecision": "a success writes a record into the runtime's audit log, so the corpus holds only the refusal; context_decide_test.go decodes a built success and refuses an answer missing a required member",
+}
+
 // TestTheCorpusExercisesEverySuccessSchema keeps the gate above honest: every
 // operation the contract answers with a JSON body has a recorded success that
 // a public call decodes, so no response schema escapes the walk.
@@ -428,7 +434,9 @@ func TestTheCorpusExercisesEverySuccessSchema(t *testing.T) {
 		covered[operation.id] = true
 	}
 	for _, operation := range spec.operations {
-		if _, notSent := specOperationsNotSent[operation.id]; !covered[operation.id] && !notSent {
+		_, notSent := specOperationsNotSent[operation.id]
+		_, unrecorded := successesNotRecorded[operation.id]
+		if !covered[operation.id] && !notSent && !unrecorded {
 			t.Errorf("no recorded success of %s is decoded through a public call", operation.id)
 		}
 	}

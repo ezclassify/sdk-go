@@ -56,6 +56,7 @@ var specOperationMethods = map[string]string{
 	"ctxGuideEvaluate":              "CtxGuide.Evaluate",
 	"ctxGuideView":                  "CtxGuide.View",
 	"ctxDocumentAudit":              "CtxDocument.Audit",
+	"ctxDocumentDecision":           "CtxDocument.Decide",
 	"ctxCrosswalkDescribe":          "CtxCrosswalk.Describe",
 	"ctxCrosswalkTranslate":         "CtxCrosswalk.Translate",
 }

@@ -28,11 +28,13 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 
@@ -344,6 +346,25 @@ func (v *schemaValidator) check(value, schema any, at string, violations *[]stri
 			if !reflect.DeepEqual(argument, value) {
 				*violations = append(*violations, fmt.Sprintf("%s: %s is not %s", at, show(value), show(argument)))
 			}
+		case "minLength", "maxLength":
+			if text, ok := value.(string); ok {
+				limit, _ := argument.(float64)
+				length := float64(utf8.RuneCountInString(text))
+				if keyword == "minLength" && length < limit || keyword == "maxLength" && length > limit {
+					*violations = append(*violations, fmt.Sprintf("%s: %s breaks %s %v", at, show(value), keyword, limit))
+				}
+			}
+		case "pattern":
+			if text, ok := value.(string); ok {
+				expression, err := regexp.Compile(fmt.Sprint(argument))
+				if err != nil {
+					v.unsupported = append(v.unsupported, fmt.Sprintf("pattern %q (at %s): %v", argument, at, err))
+					continue
+				}
+				if !expression.MatchString(text) {
+					*violations = append(*violations, fmt.Sprintf("%s: %s does not match %s", at, show(value), show(argument)))
+				}
+			}
 		case "required":
 			if body, ok := value.(map[string]any); ok {
 				names, _ := argument.([]any)
@@ -471,12 +492,13 @@ var (
 		Value:      ptr("H"),
 	}
 
+	caseActor = ezclassify.GuideActor{ID: "reviewer-1", Name: "A. Reviewer"}
+
 	caseDeterminations = ezclassify.GuideDeterminationInput{
 		Findings: []ezclassify.GuideFindingDetermination{{
 			FindingID:      "finding-1",
-			DocumentDigest: "sha256:abc",
 			Decision:       ezclassify.GuideFindingDecisionAccepted,
-			Reason:         "Confirmed by analyst",
+			Reason:         ptr("Confirmed by analyst"),
 			ProposalOrigin: ptr(ezclassify.DecisionProposalOriginAnalystAuthored),
 		}},
 		ManualSelections: []ezclassify.ManualGuideSelectionInput{},
@@ -684,6 +706,19 @@ var requestCases = []requestCase{
 	{"document.audit", "document/audit", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
 		_, err := cx.Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{
 			Text:                "document text",
+			DocumentDate:        ptr("2026-12-05"),
+			Actor:               &caseActor,
+			GuideDeterminations: &caseDeterminations,
+			ResponseProfile:     ptr(ezclassify.DocumentResponseProfileFull),
+		})
+		return err
+	}},
+	{"document.decide", "document/decision", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
+		_, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+			Text:                "document text",
+			DocumentDate:        ptr("2026-12-05"),
+			Actor:               caseActor,
+			Decision:            caseDeterminations.Findings[0],
 			GuideDeterminations: &caseDeterminations,
 			ResponseProfile:     ptr(ezclassify.DocumentResponseProfileFull),
 		})
@@ -961,8 +996,8 @@ func TestValidatorAcceptsACurrentBody(t *testing.T) {
 func TestValidatorRefusesAKeywordItDoesNotImplement(t *testing.T) {
 	v := &schemaValidator{}
 	var violations []string
-	v.check("x", map[string]any{"type": "string", "pattern": "^x$"}, "$", &violations)
-	if !containsMention(v.unsupported, "'pattern'") {
+	v.check("x", map[string]any{"type": "string", "format": "date"}, "$", &violations)
+	if !containsMention(v.unsupported, "'format'") {
 		t.Fatalf("an unimplemented keyword was not reported: unsupported = %q", v.unsupported)
 	}
 }

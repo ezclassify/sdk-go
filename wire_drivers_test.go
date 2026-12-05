@@ -48,6 +48,8 @@ var wireDrivers = map[string]string{
 	"ctx-describe.marked":                                      publicDriver,
 	"ctx-document-audit.ok":                                    publicDriver,
 	"ctx-document-audit.empty-text":                            publicDriver,
+	"ctx-document-audit.guide-finding":                         publicDriver,
+	"ctx-document-decision.unknown-finding":                    publicDriver,
 	"ctx-describe.presets":                                     publicDriver,
 	"ctx-describe.pinned":                                      publicDriver,
 	"ctx-scheme-summary.ok":                                    publicDriver,
@@ -310,6 +312,8 @@ func driveWire(ctx context.Context, h *ez.EzClassifyContext, r wireCase, u *url.
 		return wireCall[ez.CtxGuideEvaluateRequest](r.Request.Body, func(v ez.CtxGuideEvaluateRequest) (interface{}, error) { return h.Guide.Evaluate(ctx, v) })
 	case "ctxDocumentAudit":
 		return wireCall[ez.CtxDocumentAuditRequest](r.Request.Body, func(v ez.CtxDocumentAuditRequest) (interface{}, error) { return h.Document.Audit(ctx, v) })
+	case "ctxDocumentDecision":
+		return wireCall[ez.CtxDocumentDecisionRequest](r.Request.Body, func(v ez.CtxDocumentDecisionRequest) (interface{}, error) { return h.Document.Decide(ctx, v) })
 	case "ctxCrosswalkTranslate":
 		return wireCall[ez.CtxCrosswalkTranslateRequest](r.Request.Body, func(v ez.CtxCrosswalkTranslateRequest) (interface{}, error) { return h.Crosswalk.Translate(ctx, v) })
 	case "ctxGuideView":

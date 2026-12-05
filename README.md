@@ -225,13 +225,30 @@ if description.Crosswalks != nil {
 }
 ```
 
+`Document.Audit` takes the document's `DocumentDate` (`YYYY-MM-DD`, which a guide's duration in years counts from) and the `Actor` applying guidance, as your application identified them. `Document.Decide` records one person's decision on a guide finding and answers with the audit that decision leads to:
+
+```go
+res, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+	Text:         documentText,
+	DocumentDate: ptr("2026-12-05"),
+	Actor:        ezclassify.GuideActor{ID: "jrivera@agency.example", Name: "J. Rivera, Program Analyst"},
+	Decision:     ezclassify.GuideFindingDetermination{FindingID: findingID, Decision: ezclassify.GuideFindingDecisionAccepted},
+})
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(res.Result.Recorded) // true only when the runtime's audit log kept the record
+```
+
+A decision is sent once. If the connection fails, `Decide` returns the error instead of sending it again, because the server may already have written the record. Ask again only when you want a second record. A decision on a finding the document does not hold is refused as an `*InvalidInputError` with detail `unknown-finding`.
+
 Optional fields in generated request structs are pointers, hence `&input` and `&marking` above. Wrap a literal with a one-line helper (`func ptr[T any](v T) *T { return &v }`) when it gets noisy.
 
 ## Caching
 
 A repeated identical call to the same Context handle does not go over the wire twice. The cache belongs to the handle (`cx`), holds up to 500 results, and is keyed by operation, Context binding, the scheme a [scheme view](#a-contexts-other-schemes) addresses, and the whole request body. Every field of the request is part of the key, so two `Process` calls that name different `Outputs` or `SuggestFor` are two entries, and `Explain` never answers from a `Process` entry for the same request. A field left nil and a field never set are the same request.
 
-These calls are cached: `Scheme.ApplyPreset`, `Process`, `Validate`, `Explain`, `Suggest`, `SuggestForCategories`, `Aggregate`, `Scan`, `Render`, `DescribeConcept`, `Diff`, `Scheme.View`, `Guide.View`, `Access.Rules`, and `Crosswalk.Describe`. The Context description and the scheme resources (`Summary`, `Concepts`, `Categories`, `Formats`, `Scopes`, `LabelPresets`) are read once and held as connection state, outside the cache: a repeat costs no request, and neither does a read after `ClearCache` or any time later. A resource is read at a concrete version, never at `latest`: a concrete binding's own version, which needs no description request, or under `latest` or an empty version the one the held description names, read first when none is held. Concurrent first reads of the description, or of one resource, share one request, and calling `Resolve` again once the description is held costs nothing. Everything else reaches the server on every call: `Guide.Scan`, `Guide.Evaluate`, `CheckCoverage`, `Notices`, and the composed document, access and crosswalk operations (`Document.Audit`, `Access.Check`, `Access.DescribeRequirements`, `Crosswalk.Translate`). The generated `Ctx*WithResponse` methods are direct wire methods and never use the cache. The same behavior holds in every EzClassify client; the [cache contract](https://github.com/ezclassify/contracts/blob/main/libs/conformance/cache/v1/CACHE-SEMANTICS.md) states it, and every client runs the same executable plans against it.
+These calls are cached: `Scheme.ApplyPreset`, `Process`, `Validate`, `Explain`, `Suggest`, `SuggestForCategories`, `Aggregate`, `Scan`, `Render`, `DescribeConcept`, `Diff`, `Scheme.View`, `Guide.View`, `Access.Rules`, and `Crosswalk.Describe`. The Context description and the scheme resources (`Summary`, `Concepts`, `Categories`, `Formats`, `Scopes`, `LabelPresets`) are read once and held as connection state, outside the cache: a repeat costs no request, and neither does a read after `ClearCache` or any time later. A resource is read at a concrete version, never at `latest`: a concrete binding's own version, which needs no description request, or under `latest` or an empty version the one the held description names, read first when none is held. Concurrent first reads of the description, or of one resource, share one request, and calling `Resolve` again once the description is held costs nothing. Everything else reaches the server on every call: `Guide.Scan`, `Guide.Evaluate`, `CheckCoverage`, `Notices`, and the composed document, access and crosswalk operations (`Document.Audit`, `Document.Decide`, `Access.Check`, `Access.DescribeRequirements`, `Crosswalk.Translate`). The generated `Ctx*WithResponse` methods are direct wire methods and never use the cache. The same behavior holds in every EzClassify client; the [cache contract](https://github.com/ezclassify/contracts/blob/main/libs/conformance/cache/v1/CACHE-SEMANTICS.md) states it, and every client runs the same executable plans against it.
 
 Concurrent identical calls share one request. Canceling one caller's `context.Context` ends that caller's call and leaves the others on the shared request alone; the request itself is canceled when its last caller has gone. A caller that arrives already canceled gets `context.Canceled` without touching the cache.
 

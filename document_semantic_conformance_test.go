@@ -269,6 +269,10 @@ func replayThroughPublicContext(t *testing.T, key semanticContextKey, operation 
 			request.Text = string([]byte{0xff})
 		}
 		value, err = cx.Document.Audit(context.Background(), request)
+	case "documentDecision":
+		var request ezclassify.CtxDocumentDecisionRequest
+		decodePayload(t, payload, &request)
+		value, err = cx.Document.Decide(context.Background(), request)
 	case "documentAccessRequirements":
 		var request ezclassify.CtxAccessDescribeRequirementsRequest
 		decodePayload(t, payload, &request)
@@ -306,7 +310,13 @@ func canonicalPayload(t *testing.T, operation string, raw json.RawMessage) map[s
 	if err := json.Unmarshal(raw, &recipe); err != nil {
 		t.Fatalf("decode canonical request recipe: %v", err)
 	}
-	keys := map[string][]string{"auditDocument": {"text", "guideDeterminations", "responseProfile"}, "cliDocument": {"text", "guideDeterminations", "responseProfile"}, "documentAccessRequirements": {"marking", "assertions"}}[operation]
+	documentKeys := []string{"text", "guideDeterminations", "responseProfile", "documentDate", "actor"}
+	keys := map[string][]string{
+		"auditDocument":              documentKeys,
+		"cliDocument":                documentKeys,
+		"documentDecision":           append([]string{"decision"}, documentKeys...),
+		"documentAccessRequirements": {"marking", "assertions"},
+	}[operation]
 	payload := make(map[string]json.RawMessage, len(keys))
 	for _, key := range keys {
 		if raw, ok := recipe[key]; ok {
@@ -354,7 +364,7 @@ func newSemanticContextServer(t *testing.T, key semanticContextKey, operation st
 		server.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-EzClassify-Resolved-Version", key.Version)
-		expectedSuffix := map[string]string{"auditDocument": "/document/audit", "cliDocument": "/document/audit", "documentAccessRequirements": "/access/describe-requirements"}[operation]
+		expectedSuffix := map[string]string{"auditDocument": "/document/audit", "cliDocument": "/document/audit", "documentDecision": "/document/decision", "documentAccessRequirements": "/access/describe-requirements"}[operation]
 		if !strings.HasPrefix(r.URL.Path, "/v1/ctx/"+key.ID+"/"+key.Version+"/") || !strings.HasSuffix(r.URL.Path, expectedSuffix) {
 			t.Errorf("unexpected route %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -363,9 +373,7 @@ func newSemanticContextServer(t *testing.T, key semanticContextKey, operation st
 		if errorObject, isError := canonical["error"].(map[string]any); isError {
 			code, detail, message := errorObject["code"].(string), errorObject["detail"].(string), errorObject["message"].(string)
 			status := http.StatusBadRequest
-			if strings.HasPrefix(detail, "stale-") {
-				status = http.StatusConflict
-			} else if code == "NO_ACCESS_POLICY" {
+			if code == "NO_ACCESS_POLICY" {
 				status = http.StatusUnprocessableEntity
 			}
 			w.WriteHeader(status)

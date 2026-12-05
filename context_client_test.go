@@ -425,10 +425,10 @@ func TestDocumentErrorsPreserveStatusAndStableDetail(t *testing.T) {
 		call   func(*ezclassify.EzClassifyContext) error
 		detail string
 	}{
-		{"audit stale", http.StatusConflict, func(cx *ezclassify.EzClassifyContext) error {
-			_, err := cx.Document.Audit(context.Background(), ezclassify.CtxDocumentAuditRequest{Text: "document"})
+		{"decide unknown finding", http.StatusBadRequest, func(cx *ezclassify.EzClassifyContext) error {
+			_, err := cx.Document.Decide(context.Background(), decideRequest)
 			return err
-		}, "stale-guide-determination"},
+		}, "unknown-finding"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

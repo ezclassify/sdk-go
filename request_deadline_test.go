@@ -26,7 +26,7 @@ const (
 )
 
 // publicCalls are the public operations every deadline test drives: the
-// health probe, a discovery call, an uncached Context call and a cached one.
+// health probe, a discovery call, an uncached Context call, a recorded one and a cached one.
 var publicCalls = map[string]func(context.Context, *ezclassify.Client) error{
 	"Ping": func(ctx context.Context, c *ezclassify.Client) error {
 		_, err := c.Ping(ctx)
@@ -38,6 +38,14 @@ var publicCalls = map[string]func(context.Context, *ezclassify.Client) error{
 	},
 	"Describe": func(ctx context.Context, c *ezclassify.Client) error {
 		_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Describe(ctx)
+		return err
+	},
+	"Document.Decide (recorded)": func(ctx context.Context, c *ezclassify.Client) error {
+		_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+			Text:     "text",
+			Actor:    ezclassify.GuideActor{ID: "reviewer-1", Name: "A. Reviewer"},
+			Decision: ezclassify.GuideFindingDetermination{FindingID: "f", Decision: ezclassify.GuideFindingDecisionAccepted},
+		})
 		return err
 	},
 	"Scheme.Process (cached)": func(ctx context.Context, c *ezclassify.Client) error {
