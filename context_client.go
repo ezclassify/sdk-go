@@ -1244,12 +1244,16 @@ func (d *CtxDocument) Audit(ctx context.Context, req CtxDocumentAuditRequest) (*
 // "invalid-actor", "invalid-document-date" or "invalid-reason".
 //
 // The result's Recorded is true only when the runtime's audit log kept the
-// record. The call is never cached, and it is sent exactly once: after a
-// transport failure it returns the error rather than sending the decision
-// again, since the server may already have written the record. Ask again only
-// when you want a second record. A decision on a finding the document does not
-// hold is refused as an [InvalidInputError] with detail "unknown-finding". The
-// call ends with ctx and the client's request timeout.
+// record. The call is never cached, and the SDK sends a decision once and never
+// resends it. An HTTP client or transport you supply through [WithHTTPClient]
+// must not retry it either. After a timeout or any failure once the request
+// has left, it is unknown whether the runtime recorded the decision; ask again
+// only when you want a second record. A decision on a finding the document does
+// not hold is refused as an [InvalidInputError] with detail "unknown-finding".
+// The runtime judges the Actor, the DocumentDate and the determination's
+// Reason, and refuses them as an [InvalidInputError] with detail
+// "invalid-actor", "invalid-document-date" or "invalid-reason". The call ends
+// with ctx and the client's request timeout.
 func (d *CtxDocument) Decide(ctx context.Context, req CtxDocumentDecisionRequest) (*ContextDocumentDecisionResult, error) {
 	if err := rejectInvalidText("document.decide", req.Text); err != nil {
 		return nil, err

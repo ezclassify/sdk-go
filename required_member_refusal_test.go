@@ -428,8 +428,7 @@ func TestTheCorpusExercisesEverySuccessSchema(t *testing.T) {
 		covered[operation.id] = true
 	}
 	for _, operation := range spec.operations {
-		_, notSent := specOperationsNotSent[operation.id]
-		if !covered[operation.id] && !notSent {
+		if _, notSent := specOperationsNotSent[operation.id]; !covered[operation.id] && !notSent {
 			t.Errorf("no recorded success of %s is decoded through a public call", operation.id)
 		}
 	}

@@ -229,10 +229,10 @@ if description.Crosswalks != nil {
 
 ```go
 res, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
-	Text:         documentText,
-	DocumentDate: ptr("2026-12-05"),
-	Actor:        ezclassify.GuideActor{ID: "jrivera@agency.example", Name: "J. Rivera, Program Analyst"},
-	Determination:     ezclassify.GuideFindingDetermination{FindingID: findingID, Decision: ezclassify.GuideFindingDecisionAccepted},
+	Text:          documentText,
+	DocumentDate:  ptr("2026-12-05"),
+	Actor:         ezclassify.GuideActor{ID: "jrivera@agency.example", Name: "J. Rivera, Program Analyst"},
+	Determination: ezclassify.GuideFindingDetermination{FindingID: findingID, Decision: ezclassify.GuideFindingDecisionAccepted},
 })
 if err != nil {
 	log.Fatal(err)
@@ -240,7 +240,7 @@ if err != nil {
 fmt.Println(res.Result.Recorded) // true only when the runtime's audit log kept the record
 ```
 
-A decision is sent once. Once the request has left, any error from `Decide` other than the runtime's own 4xx refusal (a dropped connection, a timeout or an answer the client cannot read) leaves it unknown whether the runtime wrote the record. `Decide` never sends the request again after a failure, so ask again only when you want a second record. A decision on a finding the document does not hold is refused as an `*InvalidInputError` with detail `unknown-finding`; the runtime's other refusals carry `invalid-document-date`, `invalid-actor` and `invalid-reason`. The runtime judges the actor, the document date and the reason; `Audit` and `Decide` send them as given.
+The SDK sends a decision once and never resends it. An HTTP client or transport you supply with `WithHTTPClient` must not retry it either. After a timeout or any failure once the request has left, it is unknown whether the runtime recorded the decision, so ask again only when you want a second record. A decision on a finding the document does not hold is refused as an `*InvalidInputError` with detail `unknown-finding`; the runtime's other refusals carry `invalid-document-date`, `invalid-actor` and `invalid-reason`. The runtime judges the actor, the document date and the reason; `Audit` and `Decide` send them as given.
 
 Optional fields in generated request structs are pointers, hence `&input` and `&marking` above. Wrap a literal with a one-line helper (`func ptr[T any](v T) *T { return &v }`) when it gets noisy.
 

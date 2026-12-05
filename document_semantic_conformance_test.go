@@ -314,7 +314,7 @@ func canonicalPayload(t *testing.T, operation string, raw json.RawMessage) map[s
 	keys := map[string][]string{
 		"auditDocument":              documentKeys,
 		"cliDocument":                documentKeys,
-		"documentDecision":           append([]string{"decision"}, documentKeys...),
+		"documentDecision":           append([]string{"determination"}, documentKeys...),
 		"documentAccessRequirements": {"marking", "assertions"},
 	}[operation]
 	payload := make(map[string]json.RawMessage, len(keys))
@@ -409,6 +409,14 @@ func assertCapturedPayload(t *testing.T, expected map[string]json.RawMessage, ac
 	}
 	if !subsetmatch.Match(got, want) {
 		t.Fatalf("public Context request changed canonical payload: got %s want %s", actual, wantRaw)
+	}
+	// A member the request sends that the recipe never carried means the replay
+	// built that member itself, as a zero value, instead of from the recipe.
+	sent, _ := got.(map[string]any)
+	for member := range sent {
+		if _, carried := expected[member]; !carried {
+			t.Fatalf("public Context request sent %q, which the canonical recipe does not carry: %s", member, actual)
+		}
 	}
 }
 func canonicalErrorFromPublicSurface(t *testing.T, err error, canonical map[string]any, invalidUnicode bool) any {
