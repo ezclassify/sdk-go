@@ -49,6 +49,7 @@ var wireDrivers = map[string]string{
 	"ctx-document-audit.ok":                                    publicDriver,
 	"ctx-document-audit.empty-text":                            publicDriver,
 	"ctx-document-audit.guide-finding":                         publicDriver,
+	"ctx-document-decision.accepted":                           publicDriver,
 	"ctx-document-decision.unknown-finding":                    publicDriver,
 	"ctx-describe.presets":                                     publicDriver,
 	"ctx-describe.pinned":                                      publicDriver,

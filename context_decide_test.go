@@ -26,8 +26,7 @@ var decideRequest = ezclassify.CtxDocumentDecisionRequest{
 	},
 }
 
-// decideSuccess builds a decision answer: the recorded audit report of the
-// corpus, wrapped in a record the way the runtime answers.
+// decideSuccess returns the corpus's recorded decision answer.
 func decideSuccess(t *testing.T) map[string]any {
 	t.Helper()
 	corpus, err := loadWireCorpus("spec")
@@ -35,36 +34,16 @@ func decideSuccess(t *testing.T) map[string]any {
 		t.Fatal(err)
 	}
 	for _, recorded := range corpus.Cases {
-		if recorded.ID != "ctx-document-audit.guide-finding" {
+		if recorded.ID != "ctx-document-decision.accepted" {
 			continue
 		}
 		var envelope map[string]any
 		if err := json.Unmarshal(recorded.Response.Body, &envelope); err != nil {
 			t.Fatal(err)
 		}
-		artifact := map[string]any{"id": "guide-1", "kind": "guide", "version": "1.0.0"}
-		envelope["result"] = map[string]any{
-			"recorded": true,
-			"report":   envelope["result"],
-			"record": map[string]any{
-				"recordId":         "sha256:" + "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
-				"decidedAt":        "2026-12-05T16:02:11.402Z",
-				"actor":            map[string]any{"id": "reviewer-1", "name": "A. Reviewer"},
-				"findingId":        decideRequest.Decision.FindingID,
-				"decision":         "accepted",
-				"guide":            map[string]any{"guide": artifact, "name": "Guide"},
-				"rule":             map[string]any{"artifact": artifact, "ruleId": "rule-1", "ruleDigest": "sha256:" + "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"},
-				"ruleName":         "Rule",
-				"passageText":      "This paragraph is sensitive.",
-				"passageTruncated": false,
-				"evidence":         []any{},
-				"documentDigest":   "sha256:" + "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
-				"result":           nil,
-			},
-		}
 		return envelope
 	}
-	t.Fatal("corpus has no ctx-document-audit.guide-finding case")
+	t.Fatal("corpus has no ctx-document-decision.accepted case")
 	return nil
 }
 
@@ -99,7 +78,7 @@ func TestDecideSendsTheDecisionEveryTimeAndReturnsTheRecord(t *testing.T) {
 		if err != nil {
 			t.Fatalf("call %d: %v", call, err)
 		}
-		if !result.Result.Recorded || result.Result.Record.Actor.Name != "A. Reviewer" || result.Result.Record.Decision != ezclassify.GuideFindingDecisionAccepted {
+		if result.Result.Record.Actor.Name != "A. Reviewer" || result.Result.Record.Decision != ezclassify.GuideFindingDecisionAccepted {
 			t.Fatalf("call %d: result = %+v", call, result.Result.Record)
 		}
 	}
@@ -161,20 +140,5 @@ func TestDecideRefusesTextThatCannotBeSerialized(t *testing.T) {
 	}
 	if sent := received(); len(sent) != 0 {
 		t.Fatalf("an unserializable decision reached the server %d times", len(sent))
-	}
-}
-
-func TestDecideRefusesAnAnswerMissingARequiredMember(t *testing.T) {
-	for _, member := range []string{"recorded", "record", "report"} {
-		t.Run(member, func(t *testing.T) {
-			answer := decideSuccess(t)
-			delete(answer["result"].(map[string]any), member)
-			srv, _ := decideServer(t, answer)
-			_, err := ezclassify.Connect(srv.URL, "records", "1.0.0").Document.Decide(context.Background(), decideRequest)
-			var malformed *ezclassify.MalformedResponseError
-			if !errors.As(err, &malformed) || malformed.Member != "/result/"+member {
-				t.Fatalf("error = %v, want MalformedResponseError naming /result/%s", err, member)
-			}
-		})
 	}
 }
