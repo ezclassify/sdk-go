@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@798b6773f93816a411872dc70ef98ef969131c5c2f2be0da8ca6482be67b3c4b by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@f2bb9053887f0429319604d99ad4e5491353045d43a4c0bbd0655601a847ca8f by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2846,10 +2846,12 @@ type DocumentAuditReport struct {
 
 	// Limitations Document-level assessment limitations. With scope `guide`, a code is one of:
 	//
-	// - `duration-not-resolved`: a duration in years and no `documentDate`, or   an end date that cannot be represented.
-	// - `duration-not-combined`: differing events, a date and an event, or   contributing rules that do not all state a duration.
-	// - `basis-not-combined`: several bases, and no concept for them.
+	// - `duration-not-resolved`: a rule states a duration in years and there is   no `documentDate`, counting it passes the last year a date can name,   or the scheme's provenance names no concept for that kind of   duration.
+	// - `duration-not-combined`: a rule that applies states no duration and   its outcome states no end, its outcome states an end other than its   duration, or it states a duration and its own outcome does not meet   the scheme's provenance `when` though the marking does.
+	// - `basis-not-combined`: rules of more than one guide, and no concept for   several.
 	// - `fact-not-written`: the guidance or the record states a fact in a   category that no output the scheme declares writes, so no text shows   it. A fact the scheme infers, repairs or fills by default is not   reported. The reason names the category.
+	//
+	// Each rule's duration is a fact of its own outcome, and the scheme's rollup combines the outcomes. Where the rollup cannot tell ends apart it keeps every one, and the scheme's own checks judge the surface that writes them. A duration limitation makes the surface that writes the duration not valid, so no valid surface carries an end that could not be worked out.
 	Limitations []AssessmentLimitation `json:"limitations"`
 
 	// MarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
@@ -3319,7 +3321,7 @@ type GuideActor struct {
 
 // GuideBasis One basis a marking rests on, and the rule that supplied it.
 type GuideBasis struct {
-	// Citation The basis as a marking cites it: the guide's citation, then its word for a rule and the rule's reference when the rule has one.
+	// Citation The rule as a marking cites it: the guide's citation, then its word for a rule and the rule's reference when the rule has one.
 	Citation string `json:"citation"`
 
 	// Rule Identifies the exact resolved semantics of one policy rule.
@@ -3367,7 +3369,7 @@ type GuideCompiledResult struct {
 	// Assertions Effective compiled assertions, listed in print order as a validate result's are.
 	Assertions []Assertion `json:"assertions"`
 
-	// Basis Each basis the marking rests on. More than one is the list a scheme's `several` wording points to. Empty when the scheme records none.
+	// Basis Each accepted rule the marking rests on, one entry for each rule, ordered by guide id and version and then by the rule's place in its guide. Empty when the scheme records no basis. What the marking itself records is the scheme's: see `SchemeProvenanceBasisDoc`.
 	Basis []GuideBasis `json:"basis"`
 
 	// ComputedRules The computed rules the decided rules activated, and which ones activated each.
@@ -3770,7 +3772,7 @@ type GuideScanSpan struct {
 	Start int `json:"start"`
 }
 
-// GuideScopeCoverage Coverage of one unit against determined and projected requirements. Each report compares the authored marking with the facts the compiled marking's own output writes, as `GuideCompiledResult.rendered` describes, and its `rendered` is that compiled marking's own text. A category default the scheme fills is no part of what the compiled marking requires. With no authored marking, every other such fact is missing, and the unit is covered only when there are none. Either way `missingLabels` are spelled as the output writes them.
+// GuideScopeCoverage Coverage of one unit against determined and projected requirements. Each report compares the authored marking with the facts the compiled marking's own output writes, as `GuideCompiledResult.rendered` describes, and its `rendered` is that compiled marking's own text. A category default the scheme fills is no part of what the compiled marking requires. With no authored marking, every other such fact is missing, whether or not the compiled marking stands on its own, and the unit is covered only when there are none. Either way `missingLabels` are spelled as the output writes them, and each fact in `missing` carries the source the compiled marking gives it: `guide` for what the guidance states.
 type GuideScopeCoverage struct {
 	// DeterminedCoverage Coverage against currently accepted/manual facts.
 	DeterminedCoverage *CheckCoverageResult `json:"determinedCoverage"`
@@ -4542,7 +4544,7 @@ type RenderResultsByFormat map[string]RenderResult
 
 // RenderedSurface One surface of a marking other than its default, with the facts it holds.
 type RenderedSurface struct {
-	// Errors What the scheme's rules find wrong with the surface.
+	// Errors What the scheme's rules find wrong with the surface, and, for each duration limitation that stands against a category it writes, an error with `constraintId` `_provenance.duration-not-recorded` whose message is the limitation's reason.
 	Errors []ValidationError `json:"errors"`
 
 	// Label The surface's display label.
@@ -4554,7 +4556,7 @@ type RenderedSurface struct {
 	// ScopeID The scope id of the surface.
 	ScopeID string `json:"scopeId"`
 
-	// Valid Whether the surface stands once settled, as `ValidateResult.valid` defines it.
+	// Valid Whether the surface stands once settled, as `ValidateResult.valid` defines it. A surface that writes a category the scheme's `provenance.duration` records into is not valid while a duration limitation of the audit stands.
 	Valid bool `json:"valid"`
 }
 
