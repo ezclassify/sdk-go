@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@09f27bcda2b14cfff3822b49e9faa4aec0f4911ed34c25efe187075d3c942bed by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@a435d1c2835ab9a2e3b84d8b322bb4a7fb8461e65ad4b98f6108d9b4a7534974 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2849,6 +2849,7 @@ type DocumentAuditReport struct {
 	// - `duration-not-resolved`: a duration in years and no `documentDate`, or   an end date that cannot be represented.
 	// - `duration-not-combined`: differing events, a date and an event, or   contributing rules that do not all state a duration.
 	// - `basis-not-combined`: several bases, and no concept for them.
+	// - `fact-not-written`: the guidance states a fact in a category that no   output the scheme declares writes, so no text shows it. The reason   names the category.
 	Limitations []AssessmentLimitation `json:"limitations"`
 
 	// MarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
@@ -2908,7 +2909,7 @@ type DocumentGuideAssessment struct {
 	// DeterminedRequiredWhole Whole-document requirement from accepted/manual facts.
 	DeterminedRequiredWhole *GuideCompiledResult `json:"determinedRequiredWhole"`
 
-	// DeterminedWholeCoverage Authored whole coverage of the determined requirement.
+	// DeterminedWholeCoverage Authored whole coverage of the determined requirement, compared on the facts its own output writes, as `GuideScopeCoverage` describes. Null when there is no determined requirement.
 	DeterminedWholeCoverage *CheckCoverageResult `json:"determinedWholeCoverage"`
 
 	// Evaluation Complete evidence and compilation result for document guide evaluation.
@@ -2926,7 +2927,7 @@ type DocumentGuideAssessment struct {
 	// ProjectedRequiredWhole Advisory whole-document requirement including unresolved facts.
 	ProjectedRequiredWhole *GuideCompiledResult `json:"projectedRequiredWhole"`
 
-	// ProjectedWholeCoverage Authored whole coverage of the projected requirement.
+	// ProjectedWholeCoverage Authored whole coverage of the projected requirement, compared as `determinedWholeCoverage` is.
 	ProjectedWholeCoverage *CheckCoverageResult `json:"projectedWholeCoverage"`
 
 	// RejectedCount Number of rejected nominations.
@@ -3132,7 +3133,7 @@ type EvaluationResult struct {
 	// ContributingBreakdown Subset of `breakdown` that actually contributed to `aggregatedMarking` (i.e. `breakdown.filter(b => !b.wasOverridden)`). Precomputed so UI layers stop re-filtering the full breakdown.
 	ContributingBreakdown []GuideBreakdownEntry `json:"contributingBreakdown"`
 
-	// EffectiveMarkings The marking each contributing rule's outcome resolves to. Overridden rules contribute none.
+	// EffectiveMarkings The marking each contributing rule's outcome resolves to. Overridden rules contribute none. In the detail of a guide compiled result, each is written as the marking's own text, as `aggregatedMarking` is there.
 	EffectiveMarkings []string `json:"effectiveMarkings"`
 
 	// GuideID The id of the guide evaluated. Absent when the result combines several guides.
@@ -3384,13 +3385,13 @@ type GuideCompiledResult struct {
 	// OverriddenRules Rules replaced by active overrides.
 	OverriddenRules []RuleReference `json:"overriddenRules"`
 
-	// Rendered The marking's own text: the facts on the scheme's default scope, written on its default surface alone. Facts on any other scope are in `surfaces`. For a scheme that declares fewer than two render surfaces it is the whole marking. Empty when no fact is on the default scope.
+	// Rendered The marking's own text: the facts its own output writes. For a scheme that declares `render.surfaces`, the own output is the default scope's surface in the view a whole takes there, which writes the facts of that scope its formats bind. For a scheme that declares one format for every marking, it is that format, which writes every category it binds, whatever the category's scope. Facts another declared surface writes are in `surfaces`; a fact a rule states that no declared output writes is reported as the limitation `fact-not-written`. Empty when the own output writes none of the marking's facts.
 	Rendered string `json:"rendered"`
 
 	// SupportIds References into the evaluation support catalog.
 	SupportIds []string `json:"supportIds"`
 
-	// Surfaces Each other scope of the scheme that holds a fact of the marking, such as a record of authority, written in its default view and judged as that surface, in scheme order. Empty when no other scope holds a fact, and for a scheme that declares fewer than two render surfaces and records none.
+	// Surfaces Each other scope with a surface in `render.surfaces` whose output writes a fact of the marking, such as a record of authority, written in its default view and judged as that surface, in scheme order. A category default the scheme fills there counts, as the scheme's own rendering writes it. Always empty for a scheme that declares one format for every marking.
 	Surfaces []RenderedSurface `json:"surfaces"`
 
 	// Valid Whether the marking stands on the surface `rendered` is written on, as `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own.
@@ -3609,7 +3610,7 @@ type GuideNomination struct {
 	// ProposedAssertions Assertions the rule would propose if accepted.
 	ProposedAssertions []AssertionReference `json:"proposedAssertions"`
 
-	// ProposedRendered What the rule's outcome reads as in the scheme, for display. A rule that states a marking shows it as stated. Facts the rule names are written as the marking's own text: on the default surface alone for a scheme that declares more than one render surface.
+	// ProposedRendered What the rule's outcome reads as in the scheme, for display. A rule that states a marking shows it as stated. Facts the rule names are written as a marking's own text is, as `GuideCompiledResult.rendered` describes.
 	ProposedRendered string `json:"proposedRendered"`
 
 	// Rationale The rule's remarks, as written.
@@ -3769,7 +3770,7 @@ type GuideScanSpan struct {
 	Start int `json:"start"`
 }
 
-// GuideScopeCoverage Coverage of one unit against determined and projected requirements.
+// GuideScopeCoverage Coverage of one unit against determined and projected requirements. Each report compares the authored marking with the facts the compiled marking's own output writes, as `GuideCompiledResult.rendered` describes, and its `rendered` is that compiled marking's own text. With no authored marking, every such fact is missing, and the unit is covered only when there are none.
 type GuideScopeCoverage struct {
 	// DeterminedCoverage Coverage against currently accepted/manual facts.
 	DeterminedCoverage *CheckCoverageResult `json:"determinedCoverage"`
