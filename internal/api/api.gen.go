@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@7397f65f903ed7df53b87f1df7e3814070fb4b10be5f4a4d8fee84945e6122ea by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@09f27bcda2b14cfff3822b49e9faa4aec0f4911ed34c25efe187075d3c942bed by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -3378,22 +3378,22 @@ type GuideCompiledResult struct {
 	// DirectRules Direct rules contributing to the result.
 	DirectRules []RuleReference `json:"directRules"`
 
-	// Errors Validation errors from scheme processing.
+	// Errors What the scheme's rules find wrong with the surface `rendered` is written on.
 	Errors []ValidationError `json:"errors"`
 
 	// OverriddenRules Rules replaced by active overrides.
 	OverriddenRules []RuleReference `json:"overriddenRules"`
 
-	// Rendered Scheme-rendered marking for the compiled assertions.
+	// Rendered The marking's own text: the facts on the scheme's default scope, written on its default surface alone. Facts on any other scope are in `surfaces`. For a scheme that declares fewer than two render surfaces it is the whole marking. Empty when no fact is on the default scope.
 	Rendered string `json:"rendered"`
 
 	// SupportIds References into the evaluation support catalog.
 	SupportIds []string `json:"supportIds"`
 
-	// Surfaces The marking's other surfaces that hold facts, such as a record of authority, in scheme order. Empty when the scheme records none.
+	// Surfaces Each other scope of the scheme that holds a fact of the marking, such as a record of authority, written in its default view and judged as that surface, in scheme order. Empty when no other scope holds a fact, and for a scheme that declares fewer than two render surfaces and records none.
 	Surfaces []RenderedSurface `json:"surfaces"`
 
-	// Valid Whether the compiled marking stands once settled, as `ValidateResult.valid` defines it.
+	// Valid Whether the marking stands on the surface `rendered` is written on, as `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own.
 	Valid bool `json:"valid"`
 
 	// Warnings Non-fatal scheme-processing warnings.
@@ -3508,10 +3508,10 @@ type GuideDecisionResult struct {
 	// Basis Each basis the marking rests on.
 	Basis []GuideBasis `json:"basis"`
 
-	// Rendered The marking, rendered.
+	// Rendered The marking's own text, as `GuideCompiledResult.rendered` defines it.
 	Rendered string `json:"rendered"`
 
-	// Surfaces The marking's other surfaces that hold facts.
+	// Surfaces The marking's other surfaces that hold facts, as `GuideCompiledResult.surfaces` defines them.
 	Surfaces []RenderedSurface `json:"surfaces"`
 }
 
@@ -3609,7 +3609,7 @@ type GuideNomination struct {
 	// ProposedAssertions Assertions the rule would propose if accepted.
 	ProposedAssertions []AssertionReference `json:"proposedAssertions"`
 
-	// ProposedRendered What the rule's outcome reads as in the scheme, for display.
+	// ProposedRendered What the rule's outcome reads as in the scheme, for display. A rule that states a marking shows it as stated. Facts the rule names are written as the marking's own text: on the default surface alone for a scheme that declares more than one render surface.
 	ProposedRendered string `json:"proposedRendered"`
 
 	// Rationale The rule's remarks, as written.
