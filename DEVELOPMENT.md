@@ -70,7 +70,7 @@ change committed alongside it.
   an unrecorded path or body fails. The live-server smoke test additionally
   verifies a running deployment: point `EZC_SMOKE_URL` at a running REST runtime (the
   `ghcr.io/ezclassify/rest-api` image with its license and bundles mounted, or the
-  `ezclassify-rest-api` binary) and it drives `Ping` (which hits `/v1/health`) plus a real `process()` over the wire.
+  `ezclassify-rest-api` binary) and it drives `Ping` (which hits `/v1/health`) plus a real `process()` and a guide decision (audit, one decision on a nominated finding, and a refused decision on an unknown one) over the wire.
   It is built only with the `live` tag and fails when the variable is unset.
 
   ```sh
