@@ -242,6 +242,8 @@ fmt.Println(res.Result.Recorded) // true only when the runtime's audit log kept 
 
 The SDK sends a decision once and never resends it. An HTTP client or transport you supply with `WithHTTPClient` must not retry it either. After a timeout or any failure once the request has left, it is unknown whether the runtime recorded the decision, so ask again only when you want a second record. A decision on a finding the document does not hold is refused as an `*InvalidInputError` with detail `unknown-finding`; the runtime's other refusals carry `invalid-document-date`, `invalid-actor` and `invalid-reason`. The runtime judges the actor, the document date and the reason; `Audit` and `Decide` send them as given.
 
+In a compiled guide result, `Rendered` is only what the marking's own surface writes, and it can be an empty string when the guidance requires nothing of the marking itself. Facts the scheme writes on other declared surfaces are in `Surfaces`, each with its own `Rendered`, `Valid` and `Errors`. Coverage compares only the marking's own facts, and a nomination's `ProposedRendered` follows the same rule. A fact a rule states that no declared output can write is reported as the `fact-not-written` limitation in the audit's `Limitations`.
+
 Optional fields in generated request structs are pointers, hence `&input` and `&marking` above. Wrap a literal with a one-line helper (`func ptr[T any](v T) *T { return &v }`) when it gets noisy.
 
 ## Caching
