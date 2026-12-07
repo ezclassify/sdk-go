@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@f2bb9053887f0429319604d99ad4e5491353045d43a4c0bbd0655601a847ca8f by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@d179b7541a8d563094e6012a5de51874ccc51e8b863c14aca8c8c561636201ab by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -3381,7 +3381,7 @@ type GuideCompiledResult struct {
 	// DirectRules Direct rules contributing to the result.
 	DirectRules []RuleReference `json:"directRules"`
 
-	// Errors What the scheme's rules find wrong with the surface `rendered` is written on.
+	// Errors The errors about what the marking's own output writes: an error whose category is one it writes, that names a concept of such a category, or that breaks a scheme rule whose condition or action names such a category, and an error that names no category and no concept. An error that no entry of `surfaces` reports is reported here too, so every error of the judgment stands against some output.
 	Errors []ValidationError `json:"errors"`
 
 	// OverriddenRules Rules replaced by active overrides.
@@ -3396,7 +3396,7 @@ type GuideCompiledResult struct {
 	// Surfaces Each other scope whose output writes a fact of the marking, such as a record of authority, written and judged as that scope, in scheme order. For a scheme that declares `render.surfaces`, a scope's output is its surface in its default view. For a scheme that declares one format for every marking, it is the first other format whose surfaces name the scope and leave out the default scope. A category default the scheme fills there counts, as the scheme's own rendering writes it.
 	Surfaces []RenderedSurface `json:"surfaces"`
 
-	// Valid Whether the marking stands on the surface `rendered` is written on, as `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own.
+	// Valid Whether the marking's own text stands: no entry of `errors` is an error, as `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own, so a host can write an output that stands while another does not. `detail.process` judges every fact and keeps every error.
 	Valid bool `json:"valid"`
 
 	// Warnings Non-fatal scheme-processing warnings.
@@ -4544,7 +4544,7 @@ type RenderResultsByFormat map[string]RenderResult
 
 // RenderedSurface One surface of a marking other than its default, with the facts it holds.
 type RenderedSurface struct {
-	// Errors What the scheme's rules find wrong with the surface, and, for each duration limitation that stands against a category it writes, an error with `constraintId` `_provenance.duration-not-recorded` whose message is the limitation's reason.
+	// Errors The errors about what the surface writes, chosen as `GuideCompiledResult.errors` describes, and, for each duration limitation that stands against a category it writes, an error with `constraintId` `_provenance.duration-not-recorded` whose message is the limitation's reason.
 	Errors []ValidationError `json:"errors"`
 
 	// Label The surface's display label.
@@ -4556,7 +4556,7 @@ type RenderedSurface struct {
 	// ScopeID The scope id of the surface.
 	ScopeID string `json:"scopeId"`
 
-	// Valid Whether the surface stands once settled, as `ValidateResult.valid` defines it. A surface that writes a category the scheme's `provenance.duration` records into is not valid while a duration limitation of the audit stands.
+	// Valid Whether the surface stands once settled: no entry of `errors` is an error, as `ValidateResult.valid` defines it. A surface that writes a category the scheme's `provenance.duration` records into is not valid while a duration limitation of the audit stands.
 	Valid bool `json:"valid"`
 }
 
