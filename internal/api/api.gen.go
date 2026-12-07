@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@d179b7541a8d563094e6012a5de51874ccc51e8b863c14aca8c8c561636201ab by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@a6827a23cffa297a4f86c08ee1a0ddcfe14e1ed2abd56d065338939516590b0c by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -568,6 +568,7 @@ func (e ProcessingRole) Valid() bool {
 const (
 	ApplicationAllowanceExceeded ReadinessWarning = "application-allowance-exceeded"
 	AuditDegraded                ReadinessWarning = "audit-degraded"
+	ContentRefused               ReadinessWarning = "content-refused"
 	DesiredStateStale            ReadinessWarning = "desired-state-stale"
 	GenerationRefused            ReadinessWarning = "generation-refused"
 )
@@ -578,6 +579,8 @@ func (e ReadinessWarning) Valid() bool {
 	case ApplicationAllowanceExceeded:
 		return true
 	case AuditDegraded:
+		return true
+	case ContentRefused:
 		return true
 	case DesiredStateStale:
 		return true
@@ -4355,6 +4358,8 @@ type RateLimitError struct {
 // `generation-refused`: a managed runtime refused what its control plane last offered, either the newest generation or the desired-state page as a whole, and keeps the generation it already holds, if it holds one.
 //
 // `desired-state-stale`: a managed runtime has no current signed statement from its control plane that the generation it serves is still the desired one. The control plane may be unreachable, or newer generations may be withheld on the way to the runtime. It keeps serving the generation it holds.
+//
+// `content-refused`: at start the runtime refused one or more content files, or a Context names a document that did not load, so that Context is not served. Every other Context is served. The audit log and the start log name each refused file and the reason.
 type ReadinessWarning string
 
 // ReadyResponse Response body for GET /v1/ready
@@ -6978,14 +6983,14 @@ type ClientInterface interface {
 
 	// CtxList List the context ids the caller may use
 	//
-	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 	//
 	// Corresponds with GET /v1/ctx (the `CtxList` operationId).
 	CtxList(ctx context.Context, params *CtxListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CtxVersions List available versions for a context id
 	//
-	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 	//
 	// Corresponds with GET /v1/ctx/{ctxId} (the `CtxVersions` operationId).
 	CtxVersions(ctx context.Context, ctxID string, params *CtxVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7433,7 +7438,7 @@ type ClientInterface interface {
 
 // CtxList List the context ids the caller may use
 //
-// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 //
 // Corresponds with GET /v1/ctx (the `CtxList` operationId).
 func (c *Client) CtxList(ctx context.Context, params *CtxListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7450,7 +7455,7 @@ func (c *Client) CtxList(ctx context.Context, params *CtxListParams, reqEditors 
 
 // CtxVersions List available versions for a context id
 //
-// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 //
 // Corresponds with GET /v1/ctx/{ctxId} (the `CtxVersions` operationId).
 func (c *Client) CtxVersions(ctx context.Context, ctxID string, params *CtxVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11326,7 +11331,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxListWithResponse List the context ids the caller may use
 	//
-	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -11335,7 +11340,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxVersionsWithResponse List available versions for a context id
 	//
-	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -16394,7 +16399,7 @@ func (r GetReadyHTTP) ContentType() string {
 
 // CtxListWithResponse List the context ids the caller may use
 //
-// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -16409,7 +16414,7 @@ func (c *ClientWithResponses) CtxListWithResponse(ctx context.Context, params *C
 
 // CtxVersionsWithResponse List available versions for a context id
 //
-// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 //
 // Returns a wrapper object for the known response body format(s).
 //
