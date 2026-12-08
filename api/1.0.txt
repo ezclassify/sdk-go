@@ -263,6 +263,7 @@ ezclassify, type GuideDecisionRecord = api.GuideDecisionRecord
 ezclassify, type GuideDecisionResult = api.GuideDecisionResult
 ezclassify, type GuideDeterminationInput = api.GuideDeterminationInput
 ezclassify, type GuideDuration = api.GuideDuration
+ezclassify, type GuideEdit = api.GuideEdit
 ezclassify, type GuideFactKind = api.GuideFactKind
 ezclassify, type GuideFactReference = api.GuideFactReference
 ezclassify, type GuideFindingDecision = api.GuideFindingDecision
@@ -276,6 +277,8 @@ ezclassify, type GuideScopeCoverage = api.GuideScopeCoverage
 ezclassify, type GuideSummary = api.GuideSummary
 ezclassify, type GuideUnitEvaluation = api.GuideUnitEvaluation
 ezclassify, type GuideView = api.GuideViewResponse
+ezclassify, type GuideWriteRefusal = api.GuideWriteRefusal
+ezclassify, type GuideWriteSet = api.GuideWriteSet
 ezclassify, type InvalidInputError struct
 ezclassify, type InvalidInputError struct, APIError *APIError
 ezclassify, type InvalidInputError struct, Detail string

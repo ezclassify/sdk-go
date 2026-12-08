@@ -95,6 +95,7 @@ type (
 	GuideDecisionResult        = api.GuideDecisionResult
 	GuideDeterminationInput    = api.GuideDeterminationInput
 	GuideDuration              = api.GuideDuration
+	GuideEdit                  = api.GuideEdit
 	GuideFactReference         = api.GuideFactReference
 	GuideFactKind              = api.GuideFactKind
 	GuideFindingDetermination  = api.GuideFindingDetermination
@@ -105,6 +106,8 @@ type (
 	GuideScopeCoverage         = api.GuideScopeCoverage
 	GuideSummary               = api.GuideSummary
 	GuideUnitEvaluation        = api.GuideUnitEvaluation
+	GuideWriteRefusal          = api.GuideWriteRefusal
+	GuideWriteSet              = api.GuideWriteSet
 	RenderedSurface            = api.RenderedSurface
 	RuleReference              = api.RuleReference
 	ErrorResponse              = api.ErrorResponse
