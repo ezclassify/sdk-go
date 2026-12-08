@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@a6827a23cffa297a4f86c08ee1a0ddcfe14e1ed2abd56d065338939516590b0c by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@270da8261d5dbf4059e936c97b48fe10f73a12e9e676301433d56a1cef967c3e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -558,6 +558,30 @@ func (e ProcessingRole) Valid() bool {
 	case Part:
 		return true
 	case Whole:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalStatus.
+const (
+	NeedsReview ProposalStatus = "needs-review"
+	NotCombined ProposalStatus = "not-combined"
+	Raised      ProposalStatus = "raised"
+	Unchanged   ProposalStatus = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the ProposalStatus enum.
+func (e ProposalStatus) Valid() bool {
+	switch e {
+	case NeedsReview:
+		return true
+	case NotCombined:
+		return true
+	case Raised:
+		return true
+	case Unchanged:
 		return true
 	default:
 		return false
@@ -2935,6 +2959,9 @@ type DocumentGuideAssessment struct {
 	// ProjectedWholeCoverage Authored whole coverage of the projected requirement, compared as `determinedWholeCoverage` is.
 	ProjectedWholeCoverage *CheckCoverageResult `json:"projectedWholeCoverage"`
 
+	// ProposedWhole The authored whole raised to cover `determinedRequiredWhole` and every part as proposed. Null when nothing is determined, and for a scheme that declares no whole.
+	ProposedWhole *ProposedWholeMarking `json:"proposedWhole"`
+
 	// RejectedCount Number of rejected nominations.
 	RejectedCount int `json:"rejectedCount"`
 
@@ -2944,7 +2971,7 @@ type DocumentGuideAssessment struct {
 	// UnitCoverage Determined/projected coverage for each evaluation unit.
 	UnitCoverage []GuideScopeCoverage `json:"unitCoverage"`
 
-	// UnresolvedCount Number of unresolved nominations.
+	// UnresolvedCount Number of nominations the author still has to answer, as `GuideContentEvaluation.unresolvedFindingIds` defines them.
 	UnresolvedCount int `json:"unresolvedCount"`
 }
 
@@ -3055,13 +3082,16 @@ type DocumentResponseProjection struct {
 	Profile DocumentResponseProfile `json:"profile"`
 }
 
-// DocumentUnmarkedSpan A document range not governed by an authored marking.
+// DocumentUnmarkedSpan A document range not governed by an authored marking: the text one part marking would govern, so a host writes one mark per span.
 type DocumentUnmarkedSpan struct {
 	// End Zero-based exclusive offset in the accepted document.
 	End int `json:"end"`
 
 	// OffsetEncoding Frozen byte-offset encoding.
 	OffsetEncoding string `json:"offsetEncoding"`
+
+	// ScopeID `unmarked-` followed by the span's one-based position among the unmarked spans. Guide results for the span carry the same id.
+	ScopeID string `json:"scopeId"`
 
 	// Start Zero-based inclusive offset in the accepted document.
 	Start int `json:"start"`
@@ -3329,6 +3359,9 @@ type GuideBasis struct {
 
 	// Rule Identifies the exact resolved semantics of one policy rule.
 	Rule RuleReference `json:"rule"`
+
+	// StatedOn The scope ids of the entries of `surfaces` that write the fact recording this basis. Empty when no surface states it.
+	StatedOn []string `json:"statedOn"`
 }
 
 // GuideBreakdownEntry Per-rule breakdown in a guide evaluation result.
@@ -3444,7 +3477,7 @@ type GuideContentEvaluation struct {
 	// Units Compilation results for the document and authored parts.
 	Units []GuideUnitEvaluation `json:"units"`
 
-	// UnresolvedFindingIds Nomination IDs awaiting analyst decision.
+	// UnresolvedFindingIds Nomination IDs the author still has to answer: those with no decision whose unit's marking does not already cover them. A covered nomination without a decision is in none of the accepted, rejected and unresolved lists.
 	UnresolvedFindingIds []string `json:"unresolvedFindingIds"`
 }
 
@@ -3592,6 +3625,9 @@ type GuideMatchSpec struct {
 
 // GuideNomination Evidence-preserving lexical nomination requiring analyst review.
 type GuideNomination struct {
+	// Covered Whether the authored marking of its unit already holds what its rule requires. It is true only when the unit has a marking read in full that covers the rule's outcome on its own, no computed rule's condition names the rule, and the rule states no duration while the scheme records durations. When in doubt it is false and the author is asked.
+	Covered bool `json:"covered"`
+
 	// Description The rule's text, as written.
 	Description *string `json:"description,omitempty"`
 
@@ -3629,6 +3665,9 @@ type GuideNomination struct {
 
 	// RuleName The rule's name.
 	RuleName string `json:"ruleName"`
+
+	// ScopeID The scope id of the unit its answer writes to: the part or unmarked span that holds all of its evidence, else `document`. A nomination whose evidence spans more than one unit belongs to `document`.
+	ScopeID string `json:"scopeId"`
 }
 
 // GuideRule A rule in a marking guide: a data-element description with an outcome that contributes to the aggregate marking when activated.
@@ -3827,14 +3866,14 @@ type GuideUnitEvaluation struct {
 	// End Zero-based exclusive UTF-8 byte offset.
 	End int `json:"end"`
 
-	// FindingIds Nomination IDs whose evidence belongs to this unit.
-	FindingIds []string `json:"findingIds"`
-
 	// OffsetEncoding Frozen byte-offset encoding.
 	OffsetEncoding string `json:"offsetEncoding"`
 
 	// Projected Advisory compilation additionally assuming unresolved nominations.
 	Projected *GuideCompiledResult `json:"projected"`
+
+	// Proposed The unit's authored marking raised to cover `determined`. Null when `determined` is null.
+	Proposed *ProposedMarking `json:"proposed"`
 
 	// ScopeID Opaque stable scope identifier.
 	ScopeID string `json:"scopeId"`
@@ -4338,6 +4377,36 @@ type ProcessingContext struct {
 // ProcessingRole Structural role of a marking within a processing operation.
 type ProcessingRole string
 
+// ProposalStatus What writing the accepted guidance does to one marking.
+type ProposalStatus string
+
+// ProposedMarking The authored marking of one unit raised to cover what the accepted guidance requires.
+type ProposedMarking struct {
+	// Errors The errors that stand against it. Empty when the status is `raised` or `unchanged`.
+	Errors []ValidationError `json:"errors"`
+
+	// Rendered The marking to write, in the role the unit has, part or whole. Empty unless the status is `raised` or `needs-review`.
+	Rendered string `json:"rendered"`
+
+	// Status What writing the accepted guidance does to one marking.
+	Status ProposalStatus `json:"status"`
+}
+
+// ProposedWholeMarking The proposal for the whole marking. It also carries every other surface written from the proposed facts and the guidance's record, so a surface such as a record of authority is judged beside the marking it is written with.
+type ProposedWholeMarking struct {
+	// Errors The errors that stand against it. Empty when the status is `raised` or `unchanged`.
+	Errors []ValidationError `json:"errors"`
+
+	// Rendered The marking to write, in the role the unit has, part or whole. Empty unless the status is `raised` or `needs-review`.
+	Rendered string `json:"rendered"`
+
+	// Status What writing the accepted guidance does to one marking.
+	Status ProposalStatus `json:"status"`
+
+	// Surfaces Each other surface of the proposed whole, as `GuideCompiledResult.surfaces` defines them.
+	Surfaces []RenderedSurface `json:"surfaces"`
+}
+
 // RateLimitError Response body for 429 Too Many Requests.
 type RateLimitError struct {
 	// Error Always "Too Many Requests".
@@ -4549,6 +4618,9 @@ type RenderResultsByFormat map[string]RenderResult
 
 // RenderedSurface One surface of a marking other than its default, with the facts it holds.
 type RenderedSurface struct {
+	// Assertions The facts this surface writes, in print order.
+	Assertions []Assertion `json:"assertions"`
+
 	// Errors The errors about what the surface writes, chosen as `GuideCompiledResult.errors` describes, and, for each duration limitation that stands against a category it writes, an error with `constraintId` `_provenance.duration-not-recorded` whose message is the limitation's reason.
 	Errors []ValidationError `json:"errors"`
 
