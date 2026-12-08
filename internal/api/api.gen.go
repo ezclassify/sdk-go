@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@94d9bde0d17998a375ef2618c6430f74fcaf8ee25a03dc0cf06d8fc8e03c3d24 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@a45fb44ff02c2cf0b41a71b666c1690cd6dd6c0f5166b58a37e67b9ef1c61268 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2938,7 +2938,7 @@ type DocumentGuideAssessment struct {
 	// RejectedCount Number of rejected nominations.
 	RejectedCount int `json:"rejectedCount"`
 
-	// Status Closed status of the analyst-determined guide compilation dimension.
+	// Status Closed status of the analyst-determined guide compilation dimension. `determined-sufficient` means every accepted finding's unit meets what is called for and the whole meets what the guidance calls for on the document, as the audit's coverage reports state.
 	Status GuideCompilationStatus `json:"status"`
 
 	// UnitCoverage Determined/projected coverage for each evaluation unit.
@@ -2946,9 +2946,6 @@ type DocumentGuideAssessment struct {
 
 	// UnresolvedCount Number of nominations the author still has to answer, as `GuideContentEvaluation.unresolvedFindingIds` defines them.
 	UnresolvedCount int `json:"unresolvedCount"`
-
-	// Writes What a host writes to make the document state what the accepted guidance requires. Null when no finding is accepted.
-	Writes *GuideWriteSet `json:"writes"`
 }
 
 // DocumentInputErrorDetail Stable INVALID_INPUT detail values emitted by document operations.
@@ -3058,7 +3055,7 @@ type DocumentResponseProjection struct {
 	Profile DocumentResponseProfile `json:"profile"`
 }
 
-// DocumentUnmarkedSpan A document range not governed by an authored marking: the text one part marking would govern, so a host writes one mark per span.
+// DocumentUnmarkedSpan A document range not governed by an authored marking: the text one part marking would govern.
 type DocumentUnmarkedSpan struct {
 	// End Zero-based exclusive offset in the accepted document.
 	End int `json:"end"`
@@ -3335,9 +3332,6 @@ type GuideBasis struct {
 
 	// Rule Identifies the exact resolved semantics of one policy rule.
 	Rule RuleReference `json:"rule"`
-
-	// StatedOn The scope ids of the entries of `surfaces` that write the fact recording this basis. Empty when no surface states it.
-	StatedOn []string `json:"statedOn"`
 }
 
 // GuideBreakdownEntry Per-rule breakdown in a guide evaluation result.
@@ -3358,7 +3352,7 @@ type GuideBreakdownEntry struct {
 	WasOverridden bool `json:"wasOverridden"`
 }
 
-// GuideCompilationStatus Closed status of the analyst-determined guide compilation dimension.
+// GuideCompilationStatus Closed status of the analyst-determined guide compilation dimension. `determined-sufficient` means every accepted finding's unit meets what is called for and the whole meets what the guidance calls for on the document, as the audit's coverage reports state.
 type GuideCompilationStatus string
 
 // GuideCompiledDetail Full guide and scheme breakdown retained by the full response profile.
@@ -3408,7 +3402,7 @@ type GuideCompiledResult struct {
 	// Surfaces Each other scope whose output writes a fact of the marking, such as a record of authority, written and judged as that scope, in scheme order. For a scheme that declares `render.surfaces`, a scope's output is its surface in its default view. For a scheme that declares one format for every marking, it is the first other format whose surfaces name the scope and leave out the default scope. A category default the scheme fills there counts, as the scheme's own rendering writes it.
 	Surfaces []RenderedSurface `json:"surfaces"`
 
-	// Valid Whether the marking's own text stands: no entry of `errors` is an error, as `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own, so a host can write an output that stands while another does not. `detail.process` judges every fact and keeps every error.
+	// Valid Whether the marking's own text stands: no entry of `errors` is an error, as `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own, so a host can tell an output that stands from one that does not. `detail.process` judges every fact and keeps every error.
 	Valid bool `json:"valid"`
 
 	// Warnings Non-fatal scheme-processing warnings.
@@ -3551,27 +3545,6 @@ type GuideDuration struct {
 	Years *int `json:"years,omitempty"`
 }
 
-// GuideEdit One replacement a host makes in the submitted text so the document states what the accepted guidance requires. An edit touches only its own scope: two marks on one line are two scopes, and the edit for one never rewrites the other.
-type GuideEdit struct {
-	// Replaces What the submitted text holds at `target`, empty for an insert or a null target. A host applies the edit only while the document still holds this text there; when it does not, the assessment is stale and nothing is written until the host asks again.
-	Replaces string `json:"replaces"`
-
-	// ScopeID The scope id of the unit or surface this edit writes.
-	ScopeID string `json:"scopeId"`
-
-	// Target The byte range of the submitted text this edit replaces: the mark for a marked part, an insert point for unmarked text, one range for each occurrence of the whole, or an authored record block. `start` equal to `end` inserts. Null when the scope is not in the submitted text, because the host holds it elsewhere, such as a field of its own; the host then writes `text` to that place and `replaces` is empty.
-	Target *struct {
-		// End Zero-based UTF-8 byte offset carried as a JSON integer.
-		End int `json:"end"`
-
-		// Start Zero-based UTF-8 byte offset carried as a JSON integer.
-		Start int `json:"start"`
-	} `json:"target"`
-
-	// Text The complete replacement, exactly as it is to stand: the scope written as the scheme writes it in its role, including whatever the scheme's layout puts around a part mark. A host writes it as it is and never adds, removes or rearranges anything in it.
-	Text string `json:"text"`
-}
-
 // GuideFactKind Authority state of a fact used by guide compilation.
 type GuideFactKind string
 
@@ -3622,7 +3595,7 @@ type GuideMatchSpec struct {
 
 // GuideNomination Evidence-preserving lexical nomination requiring analyst review.
 type GuideNomination struct {
-	// Covered Whether the authored marking of its unit already meets what its rule requires, decided by the marking alone: it reads in full without errors and its own text states the rule's outcome, value for value and, in a category that rolls up by intersection or a pipeline, no more than it; its whole meets the rule the same way; and no computed rule depends on the rule. With no decision, accepting a covered finding would write no marking anywhere in the document: its write set holds edits for record surfaces only, which add the rule's basis and duration to the record. A finding whose acceptance would change any marking is not covered.
+	// Covered Whether the authored marking of the finding's unit already meets what its rule calls for there. A covered finding is not a question; accepting it cites the rule.
 	Covered bool `json:"covered"`
 
 	// Description The rule's text, as written.
@@ -3663,7 +3636,7 @@ type GuideNomination struct {
 	// RuleName The rule's name.
 	RuleName string `json:"ruleName"`
 
-	// ScopeID The scope id of the unit its answer writes to: the part or unmarked span that holds all of its evidence, else `document`. A nomination whose evidence spans more than one unit belongs to `document`.
+	// ScopeID The scope id of the unit the finding is about: the part or unmarked span that holds all of its evidence, else `document`. A nomination whose evidence spans more than one unit belongs to `document`.
 	ScopeID string `json:"scopeId"`
 }
 
@@ -3955,29 +3928,6 @@ type GuideWhenTestValue1 = float32
 // GuideWhenTest_Value A rule id for `has_concept` and `not_has_concept`, a count for the `count_*` tests, absent for `has_content`.
 type GuideWhenTest_Value struct {
 	union json.RawMessage
-}
-
-// GuideWriteRefusal A scope the accepted guidance could not be written to safely, and why.
-type GuideWriteRefusal struct {
-	// Errors Why the scope could not be written.
-	Errors []ValidationError `json:"errors"`
-
-	// ScopeID The scope id of the unit or surface that could not be written safely.
-	ScopeID string `json:"scopeId"`
-}
-
-// GuideWriteSet What a host writes to make the document state what the accepted guidance requires. The set is checked as a whole on the document the edits produce: every part mark reads in full and is valid beside the whole that will stand, the whole covers every part that will stand whether authored or written, every scope holds the accepted guidance's minimum, the record surfaces the guidance requires are present and valid, and nothing the author wrote is lost. The only loss allowed is a list in a category that rolls up by intersection, narrowed to a non-empty subset by accepted guidance.
-//
-// The set never lowers a marking. An accepted finding that cannot write a lower marking leaves what the author wrote in place, and a host that withdraws what it wrote restores its own text, never the author's.
-type GuideWriteSet struct {
-	// Edits The edits to apply. Empty when nothing needs writing, and always empty when not writable.
-	Edits []GuideEdit `json:"edits"`
-
-	// Refused The scopes that could not be written, with the reason for each. Empty when writable.
-	Refused []GuideWriteRefusal `json:"refused"`
-
-	// Writable Whether every edit is safe to apply together. True: apply every edit. False: apply none, because one scope could not be written safely, and show `refused`.
-	Writable bool `json:"writable"`
 }
 
 // HealthResponse Response body for GET /v1/health
@@ -4605,9 +4555,6 @@ type RenderResultsByFormat map[string]RenderResult
 
 // RenderedSurface One surface of a marking other than its default, with the facts it holds.
 type RenderedSurface struct {
-	// Assertions The facts this surface writes, in print order.
-	Assertions []Assertion `json:"assertions"`
-
 	// Errors The errors about what the surface writes, chosen as `GuideCompiledResult.errors` describes, and, for each duration limitation that stands against a category it writes, an error with `constraintId` `_provenance.duration-not-recorded` whose message is the limitation's reason.
 	Errors []ValidationError `json:"errors"`
 
