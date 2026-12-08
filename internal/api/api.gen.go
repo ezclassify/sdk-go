@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@7a8e5015dc5459ec10133a2980fed2633599fa2786da112d91c50dc5ca93f5d0 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@f884c177d1809dc8e606881db3e67686d5167a401ff9731ac66589273049ef2c by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -3625,7 +3625,7 @@ type GuideMatchSpec struct {
 
 // GuideNomination Evidence-preserving lexical nomination requiring analyst review.
 type GuideNomination struct {
-	// Covered Whether the authored marking of its unit already holds what its rule requires. It is true only when the unit has a marking read in full that covers the rule's outcome on its own, no computed rule's condition names the rule, and the rule states no duration while the scheme records durations. When in doubt it is false and the author is asked.
+	// Covered Whether the authored marking of its unit already meets what its rule requires, decided by the marking alone: it reads in full without errors and its own text states the rule's outcome, value for value and, in a category that rolls up by intersection or a pipeline, no more than it; and no computed rule depends on the rule. A covered finding asks nothing of the author. Accepting it cites the rule, which adds its basis and duration to the record and leaves the marking as it is.
 	Covered bool `json:"covered"`
 
 	// Description The rule's text, as written.
@@ -4403,7 +4403,7 @@ type ProposedWholeMarking struct {
 	// Status What writing the accepted guidance does to one marking.
 	Status ProposalStatus `json:"status"`
 
-	// Surfaces Each other surface of the proposed whole, as `GuideCompiledResult.surfaces` defines them. A surface for a scope the document already carries keeps every fact written there; one that would not is not valid, and its errors say it differs from what is written.
+	// Surfaces Each other surface to write beside the whole marking that will stand, as `GuideCompiledResult.surfaces` holds them: beside the raised marking when `raised`, beside the authored marking when `unchanged`, and none when `needs-review` or `not-combined`. A surface for a scope the document already carries keeps every fact written there; one that would not is not valid, and its errors say it differs from what is written.
 	Surfaces []RenderedSurface `json:"surfaces"`
 }
 
