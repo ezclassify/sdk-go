@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@270da8261d5dbf4059e936c97b48fe10f73a12e9e676301433d56a1cef967c3e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@7a8e5015dc5459ec10133a2980fed2633599fa2786da112d91c50dc5ca93f5d0 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -4385,7 +4385,7 @@ type ProposedMarking struct {
 	// Errors The errors that stand against it. Empty when the status is `raised` or `unchanged`.
 	Errors []ValidationError `json:"errors"`
 
-	// Rendered The marking to write, in the role the unit has, part or whole. Empty unless the status is `raised` or `needs-review`.
+	// Rendered The marking to write, in the role the unit has, part or whole. Empty unless the status is `raised` or `needs-review`. For a part it is the marking's own text, without the wrapper the scheme writes around a part mark in running text, as `determined.rendered` is.
 	Rendered string `json:"rendered"`
 
 	// Status What writing the accepted guidance does to one marking.
@@ -4397,13 +4397,13 @@ type ProposedWholeMarking struct {
 	// Errors The errors that stand against it. Empty when the status is `raised` or `unchanged`.
 	Errors []ValidationError `json:"errors"`
 
-	// Rendered The marking to write, in the role the unit has, part or whole. Empty unless the status is `raised` or `needs-review`.
+	// Rendered The marking to write, in the role the unit has, part or whole. Empty unless the status is `raised` or `needs-review`. For a part it is the marking's own text, without the wrapper the scheme writes around a part mark in running text, as `determined.rendered` is.
 	Rendered string `json:"rendered"`
 
 	// Status What writing the accepted guidance does to one marking.
 	Status ProposalStatus `json:"status"`
 
-	// Surfaces Each other surface of the proposed whole, as `GuideCompiledResult.surfaces` defines them.
+	// Surfaces Each other surface of the proposed whole, as `GuideCompiledResult.surfaces` defines them. A surface for a scope the document already carries keeps every fact written there; one that would not is not valid, and its errors say it differs from what is written.
 	Surfaces []RenderedSurface `json:"surfaces"`
 }
 
