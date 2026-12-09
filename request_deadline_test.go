@@ -312,7 +312,7 @@ func TestARedirectSharesTheBudget(t *testing.T) {
 	}))
 	t.Cleanup(first.Close)
 
-	c := ezclassify.New(first.URL, ezclassify.WithTimeout(budget))
+	c := ezclassify.New(first.URL, ezclassify.WithHTTPClient(&http.Client{}), ezclassify.WithTimeout(budget))
 	err, elapsed := callWithin(t, func() error {
 		_, err := c.Ping(context.Background())
 		return err

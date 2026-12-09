@@ -365,8 +365,12 @@ type APIError struct {
 }
 
 // Error formats the failure as
-// "ezclassify: <op>: rest-api returned <status>: <body>".
+// "ezclassify: <op>: rest-api returned <status>: <body>". A redirect status
+// reads as a redirect the client does not follow.
 func (e *APIError) Error() string {
+	if e.StatusCode >= 300 && e.StatusCode < 400 {
+		return fmt.Sprintf("ezclassify: %s: rest-api answered %d, a redirect the client does not follow; use the runtime's final address as the base URL", e.Op, e.StatusCode)
+	}
 	return fmt.Sprintf("ezclassify: %s: rest-api returned %d: %s", e.Op, e.StatusCode, e.Body)
 }
 

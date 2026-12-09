@@ -68,7 +68,7 @@ func WithCredentials(credentials RestClientCredentials) Option {
 }
 
 // WithTimeout bounds each call to d: connecting, waiting for the answer,
-// reading the whole response body, the redirects the client follows and the
+// reading the whole response body, the redirects a supplied client follows and the
 // retries a supplied transport makes, which all share the one deadline. It
 // holds even when a transport supplied with [WithHTTPClient] ignores the
 // request context. A call that runs out of time fails with an error matching
@@ -92,6 +92,12 @@ func WithTimeout(d time.Duration) Option {
 // redirect policy. The copy keeps the supplied client's Transport, Jar, and
 // CheckRedirect; EzClassify's credential and response-size handling wraps the
 // transport. The caller's http.Client is never mutated.
+//
+// A supplied client is used as given. Without WithHTTPClient the SDK refuses
+// redirects, but a supplied client follows them unless its CheckRedirect
+// stops them. A 307 or 308 repeats the request and its body, so a client that
+// follows one can send a recorded guide decision twice. Set CheckRedirect to
+// return [net/http.ErrUseLastResponse]; that is your responsibility.
 //
 // A supplied client whose Timeout is zero or negative would wait forever, so
 // the copy gets the 30 second default instead. Set Timeout on the supplied
