@@ -28,17 +28,37 @@
 // connections and never answers, an index that keeps refusing, or an index
 // that never catches up cannot hang the job.
 //
+// The gate judges what a change brings into the tree. A module version inside
+// the window that the base go.sum already holds, with the same version and the
+// same hashes, is not entering in this change and is admitted without a query;
+// it was judged when it entered.
+//
+// A module version inside the window is otherwise admitted when it is a
+// security fix for the version it replaces. The replaced versions are the ones
+// the base go.sum holds for the same module that the current go.sum no longer
+// does; the base is each go.sum as it was at the merge base of HEAD and the
+// base ref. OSV is asked about the replaced versions and the new one, and the
+// new version is admitted when the old ones have at least one advisory between
+// them and the new one has none. Withdrawn advisories are ignored. A module
+// with no base entry, an unreadable base go.sum, a missing base ref, or an
+// advisory source that cannot answer stays refused. OSV is asked only about
+// module versions that are inside the window.
+//
 // Usage:
 //
 //	go run ./tools/dependencyage [-days N] [-gosum PATH]... [-proxy URL] [-index URL]
+//	    [-base-ref REF] [-advisory-api URL]
 //
-// -days, -proxy and -index have environment forms:
-// EZCLASSIFY_DEPENDENCY_AGE_DAYS, EZCLASSIFY_DEPENDENCY_AGE_PROXY and
-// EZCLASSIFY_DEPENDENCY_AGE_INDEX.
+// -days, -proxy, -index, -base-ref and -advisory-api have environment forms:
+// EZCLASSIFY_DEPENDENCY_AGE_DAYS, EZCLASSIFY_DEPENDENCY_AGE_PROXY,
+// EZCLASSIFY_DEPENDENCY_AGE_INDEX, EZCLASSIFY_DEPENDENCY_AGE_BASE_REF (the pull
+// request's base commit; BASE_SHA, which CI sets, is used when it is absent)
+// and EZCLASSIFY_DEPENDENCY_AGE_ADVISORY_API (the OSV endpoint).
 package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -49,6 +69,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -69,6 +90,20 @@ const (
 	// defaultIndex is the feed of versions in the order defaultProxy first
 	// cached them.
 	defaultIndex = "https://index.golang.org/index"
+
+	// defaultAdvisoryAPI is the OSV API, which answers which advisories affect
+	// one exact module version.
+	defaultAdvisoryAPI = "https://api.osv.dev"
+
+	// osvEcosystem is OSV's name for Go modules.
+	osvEcosystem = "Go"
+
+	// maxAdvisoryPages is how many pages of advisories are read for one version
+	// before the answer is called malformed.
+	maxAdvisoryPages = 10
+
+	// maxAdvisoryBytes bounds one advisory answer.
+	maxAdvisoryBytes = 16 << 20
 
 	// firstPartyPrefix is the module path prefix owned by this project.
 	firstPartyPrefix = "github.com/ezclassify/"
@@ -142,6 +177,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	days := flags.String("days", envOr("EZCLASSIFY_DEPENDENCY_AGE_DAYS", strconv.Itoa(defaultQuarantineDays)), "quarantine window in days")
 	var gosums pathList
 	flags.Var(&gosums, "gosum", "path to a go.sum to check; repeat for several (default: every go.sum in the repository)")
+	baseRef := flags.String("base-ref", firstEnv("EZCLASSIFY_DEPENDENCY_AGE_BASE_REF", "BASE_SHA"), "git ref whose go.sum files are the base for admitting security fixes and unchanged versions")
+	advisoryAPI := flags.String("advisory-api", envOr("EZCLASSIFY_DEPENDENCY_AGE_ADVISORY_API", defaultAdvisoryAPI), "OSV API base URL")
 	proxy := flags.String("proxy", envOr("EZCLASSIFY_DEPENDENCY_AGE_PROXY", defaultProxy), "module proxy base URL")
 	index := flags.String("index", envOr("EZCLASSIFY_DEPENDENCY_AGE_INDEX", defaultIndex), "module index URL")
 	if err := flags.Parse(args); err != nil {
@@ -157,7 +194,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 
-	modules, err := readGoSums(gosums)
+	modules, sums, err := readGoSums(gosums)
 	if err != nil {
 		return err
 	}
@@ -169,18 +206,33 @@ func run(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := context.WithTimeout(context.Background(), overallTimeout)
 	defer cancel()
 	findings := check(ctx, http.DefaultClient, strings.TrimRight(*proxy, "/"), *index, modules, time.Duration(window*float64(day)))
-	if len(findings) == 0 {
-		fmt.Fprintf(stdout, "Dependency quarantine passed: %d third-party module version(s) from %s all reached the module proxy more than %s day(s) ago.\n", len(modules), strings.Join(gosums, ", "), *days)
-		return nil
-	}
 
-	var unknown, fresh []finding
+	var unknown, young []finding
 	for _, f := range findings {
 		if f.Reason != "" {
 			unknown = append(unknown, f)
 		} else {
-			fresh = append(fresh, f)
+			young = append(young, f)
 		}
+	}
+	admitted := admission{}
+	var fresh []finding
+	if len(young) > 0 {
+		var more []finding
+		admitted, fresh, more = admitYoung(ctx, http.DefaultClient, strings.TrimRight(*advisoryAPI, "/"), *baseRef, gosums, modules, sums, young, stderr)
+		unknown = append(unknown, more...)
+		for _, fix := range admitted.fixes {
+			fmt.Fprintf(stdout, "Dependency quarantine security fix: %s replaces %s and clears %s.\n", fix.module, strings.Join(fix.replaced, ", "), strings.Join(fix.cleared, ", "))
+		}
+	}
+	if len(unknown) == 0 && len(fresh) == 0 {
+		fmt.Fprintf(stdout, "Dependency quarantine passed: %d third-party module version(s) from %s.", len(modules), strings.Join(gosums, ", "))
+		if len(admitted.fixes) > 0 || admitted.unchanged > 0 {
+			fmt.Fprintf(stdout, " Admitted %d security fix(es) and %d module version(s) already in the base go.sum unchanged; every other one reached the module proxy more than %s day(s) ago.\n", len(admitted.fixes), admitted.unchanged, *days)
+		} else {
+			fmt.Fprintf(stdout, " All reached the module proxy more than %s day(s) ago.\n", *days)
+		}
+		return nil
 	}
 	if len(unknown) > 0 {
 		fmt.Fprintf(stderr, "Dependency quarantine: could not confirm the age of %d module version(s), so the gate fails closed.\n", len(unknown))
@@ -196,6 +248,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "Wait out the window, or pin an older version, before taking these in.")
 	}
 	return errors.New("dependency quarantine failed")
+}
+
+// firstEnv returns the first of the named environment variables that is set.
+func firstEnv(names ...string) string {
+	for _, name := range names {
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func envOr(name, fallback string) string {
@@ -236,32 +298,40 @@ func findGoSums(root string) ([]string, error) {
 	return found, nil
 }
 
+// lockSums holds the go.sum lines of each module version, as "<version>[/go.mod] <hash>",
+// so two go.sum files can be compared for the same bytes.
+type lockSums map[module]map[string]bool
+
 // readGoSums returns the distinct third-party module versions across the
-// named go.sum files, sorted.
-func readGoSums(paths []string) ([]module, error) {
-	seen := map[module]bool{}
+// named go.sum files, sorted, with their recorded hashes.
+func readGoSums(paths []string) ([]module, lockSums, error) {
+	seen := lockSums{}
 	for _, path := range paths {
 		file, err := os.Open(path)
 		if err != nil {
-			return nil, fmt.Errorf("cannot read %s: %w", path, err)
+			return nil, nil, fmt.Errorf("cannot read %s: %w", path, err)
 		}
 		err = thirdPartyModules(file, seen)
 		file.Close()
 		if err != nil {
-			return nil, fmt.Errorf("cannot parse %s: %w", path, err)
+			return nil, nil, fmt.Errorf("cannot parse %s: %w", path, err)
 		}
 	}
-	modules := make([]module, 0, len(seen))
-	for m := range seen {
+	return sortedModules(seen), seen, nil
+}
+
+func sortedModules(sums lockSums) []module {
+	modules := make([]module, 0, len(sums))
+	for m := range sums {
 		modules = append(modules, m)
 	}
 	sort.Slice(modules, func(i, j int) bool { return modules[i].String() < modules[j].String() })
-	return modules, nil
+	return modules
 }
 
-// thirdPartyModules adds the third-party module versions in a go.sum stream to
-// seen. Each line is "<module> <version>[/go.mod] <hash>".
-func thirdPartyModules(r io.Reader, seen map[module]bool) error {
+// thirdPartyModules adds the third-party module versions in a go.sum stream,
+// with their hashes, to seen. Each line is "<module> <version>[/go.mod] <hash>".
+func thirdPartyModules(r io.Reader, seen lockSums) error {
 	scanner := bufio.NewScanner(r)
 	for n := 1; scanner.Scan(); n++ {
 		line := strings.TrimSpace(scanner.Text())
@@ -275,7 +345,11 @@ func thirdPartyModules(r io.Reader, seen map[module]bool) error {
 		if strings.HasPrefix(fields[0], firstPartyPrefix) {
 			continue
 		}
-		seen[module{Path: fields[0], Version: strings.TrimSuffix(fields[1], "/go.mod")}] = true
+		m := module{Path: fields[0], Version: strings.TrimSuffix(fields[1], "/go.mod")}
+		if seen[m] == nil {
+			seen[m] = map[string]bool{}
+		}
+		seen[m][fields[1]+" "+fields[2]] = true
 	}
 	return scanner.Err()
 }
@@ -548,4 +622,222 @@ func escapePath(s string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// admission counts what the gate let through although it is inside the window.
+type admission struct {
+	fixes     []securityFix
+	unchanged int
+}
+
+// securityFix is a module version admitted because it replaces versions that
+// carry advisories and carries none itself.
+type securityFix struct {
+	module   module
+	replaced []string
+	cleared  []string
+}
+
+// admitYoung splits the module versions first cached inside the window into
+// those admitted (already in the base go.sum unchanged, or a security fix),
+// those still refused, and those the advisory source could not settle. When
+// the base go.sum files cannot be read nothing is admitted.
+func admitYoung(ctx context.Context, client *http.Client, advisoryAPI, baseRef string, gosums []string, modules []module, current lockSums, young []finding, stderr io.Writer) (admission, []finding, []finding) {
+	var admitted admission
+	var refused, unknown []finding
+	base, err := readBase(ctx, gosums, baseRef)
+	if err != nil {
+		fmt.Fprintf(stderr, "Dependency quarantine: unchanged versions and security fixes cannot be admitted: %v\n", err)
+		return admitted, young, nil
+	}
+	currentVersions := map[string]map[string]bool{}
+	for _, m := range modules {
+		if currentVersions[m.Path] == nil {
+			currentVersions[m.Path] = map[string]bool{}
+		}
+		currentVersions[m.Path][m.Version] = true
+	}
+	baseVersions := map[string][]string{}
+	for _, m := range sortedModules(base) {
+		baseVersions[m.Path] = append(baseVersions[m.Path], m.Version)
+	}
+	for _, f := range young {
+		m := f.Module
+		if sameSums(base[m], current[m]) {
+			admitted.unchanged++
+			continue
+		}
+		var replaced []string
+		for _, version := range baseVersions[m.Path] {
+			if !currentVersions[m.Path][version] {
+				replaced = append(replaced, version)
+			}
+		}
+		if len(replaced) == 0 {
+			refused = append(refused, f)
+			continue
+		}
+		fix, err := findSecurityFix(ctx, client, advisoryAPI, m, replaced)
+		switch {
+		case err != nil:
+			unknown = append(unknown, finding{Module: m, Reason: "the advisory source could not confirm a security fix: " + err.Error()})
+		case fix == nil:
+			refused = append(refused, f)
+		default:
+			admitted.fixes = append(admitted.fixes, *fix)
+		}
+	}
+	return admitted, refused, unknown
+}
+
+// sameSums reports whether base records every hash current records for a
+// module version, and at least one.
+func sameSums(base, current map[string]bool) bool {
+	if len(current) == 0 || len(base) == 0 {
+		return false
+	}
+	for line := range current {
+		if !base[line] {
+			return false
+		}
+	}
+	return true
+}
+
+// readBase returns the third-party module versions each go.sum held at the
+// merge base of HEAD and baseRef. It fails when there is no base ref or any
+// go.sum cannot be read there.
+func readBase(ctx context.Context, gosums []string, baseRef string) (lockSums, error) {
+	if baseRef == "" {
+		return nil, errors.New("no base ref was given (-base-ref or EZCLASSIFY_DEPENDENCY_AGE_BASE_REF)")
+	}
+	base := lockSums{}
+	for _, path := range gosums {
+		dir := filepath.Dir(path)
+		mergeBase, err := git(ctx, dir, "merge-base", "HEAD", baseRef)
+		if err != nil {
+			return nil, fmt.Errorf("cannot find the merge base of HEAD and %s for %s: %w", baseRef, path, err)
+		}
+		text, err := git(ctx, dir, "show", strings.TrimSpace(mergeBase)+":./"+filepath.Base(path))
+		if err != nil {
+			return nil, fmt.Errorf("cannot read %s at the merge base with %s: %w", path, baseRef, err)
+		}
+		if err := thirdPartyModules(strings.NewReader(text), base); err != nil {
+			return nil, fmt.Errorf("cannot parse %s at the merge base with %s: %w", path, baseRef, err)
+		}
+	}
+	return base, nil
+}
+
+// git runs one git command in dir with the per-request timeout.
+func git(ctx context.Context, dir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	var out bytes.Buffer
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	cmd.Stdout = &out
+	if err := cmd.Run(); err != nil {
+		return "", err
+	}
+	return out.String(), nil
+}
+
+// findSecurityFix reports whether m replaces versions that carry advisories
+// between them while carrying none itself. It returns nil when it is not a
+// fix, and an error when the advisory source cannot say.
+func findSecurityFix(ctx context.Context, client *http.Client, advisoryAPI string, m module, replaced []string) (*securityFix, error) {
+	cleared := map[string]bool{}
+	for _, version := range replaced {
+		ids, err := advisoryIDs(ctx, client, advisoryAPI, module{Path: m.Path, Version: version})
+		if err != nil {
+			return nil, err
+		}
+		for id := range ids {
+			cleared[id] = true
+		}
+	}
+	if len(cleared) == 0 {
+		return nil, nil
+	}
+	remaining, err := advisoryIDs(ctx, client, advisoryAPI, m)
+	if err != nil {
+		return nil, err
+	}
+	if len(remaining) > 0 {
+		return nil, nil
+	}
+	fix := &securityFix{module: m, replaced: replaced}
+	for id := range cleared {
+		fix.cleared = append(fix.cleared, id)
+	}
+	sort.Strings(fix.cleared)
+	return fix, nil
+}
+
+// advisoryIDs returns the ids of the advisories OSV records against one exact
+// module version, withdrawn ones left out. An answer that is not the
+// documented shape is an error, so a broken source never reads as "no
+// advisories".
+func advisoryIDs(ctx context.Context, client *http.Client, advisoryAPI string, m module) (map[string]bool, error) {
+	ids := map[string]bool{}
+	pageToken := ""
+	for range maxAdvisoryPages {
+		query := map[string]any{"version": m.Version, "package": map[string]string{"name": m.Path, "ecosystem": osvEcosystem}}
+		if pageToken != "" {
+			query["page_token"] = pageToken
+		}
+		page, err := advisoryPage(ctx, client, advisoryAPI, m, query)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range page.Vulns {
+			if v.ID == "" {
+				return nil, fmt.Errorf("%s sent an advisory without an id for %s", advisoryAPI, m)
+			}
+			if v.Withdrawn == "" {
+				ids[v.ID] = true
+			}
+		}
+		if page.NextPageToken == "" {
+			return ids, nil
+		}
+		pageToken = page.NextPageToken
+	}
+	return nil, fmt.Errorf("%s sent more than %d pages for %s", advisoryAPI, maxAdvisoryPages, m)
+}
+
+type advisoryAnswer struct {
+	Vulns []struct {
+		ID        string `json:"id"`
+		Withdrawn string `json:"withdrawn"`
+	} `json:"vulns"`
+	NextPageToken string `json:"next_page_token"`
+}
+
+func advisoryPage(ctx context.Context, client *http.Client, advisoryAPI string, m module, query map[string]any) (advisoryAnswer, error) {
+	var answer advisoryAnswer
+	var decoded *advisoryAnswer
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	body, err := json.Marshal(query)
+	if err != nil {
+		return answer, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, advisoryAPI+"/v1/query", bytes.NewReader(body))
+	if err != nil {
+		return answer, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return answer, fmt.Errorf("could not reach %s for %s: %w", advisoryAPI, m, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return answer, fmt.Errorf("%s answered %d for %s", advisoryAPI, resp.StatusCode, m)
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAdvisoryBytes)).Decode(&decoded); err != nil || decoded == nil {
+		return answer, fmt.Errorf("%s sent a malformed answer for %s: %v", advisoryAPI, m, err)
+	}
+	return *decoded, nil
 }
