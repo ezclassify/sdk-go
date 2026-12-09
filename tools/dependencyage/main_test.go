@@ -18,6 +18,15 @@ import (
 	"time"
 )
 
+// TestMain clears the CI variables the gate uses to find a base, so a test
+// run inside CI discovers nothing it was not given.
+func TestMain(m *testing.M) {
+	for _, name := range []string{"GITHUB_BASE_REF", "GITHUB_EVENT_PATH", "BASE_SHA", "EZCLASSIFY_DEPENDENCY_AGE_BASE_REF"} {
+		os.Unsetenv(name)
+	}
+	os.Exit(m.Run())
+}
+
 // registryStandIn plays both the module proxy and the module index. The proxy
 // side serves .info answers for the request paths in info, each carrying the
 // given commit time. The index side serves firstSeen as index entries ordered
@@ -521,6 +530,74 @@ func TestGateFailsClosedWhenTheAdvisorySourceCannotConfirmAFix(t *testing.T) {
 				t.Fatalf("expected a closed failure naming the module, got err=%v\n%s", err, errOut)
 			}
 		})
+	}
+}
+
+// shallowClone clones origin (a gitRepo directory) to a depth-1 checkout of its
+// work branch, the shape of a CI checkout, and returns the clone's go.sum.
+func shallowClone(t *testing.T, originSum string) string {
+	t.Helper()
+	clone := filepath.Join(t.TempDir(), "clone")
+	cmd := exec.Command("git", "clone", "-q", "--depth=1", "--branch", "work", "file://"+filepath.Dir(originSum), clone)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v\n%s", err, out)
+	}
+	return filepath.Join(clone, "go.sum")
+}
+
+func gitOut(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestGateDiscoversThePullRequestBaseFromGithubBaseRef(t *testing.T) {
+	origin := gitRepo(t, oldSum, newSum)
+	clone := shallowClone(t, origin)
+	t.Setenv("GITHUB_BASE_REF", "main")
+	osv := &advisoryStandIn{advisories: map[string][]map[string]any{"example.com/lib@v1.0.0": {vuln("GO-2026-0001")}}}
+	err, out, errOut := runGateWithBase(t, youngLib(), osv, clone, "")
+	if err != nil || !strings.Contains(out, "security fix: example.com/lib@v1.0.1 replaces v1.0.0") {
+		t.Fatalf("a fix must be admitted against the fetched target branch: %v\n%s\n%s", err, out, errOut)
+	}
+}
+
+func TestGateDiscoversThePushBaseFromTheEventFile(t *testing.T) {
+	origin := gitRepo(t, oldSum, newSum)
+	before := gitOut(t, filepath.Dir(origin), "rev-parse", "main")
+	clone := shallowClone(t, origin)
+	osv := &advisoryStandIn{advisories: map[string][]map[string]any{"example.com/lib@v1.0.0": {vuln("GO-2026-0001")}}}
+	event := func(sha string) {
+		file := filepath.Join(t.TempDir(), "event.json")
+		if err := os.WriteFile(file, []byte(`{"before":"`+sha+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("GITHUB_EVENT_PATH", file)
+	}
+	event(before)
+	if err, out, errOut := runGateWithBase(t, youngLib(), osv, clone, ""); err != nil || !strings.Contains(out, "security fix:") {
+		t.Fatalf("a fix must be admitted against the pushed-from commit: %v\n%s\n%s", err, out, errOut)
+	}
+	for name, sha := range map[string]string{"zero sha": strings.Repeat("0", 40), "malformed": "not-a-sha", "unfetchable": strings.Repeat("a", 40)} {
+		t.Run(name, func(t *testing.T) {
+			event(sha)
+			err, _, errOut := runGateWithBase(t, youngLib(), osv, clone, "")
+			if err == nil || !strings.Contains(errOut, "the base could not be read") {
+				t.Fatalf("an unusable before commit must leave no base, got err=%v\n%s", err, errOut)
+			}
+		})
+	}
+}
+
+func TestGateRefusesWhenTheBaseBranchCannotBeFetched(t *testing.T) {
+	clone := shallowClone(t, gitRepo(t, oldSum, newSum))
+	t.Setenv("GITHUB_BASE_REF", "no-such-branch")
+	err, _, errOut := runGateWithBase(t, youngLib(), &advisoryStandIn{}, clone, "")
+	if err == nil || !strings.Contains(errOut, "the base could not be read") {
+		t.Fatalf("a failed fetch must leave no base, got err=%v\n%s", err, errOut)
 	}
 }
 

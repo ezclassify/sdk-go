@@ -71,6 +71,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -705,28 +706,87 @@ func sameSums(base, current map[string]bool) bool {
 }
 
 // readBase returns the third-party module versions each go.sum held at the
-// merge base of HEAD and baseRef. It fails when there is no base ref or any
-// go.sum cannot be read there.
+// base commit. It fails when no base can be found or any go.sum cannot be read
+// there.
 func readBase(ctx context.Context, gosums []string, baseRef string) (lockSums, error) {
-	if baseRef == "" {
-		return nil, errors.New("no base ref was given (-base-ref or EZCLASSIFY_DEPENDENCY_AGE_BASE_REF)")
-	}
 	base := lockSums{}
+	discovered := ""
 	for _, path := range gosums {
 		dir := filepath.Dir(path)
-		mergeBase, err := git(ctx, dir, "merge-base", "HEAD", baseRef)
-		if err != nil {
-			return nil, fmt.Errorf("cannot find the merge base of HEAD and %s for %s: %w", baseRef, path, err)
+		var commit string
+		if baseRef != "" {
+			// The merge base with HEAD; a history too shallow to have one
+			// falls back to the ref's own tip.
+			out, err := git(ctx, dir, "merge-base", "HEAD", baseRef)
+			if err != nil {
+				out, err = git(ctx, dir, "rev-parse", baseRef+"^{commit}")
+			}
+			if err != nil {
+				return nil, fmt.Errorf("the base %s could not be read for %s", baseRef, path)
+			}
+			commit = strings.TrimSpace(out)
+		} else {
+			if discovered == "" {
+				discovered = discoverBase(ctx, dir)
+			}
+			if discovered == "" {
+				return nil, errors.New("the base could not be read: no base ref was given and CI offers none")
+			}
+			commit = discovered
 		}
-		text, err := git(ctx, dir, "show", strings.TrimSpace(mergeBase)+":./"+filepath.Base(path))
+		text, err := git(ctx, dir, "show", commit+":./"+filepath.Base(path))
 		if err != nil {
-			return nil, fmt.Errorf("cannot read %s at the merge base with %s: %w", path, baseRef, err)
+			return nil, fmt.Errorf("%s could not be read at the base commit %s", path, commit)
 		}
 		if err := thirdPartyModules(strings.NewReader(text), base); err != nil {
-			return nil, fmt.Errorf("cannot parse %s at the merge base with %s: %w", path, baseRef, err)
+			return nil, fmt.Errorf("%s could not be parsed at the base commit %s", path, commit)
 		}
 	}
 	return base, nil
+}
+
+// zeroCommit matches the all-zero id GitHub reports as the "before" of a
+// push that creates a branch.
+var zeroCommit = regexp.MustCompile(`^0+$`)
+
+// commitID matches a full git object id.
+var commitID = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
+
+// discoverBase finds the base commit from the CI environment, or returns "".
+// A pull request run fetches the tip of its target branch from origin. A push
+// run takes the "before" commit from the event file and fetches it when the
+// checkout does not already have it.
+func discoverBase(ctx context.Context, dir string) string {
+	if branch := os.Getenv("GITHUB_BASE_REF"); branch != "" {
+		if _, err := git(ctx, dir, "fetch", "--no-tags", "--depth=1", "origin", branch); err != nil {
+			return ""
+		}
+		out, err := git(ctx, dir, "rev-parse", "FETCH_HEAD^{commit}")
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(out)
+	}
+	eventPath := os.Getenv("GITHUB_EVENT_PATH")
+	if eventPath == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(eventPath)
+	if err != nil {
+		return ""
+	}
+	var event struct {
+		Before string `json:"before"`
+	}
+	if json.Unmarshal(raw, &event) != nil || !commitID.MatchString(event.Before) || zeroCommit.MatchString(event.Before) {
+		return ""
+	}
+	if _, err := git(ctx, dir, "cat-file", "-e", event.Before+"^{commit}"); err != nil {
+		if _, err := git(ctx, dir, "fetch", "--no-tags", "--depth=1", "origin", event.Before); err != nil {
+			return ""
+		}
+	}
+	return event.Before
 }
 
 // git runs one git command in dir with the per-request timeout.
