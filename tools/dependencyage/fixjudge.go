@@ -39,8 +39,9 @@ func (f securityFix) String() string {
 // "fixed" event at or below the candidate; an open interval, or one closed by
 // last_affected or limit, is no evidence, and neither is a version list. The
 // candidate must lie outside every range and version list of every entry for
-// this module in each such advisory, a range the gate cannot evaluate makes
-// the advisory unresolved, and the candidate itself must have no advisory.
+// this module in each advisory that names it, and the candidate itself must
+// have no advisory. An entry that cannot be settled makes its advisory
+// unresolved (see osvAffected.evaluate).
 func judgeFix(ctx context.Context, osv *osvClient, candidate module, replaced []string) (*securityFix, error) {
 	at, err := parseSemver(candidate.Version)
 	if err != nil {
@@ -64,51 +65,53 @@ func judgeFix(ctx context.Context, osv *osvClient, candidate module, replaced []
 			return nil, err
 		}
 		for _, record := range records {
-			counted := false
-			var fixedText string
-			var fixed semver
+			var entries []evaluatedEntry
 			for _, entry := range record.affected {
+				// Only entries that name exactly this module and ecosystem count.
 				if entry.name != candidate.Path || entry.ecosystem != osvEcosystem {
 					continue
 				}
-				spans, err := entry.spans()
+				evaluated, err := entry.evaluate()
 				if err != nil {
 					return nil, nil
 				}
-				listed := entry.listed(old)
-				for _, span := range spans {
+				entries = append(entries, evaluated)
+			}
+			counted := false
+			var fixedText string
+			var fixed semver
+			for _, entry := range entries {
+				// The candidate must be outside every entry for this module,
+				// whether or not the entry contains the replaced version.
+				if entry.lists(at) {
+					return nil, nil
+				}
+				for _, span := range entry.spans {
+					if span.contains(at) {
+						return nil, nil
+					}
+				}
+				contained := false
+				for _, span := range entry.spans {
 					if span.contains(old) {
+						contained = true
 						if span.end != "fixed" || at.compare(span.bound) < 0 {
 							return nil, nil
 						}
 						if !counted || span.bound.compare(fixed) > 0 {
 							fixed, fixedText = span.bound, span.boundText
 						}
-						counted, listed = true, false
+						counted = true
 					}
 				}
-				if listed {
+				// A version list shows the replaced version affected but gives
+				// no fix.
+				if !contained && entry.lists(old) {
 					return nil, nil
 				}
 			}
 			if !counted {
 				continue
-			}
-			// The candidate must be outside every entry for this module,
-			// including entries that do not contain the replaced version.
-			for _, entry := range record.affected {
-				if entry.name != candidate.Path || entry.ecosystem != osvEcosystem {
-					continue
-				}
-				spans, _ := entry.spans()
-				if entry.listed(at) {
-					return nil, nil
-				}
-				for _, span := range spans {
-					if span.contains(at) {
-						return nil, nil
-					}
-				}
 			}
 			if previous, ok := fix.fixedIn[record.id]; !ok || previous < fixedText {
 				fix.fixedIn[record.id] = fixedText

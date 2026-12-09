@@ -111,12 +111,34 @@ func fakeBuildLists(t *testing.T, lists map[string]buildLists) *exportLog {
 	return log
 }
 
+// resolutionChange and resolutionErr adjust the module resolution settings the
+// gate reads in a test; they are cleared after each test.
+var (
+	resolutionChange func(*resolution)
+	resolutionErr    error
+)
+
+func withResolution(t *testing.T, change func(*resolution)) {
+	t.Helper()
+	resolutionChange = change
+	t.Cleanup(func() { resolutionChange, resolutionErr = nil, nil })
+}
+
 func runGateRoots(t *testing.T, registry *registryStandIn, osv *osvStandIn, baseRef string, gosums ...string) (error, string, string) {
 	t.Helper()
 	server := httptest.NewServer(registry)
 	t.Cleanup(server.Close)
 	osvServer := httptest.NewServer(osv)
 	t.Cleanup(osvServer.Close)
+	previous := readResolution
+	t.Cleanup(func() { readResolution = previous })
+	readResolution = func(context.Context, string) (resolution, error) {
+		r := resolution{proxy: server.URL + ",direct", sumDB: "sum.golang.org"}
+		if resolutionChange != nil {
+			resolutionChange(&r)
+		}
+		return r, resolutionErr
+	}
 	args := []string{"-proxy", server.URL, "-index", server.URL + "/index", "-advisory-api", osvServer.URL}
 	for _, path := range gosums {
 		args = append(args, "-gosum", path)
@@ -481,5 +503,59 @@ func TestGoListModulesReadsTheBuildListOfARealModule(t *testing.T) {
 	}
 	if main != 1 {
 		t.Fatalf("the build list must name exactly one main module, got %d", main)
+	}
+}
+
+func TestGateCreditsAdvisoriesOnlyForModulesFromThePublicProxyAndChecksumDatabase(t *testing.T) {
+	cases := map[string]func(*resolution){
+		"private module":        func(r *resolution) { r.private = "example.com/*" },
+		"private prefix":        func(r *resolution) { r.private = "other.org,example.com" },
+		"no proxy match":        func(r *resolution) { r.noProxy = "example.com/lib" },
+		"no checksum database":  func(r *resolution) { r.noSumDB = "example.com" },
+		"checksum database off": func(r *resolution) { r.sumDB = "off" },
+		"direct source":         func(r *resolution) { r.proxy = "direct" },
+		"another proxy first":   func(r *resolution) { r.proxy = "https://goproxy.example.net,https://proxy.golang.org,direct" },
+		"proxy off":             func(r *resolution) { r.proxy = "off" },
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := makeRepo(t, moduleFiles("example.com/app", oldSum), moduleFiles("example.com/app", newSum))
+			fakeBuildLists(t, upgrade())
+			withResolution(t, change)
+			osv := libFix()
+			err, _, errOut := runGateRoots(t, youngLib(), osv, "main", filepath.Join(dir, "go.sum"))
+			if err == nil || !refusedLine(errOut) {
+				t.Fatalf("a module outside the public path keeps the ordinary window, got err=%v\n%s", err, errOut)
+			}
+			if len(osv.queries) != 0 {
+				t.Fatalf("OSV must not be asked about it, got %v", osv.queries)
+			}
+		})
+	}
+	t.Run("unreadable environment", func(t *testing.T) {
+		dir := makeRepo(t, moduleFiles("example.com/app", oldSum), moduleFiles("example.com/app", newSum))
+		fakeBuildLists(t, upgrade())
+		withResolution(t, nil)
+		resolutionErr = errors.New("go env failed")
+		osv := libFix()
+		err, _, _ := runGateRoots(t, youngLib(), osv, "main", filepath.Join(dir, "go.sum"))
+		if err == nil || len(osv.queries) != 0 {
+			t.Fatalf("an unreadable environment must refuse before asking OSV: %v %v", err, osv.queries)
+		}
+	})
+	t.Run("an unrelated private pattern does not block", func(t *testing.T) {
+		dir := makeRepo(t, moduleFiles("example.com/app", oldSum), moduleFiles("example.com/app", newSum))
+		fakeBuildLists(t, upgrade())
+		withResolution(t, func(r *resolution) { r.private = "corp.example.net/*,example.org" })
+		if err, _, errOut := runGateRoots(t, youngLib(), libFix(), "main", filepath.Join(dir, "go.sum")); err != nil {
+			t.Fatalf("patterns that do not match the module must not block: %v\n%s", err, errOut)
+		}
+	})
+}
+
+func TestGoResolutionReadsTheRealEnvironment(t *testing.T) {
+	r, err := goResolution(context.Background(), "../..")
+	if err != nil || r.proxy == "" || r.sumDB == "" {
+		t.Fatalf("go env must report GOPROXY and GOSUMDB: %+v, %v", r, err)
 	}
 }

@@ -47,22 +47,39 @@
 // admitted without an advisory query.
 //
 // Otherwise a module version inside the window is admitted only as a security
-// fix, and only on affirmative evidence. The versions it replaced are the ones
-// the base selects for the module that the working tree no longer selects. OSV
-// is asked about each replaced version and about the new one. The new version
-// is admitted when each replaced version has an advisory whose affected entry
-// names exactly this module in the Go ecosystem and whose range contains that
-// version, the interval containing it closes with a "fixed" event at or below
-// the new version, the new version lies outside every range and version list of
-// every entry for this module in those advisories, and the new version has no
-// advisory of its own. An interval that is open or closed by last_affected or
-// limit is no evidence. A range the gate cannot evaluate leaves the advisory
-// unresolved and the version refused. Withdrawn advisories are ignored, and a
-// record without "affected" is completed from its own OSV record. Versions are
-// ordered as semantic versions; pseudo-versions are pre-releases and
-// "+incompatible" is ignored. A module with no base selection, an unreadable
-// base, or an advisory source that cannot answer stays refused. OSV is asked
-// only about module versions that are inside the window.
+// fix, and only on affirmative evidence, and only for a module that resolves
+// from the public path this gate dates it on: the module proxy named by -proxy
+// (default https://proxy.golang.org), listed first in GOPROXY, with the
+// checksum database on (GOSUMDB is not off, and the go.sum hashes it checks
+// are the ones compared here). A module that GONOPROXY, GOPRIVATE or GONOSUMDB
+// matches, a GOPROXY that does not start with that proxy, or a go environment
+// that cannot be read keeps the ordinary window, decided before OSV is asked.
+// An artifact is identified by module path, version and go.sum hashes.
+//
+// The versions a fix replaced are the ones the base selects for the module that
+// the working tree no longer selects. OSV is asked about each replaced version
+// and about the new one. Only affected entries that name exactly this module in
+// the Go ecosystem count; an entry with no package, or for another package or
+// ecosystem, is ignored. The new version is admitted when each replaced version
+// has an advisory with a counted entry whose range contains it, the interval
+// containing it closes with a "fixed" event at or below the new version, the new
+// version lies outside every range and version list of every counted entry in
+// those advisories, and the new version has no advisory of its own. Versions
+// and range events are ordered and compared as semantic versions: the "v"
+// prefix and "+incompatible" or other build metadata do not distinguish them,
+// and pseudo-versions are pre-releases. A GIT range beside a SEMVER or
+// ECOSYSTEM range in one entry is skipped. A record is unresolved, and the
+// module keeps the ordinary window, when a counted entry has an open interval or
+// one closed by last_affected or limit, an event or listed version that is not
+// semantic, a range it cannot evaluate, or no range of a supported type and no
+// versions list; or when a versions list is the only evidence that the replaced
+// version is affected. A GIT-only entry whose versions list omits the replaced
+// version does not apply. Withdrawn advisories are ignored, and a record
+// without "affected" is completed from its own OSV record, which must carry the
+// requested id and a well-formed "affected". A module with no base selection, an
+// unreadable base, or an advisory source whose answer is malformed, incomplete
+// (wrong envelope, bad continuation token, too many pages) or unreachable stays
+// refused. OSV is asked only about module versions that are inside the window.
 //
 // The base is the merge base of HEAD and -base-ref, or the ref's own tip when
 // a shallow history has no merge base. With no ref, the gate reads the CI
@@ -243,7 +260,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	var fresh []finding
 	if len(young) > 0 {
 		var more []finding
-		admitted, fresh, more = admitYoung(ctx, http.DefaultClient, strings.TrimRight(*advisoryAPI, "/"), *baseRef, gosums, young, stderr)
+		admitted, fresh, more = admitYoung(ctx, http.DefaultClient, strings.TrimRight(*advisoryAPI, "/"), strings.TrimRight(*proxy, "/"), *baseRef, gosums, young, stderr)
 		unknown = append(unknown, more...)
 		for _, fix := range admitted.fixes {
 			fmt.Fprintf(stdout, "Dependency quarantine security fix: %s.\n", fix)

@@ -22,6 +22,7 @@ type osvRecord struct {
 // as an explicit list and as ranges.
 type osvAffected struct {
 	name, ecosystem string
+	hasVersions     bool
 	versions        []string
 	ranges          []osvRange
 }
@@ -198,17 +199,23 @@ func parseAffected(raw any) (entry osvAffected, err error) {
 	if !ok {
 		return entry, errors.New("an affected entry is not an object")
 	}
-	pkg, ok := object["package"].(map[string]any)
-	if !ok {
-		return entry, errors.New("an affected entry has no package")
-	}
-	if entry.name, ok = pkg["name"].(string); !ok || entry.name == "" {
-		return entry, errors.New("an affected package has no name")
-	}
-	if entry.ecosystem, ok = pkg["ecosystem"].(string); !ok || entry.ecosystem == "" {
-		return entry, errors.New("an affected package has no ecosystem")
+	// An entry with no package names nothing and is ignored by the judge; one
+	// whose package is not an object with string name and ecosystem is malformed.
+	if raw, present := object["package"]; present {
+		pkg, ok := raw.(map[string]any)
+		if !ok {
+			return entry, errors.New("an affected package is not an object")
+		}
+		for key, target := range map[string]*string{"name": &entry.name, "ecosystem": &entry.ecosystem} {
+			if value, present := pkg[key]; present {
+				if *target, ok = value.(string); !ok {
+					return entry, fmt.Errorf("an affected package %s is not a string", key)
+				}
+			}
+		}
 	}
 	if versions, present := object["versions"]; present {
+		entry.hasVersions = true
 		list, ok := versions.([]any)
 		if !ok {
 			return entry, errors.New("versions is not an array")
@@ -347,26 +354,52 @@ func (r osvRange) intervals() ([]interval, error) {
 	return spans, nil
 }
 
-// listed reports whether v is one of the entry's explicitly listed versions.
-func (a osvAffected) listed(v semver) bool {
+// evaluatedEntry is an affected entry for the queried module, reduced to what
+// the judge compares: the intervals of its supported ranges and its explicitly
+// listed versions.
+type evaluatedEntry struct {
+	spans  []interval
+	listed []semver
+}
+
+// evaluate reads the entry for the judge. Ranges of an unsupported type (GIT)
+// are skipped. It fails when the entry cannot be settled: a supported range it
+// cannot evaluate, a listed version that is not a semantic version, or no
+// supported range and no versions list at all.
+func (a osvAffected) evaluate() (evaluatedEntry, error) {
+	var e evaluatedEntry
+	supported := false
+	for _, r := range a.ranges {
+		if r.kind != "SEMVER" && r.kind != "ECOSYSTEM" {
+			continue
+		}
+		supported = true
+		spans, err := r.intervals()
+		if err != nil {
+			return e, err
+		}
+		e.spans = append(e.spans, spans...)
+	}
 	for _, text := range a.versions {
-		if other, err := parseSemver(text); err == nil && other.compare(v) == 0 {
+		v, err := parseSemver(text)
+		if err != nil {
+			return e, err
+		}
+		e.listed = append(e.listed, v)
+	}
+	if !supported && !a.hasVersions {
+		return e, errors.New("entry has no range of a supported type and no versions list")
+	}
+	return e, nil
+}
+
+// lists reports whether v is one of the explicitly listed versions, compared
+// as semantic versions so build metadata does not distinguish them.
+func (e evaluatedEntry) lists(v semver) bool {
+	for _, other := range e.listed {
+		if other.compare(v) == 0 {
 			return true
 		}
 	}
 	return false
-}
-
-// spans returns every interval of every range of the entry, or an error when
-// a range cannot be evaluated.
-func (a osvAffected) spans() ([]interval, error) {
-	var all []interval
-	for _, r := range a.ranges {
-		spans, err := r.intervals()
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, spans...)
-	}
-	return all, nil
 }

@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -111,6 +113,73 @@ func selection(list []selectedModule) map[string]map[string]bool {
 	return selected
 }
 
+// resolution is how this Go environment resolves and verifies modules.
+type resolution struct{ proxy, noProxy, private, noSumDB, sumDB string }
+
+// readResolution reads the module resolution settings in effect in dir. It is
+// a variable so tests can supply an environment.
+var readResolution = goResolution
+
+func goResolution(ctx context.Context, dir string) (resolution, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "env", "-json", "GOPROXY", "GONOPROXY", "GOPRIVATE", "GONOSUMDB", "GOSUMDB")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return resolution{}, fmt.Errorf("go env failed in %s: %w", dir, err)
+	}
+	var env map[string]string
+	if err := json.Unmarshal(out, &env); err != nil {
+		return resolution{}, fmt.Errorf("go env printed an unreadable answer in %s: %w", dir, err)
+	}
+	return resolution{env["GOPROXY"], env["GONOPROXY"], env["GOPRIVATE"], env["GONOSUMDB"], env["GOSUMDB"]}, nil
+}
+
+// publicSource reports whether Go resolves and verifies the module path
+// through the public path this gate dates it on: the module proxy named by
+// proxy first, with no GONOPROXY, GOPRIVATE or GONOSUMDB pattern matching the
+// path and the checksum database not switched off. A module from a private or
+// direct source is not one OSV describes.
+func (r resolution) publicSource(proxy, modulePath string) bool {
+	first, _, _ := strings.Cut(strings.NewReplacer("|", ",").Replace(r.proxy), ",")
+	want, err1 := url.Parse(proxy)
+	got, err2 := url.Parse(first)
+	if err1 != nil || err2 != nil || got.Host == "" || got.Scheme != want.Scheme || got.Host != want.Host {
+		return false
+	}
+	if r.sumDB == "off" {
+		return false
+	}
+	for _, patterns := range []string{r.noProxy, r.private, r.noSumDB} {
+		if matchesPrefixPatterns(patterns, modulePath) {
+			return false
+		}
+	}
+	return true
+}
+
+// matchesPrefixPatterns applies Go's GOPRIVATE-style matching: a
+// comma-separated list of glob patterns, each matched against the leading
+// path elements of the module path.
+func matchesPrefixPatterns(patterns, modulePath string) bool {
+	for _, pattern := range strings.Split(patterns, ",") {
+		pattern = strings.TrimSuffix(strings.TrimSpace(pattern), "/")
+		if pattern == "" {
+			continue
+		}
+		elements := strings.Count(pattern, "/") + 1
+		parts := strings.SplitN(modulePath, "/", elements+1)
+		if len(parts) < elements {
+			continue
+		}
+		if ok, _ := path.Match(pattern, strings.Join(parts[:elements], "/")); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // moduleRoot is what the gate knows about one module root (a directory with
 // its own go.mod and go.sum): what the base and the candidate select and the
 // go.sum lines each records. A root is compared only with itself.
@@ -120,7 +189,11 @@ type moduleRoot struct {
 	candSums lockSums
 	base     map[string]map[string]bool
 	baseSums lockSums
-	err      error
+	// source says how modules resolve for this root; sourceErr is why it is
+	// unknown, which leaves every fix refused.
+	source    resolution
+	sourceErr error
+	err       error
 }
 
 // buildRoot gathers the evidence for one module root. Any failure leaves err
@@ -169,6 +242,7 @@ func buildRoot(ctx context.Context, gosum, baseRef string, discovered *string) m
 		return root
 	}
 	root.base, root.cand = selection(baseList), selection(candList)
+	root.source, root.sourceErr = readResolution(ctx, dir)
 	return root
 }
 
@@ -304,13 +378,18 @@ type outcome struct {
 }
 
 // judgeInRoot decides one module version against one module root.
-func judgeInRoot(ctx context.Context, osv *osvClient, root moduleRoot, m module) outcome {
+func judgeInRoot(ctx context.Context, osv *osvClient, root moduleRoot, proxy string, m module) outcome {
 	candidate := root.candSums[m]
 	if !hashesAreH1(candidate) || !root.cand[m.Path][m.Version] {
 		return outcome{refused: true}
 	}
 	if baseSums := root.baseSums[m]; root.base[m.Path][m.Version] && sameSums(baseSums, candidate) {
 		return outcome{unchanged: true}
+	}
+	// Advisories are credited only for modules that resolve from the public
+	// proxy and checksum database path; this is decided before OSV is asked.
+	if root.sourceErr != nil || !root.source.publicSource(proxy, m.Path) {
+		return outcome{refused: true}
 	}
 	var replaced []string
 	for version := range root.base[m.Path] {
@@ -366,7 +445,7 @@ func sameSums(base, current map[string]bool) bool {
 // root is compared only with itself, and a module version is admitted only if
 // every root that records it admits it. A root whose base cannot be read
 // admits nothing.
-func admitYoung(ctx context.Context, client *http.Client, advisoryAPI, baseRef string, gosums []string, young []finding, stderr io.Writer) (admission, []finding, []finding) {
+func admitYoung(ctx context.Context, client *http.Client, advisoryAPI, proxy, baseRef string, gosums []string, young []finding, stderr io.Writer) (admission, []finding, []finding) {
 	var admitted admission
 	var refused, unknown []finding
 	osv := newOSVClient(client, advisoryAPI)
@@ -391,7 +470,7 @@ func admitYoung(ctx context.Context, client *http.Client, advisoryAPI, baseRef s
 				outcomes = append(outcomes, outcome{refused: true})
 				continue
 			}
-			outcomes = append(outcomes, judgeInRoot(ctx, osv, *root, f.Module))
+			outcomes = append(outcomes, judgeInRoot(ctx, osv, *root, proxy, f.Module))
 		}
 		if verdict := combine(f.Module, outcomes); verdict.unknown != nil {
 			unknown = append(unknown, finding{Module: f.Module, Reason: "the advisory source could not confirm a security fix: " + verdict.unknown.Error()})

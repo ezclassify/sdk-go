@@ -79,6 +79,14 @@ func entryFor(name string, ranges ...any) map[string]any {
 	return map[string]any{"package": map[string]string{"name": name, "ecosystem": "Go"}, "ranges": ranges}
 }
 
+func gitRange() map[string]any {
+	return map[string]any{"type": "GIT", "events": []map[string]string{ev("introduced", "0")}}
+}
+
+func libPackage() map[string]string {
+	return map[string]string{"name": "example.com/lib", "ecosystem": "Go"}
+}
+
 func advisory(id string, entries ...any) map[string]any {
 	return map[string]any{"id": id, "affected": entries}
 }
@@ -163,7 +171,8 @@ func TestFixRefusesAdvisoriesWithoutFixedEvidence(t *testing.T) {
 func TestFixRefusesWhenAnEntryForThePackageCannotBeEvaluated(t *testing.T) {
 	good := entryFor("example.com/lib", semverRange(ev("introduced", "0"), ev("fixed", "1.0.1")))
 	cases := map[string]map[string]any{
-		"git range":        advisory("GHSA-g", good, entryFor("example.com/lib", map[string]any{"type": "GIT", "events": []map[string]string{ev("introduced", "0")}})),
+		"git only":         advisory("GHSA-g", good, entryFor("example.com/lib", gitRange())),
+		"unparseable list": advisory("GHSA-l", good, map[string]any{"package": libPackage(), "versions": []string{"latest"}}),
 		"unparseable":      advisory("GHSA-u", good, entryFor("example.com/lib", semverRange(ev("introduced", "0"), ev("fixed", "soon")))),
 		"no introduced":    advisory("GHSA-n", good, entryFor("example.com/lib", semverRange(ev("fixed", "5.0.0")))),
 		"unknown event":    advisory("GHSA-e", good, entryFor("example.com/lib", semverRange(ev("introduced", "0"), ev("patched", "1.0.1")))),
@@ -258,7 +267,8 @@ func TestFixFailsClosedOnAMalformedOrUnreachableAdvisorySource(t *testing.T) {
 		"vuln not object":      `{"vulns":["x"]}`,
 		"vuln without id":      `{"vulns":[{"affected":[]}]}`,
 		"affected not array":   `{"vulns":[{"id":"A","affected":{}}]}`,
-		"entry without name":   `{"vulns":[{"id":"A","affected":[{"package":{"ecosystem":"Go"}}]}]}`,
+		"package not object":   `{"vulns":[{"id":"A","affected":[{"package":"x"}]}]}`,
+		"name not string":      `{"vulns":[{"id":"A","affected":[{"package":{"name":5,"ecosystem":"Go"}}]}]}`,
 		"ranges not array":     `{"vulns":[{"id":"A","affected":[{"package":{"name":"n","ecosystem":"Go"},"ranges":{}}]}]}`,
 		"event not string":     `{"vulns":[{"id":"A","affected":[{"package":{"name":"n","ecosystem":"Go"},"ranges":[{"type":"SEMVER","events":[{"introduced":0}]}]}]}]}`,
 		"withdrawn not string": `{"vulns":[{"id":"A","withdrawn":true,"affected":[]}]}`,
@@ -304,4 +314,69 @@ func TestFixHandlesPseudoVersionsAndIncompatibleSuffixes(t *testing.T) {
 	if fix, err := judge(t, osv, "v2.0.0+incompatible", "v2.1.0+incompatible"); err != nil || fix == nil {
 		t.Fatalf("+incompatible is ignored for ordering: %v, %v", fix, err)
 	}
+}
+
+func TestFixIgnoresAndSkipsEvidenceThatIsNotAboutThisPackageOrRangeType(t *testing.T) {
+	good := entryFor("example.com/lib", semverRange(ev("introduced", "0"), ev("fixed", "1.0.1")))
+	cases := map[string]map[string]any{
+		"package-less entry":      advisory("GHSA-a", good, map[string]any{"ranges": []any{gitRange()}}),
+		"other package GIT entry": advisory("GHSA-a", good, entryFor("example.com/other", gitRange())),
+		"GIT range beside SEMVER": advisory("GHSA-a", entryFor("example.com/lib", gitRange(), semverRange(ev("introduced", "0"), ev("fixed", "1.0.1")))),
+		"GIT-only entry that omits the replaced version": advisory("GHSA-a", good, map[string]any{
+			"package": libPackage(), "ranges": []any{gitRange()}, "versions": []string{"0.9.0"},
+		}),
+	}
+	for name, record := range cases {
+		t.Run(name, func(t *testing.T) {
+			osv := &osvStandIn{records: map[string][]any{"example.com/lib@v1.0.0": {record}}}
+			fix, err := judge(t, osv, "v1.0.0", "v1.0.1")
+			if err != nil || fix == nil || fix.fixedIn["GHSA-a"] != "1.0.1" {
+				t.Fatalf("explicit fixed-release evidence must stand, got %v, %v", fix, err)
+			}
+		})
+	}
+}
+
+func TestFixKeepsTheWindowForGitOnlyEvidenceBesideAnotherProvenFix(t *testing.T) {
+	proven := fixesTo("GHSA-proven", "1.0.1")
+	cases := map[string]map[string]any{
+		"GIT-only, no versions list": advisory("GHSA-git", entryFor("example.com/lib", gitRange())),
+		"GIT-only listing the replaced version": advisory("GHSA-list", map[string]any{
+			"package": libPackage(), "ranges": []any{gitRange()}, "versions": []string{"1.0.0"},
+		}),
+	}
+	for name, git := range cases {
+		t.Run(name, func(t *testing.T) {
+			osv := &osvStandIn{records: map[string][]any{"example.com/lib@v1.0.0": {proven, git}}}
+			if fix, err := judge(t, osv, "v1.0.0", "v1.0.1"); err != nil || fix != nil {
+				t.Fatalf("evidence only a commit range can settle leaves the advisory unresolved: %v, %v", fix, err)
+			}
+		})
+	}
+}
+
+func TestFixComparesListedVersionsAsSemanticVersions(t *testing.T) {
+	listed := func(versions ...string) map[string]any {
+		return advisory("GHSA-l", entryFor("example.com/lib", semverRange(ev("introduced", "0"), ev("fixed", "1.0.1"))),
+			map[string]any{"package": libPackage(), "versions": versions})
+	}
+	t.Run("build metadata does not hide an affected candidate", func(t *testing.T) {
+		osv := &osvStandIn{records: map[string][]any{"example.com/lib@v1.0.0": {listed("1.0.1+build.5")}}}
+		if fix, err := judge(t, osv, "v1.0.0", "v1.0.1"); err != nil || fix != nil {
+			t.Fatalf("a candidate the list names under other build metadata is affected: %v, %v", fix, err)
+		}
+	})
+	t.Run("build metadata still finds the replaced version", func(t *testing.T) {
+		record := advisory("GHSA-l", map[string]any{"package": libPackage(), "versions": []string{"1.0.0+build.5"}})
+		osv := &osvStandIn{records: map[string][]any{"example.com/lib@v1.0.0": {record}}}
+		if fix, err := judge(t, osv, "v1.0.0", "v1.0.1"); err != nil || fix != nil {
+			t.Fatalf("a list naming the replaced version gives no fix evidence: %v, %v", fix, err)
+		}
+	})
+	t.Run("unparseable value", func(t *testing.T) {
+		osv := &osvStandIn{records: map[string][]any{"example.com/lib@v1.0.0": {listed("nightly")}}}
+		if fix, err := judge(t, osv, "v1.0.0", "v1.0.1"); err != nil || fix != nil {
+			t.Fatalf("a listed value that is not semver leaves the advisory unresolved: %v, %v", fix, err)
+		}
+	})
 }
