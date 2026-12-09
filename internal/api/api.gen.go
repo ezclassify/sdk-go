@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@a45fb44ff02c2cf0b41a71b666c1690cd6dd6c0f5166b58a37e67b9ef1c61268 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@9b56dc09a7c97ed7a67d45f96c779d0f54a2b5540d065aad6c3395c98889e96e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2914,7 +2914,7 @@ type DocumentGuideAssessment struct {
 	// DeterminedRequiredWhole Whole-document requirement from accepted/manual facts.
 	DeterminedRequiredWhole *GuideCompiledResult `json:"determinedRequiredWhole"`
 
-	// DeterminedWholeCoverage Authored whole coverage of the determined requirement, compared on the facts its own output writes, as `GuideScopeCoverage` describes. Null when there is no determined requirement.
+	// DeterminedWholeCoverage Authored whole coverage of the determined requirement, compared on the facts its own output writes, as `GuideScopeCoverage` describes. The whole is covered only when every occurrence of it meets the requirement. Null in two cases: there is no determined requirement, or there is one and an authored whole cannot be read, so it cannot be compared with the compiled marking. A client tells them apart by `determinedRequiredWhole`, which is null in the first case, and by `status`, which is `not-evaluated` in the second.
 	DeterminedWholeCoverage *CheckCoverageResult `json:"determinedWholeCoverage"`
 
 	// Evaluation Complete evidence and compilation result for document guide evaluation.
@@ -2932,7 +2932,7 @@ type DocumentGuideAssessment struct {
 	// ProjectedRequiredWhole Advisory whole-document requirement including unresolved facts.
 	ProjectedRequiredWhole *GuideCompiledResult `json:"projectedRequiredWhole"`
 
-	// ProjectedWholeCoverage Authored whole coverage of the projected requirement, compared as `determinedWholeCoverage` is.
+	// ProjectedWholeCoverage Authored whole coverage of the projected requirement, compared as `determinedWholeCoverage` is. Null in the same two cases, judged against `projectedRequiredWhole`.
 	ProjectedWholeCoverage *CheckCoverageResult `json:"projectedWholeCoverage"`
 
 	// RejectedCount Number of rejected nominations.
