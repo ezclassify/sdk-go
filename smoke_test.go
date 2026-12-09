@@ -14,7 +14,8 @@ package ezclassify_test
 // The live lane requires EZC_SMOKE_URL to point at a running, licensed and
 // content-configured REST runtime (the ezclassify-rest-api binary, or the
 // ghcr.io/ezclassify/rest-api image with its license and bundles mounted) that
-// serves the Context below:
+// serves the Contexts below, one for process and one whose guide nominates a
+// finding for the decision case:
 //
 //	EZC_SMOKE_URL=http://localhost:3000 go test -tags live -run TestSmoke .
 
@@ -36,6 +37,10 @@ const (
 	// Two of the outputs cedar-valley-protection declares, comma-separated.
 	// EZC_SMOKE_OUTPUTS overrides them for a server bound to another Context.
 	smokeOutputs = "default,short"
+	// A Context whose guide nominates a finding in smokeGuideText.
+	// EZC_SMOKE_GUIDE_CONTEXT_ID and EZC_SMOKE_GUIDE_TEXT override them.
+	smokeGuideContextID = "capco-demo"
+	smokeGuideText      = "A test is scheduled for 12 March."
 )
 
 func smokeURL(t *testing.T) string {
@@ -117,6 +122,64 @@ func TestSmokeProcess(t *testing.T) {
 	}
 	if cx.ResolvedVersion() == "" {
 		t.Error("ctx Scheme.Process did not populate ResolvedVersion from the X-EzClassify-Resolved-Version header")
+	}
+}
+
+// TestSmokeDecision records a decision on a finding the guide nominated and
+// reads back the record and the audit the decision leads to, then sends a
+// decision on a finding the document does not hold and expects the runtime's
+// refusal with its documented detail.
+func TestSmokeDecision(t *testing.T) {
+	url := smokeURL(t)
+	ctx := context.Background()
+	client := ezclassify.New(url, ezclassify.WithCredentials(smokeCredentials()))
+	cx := ezclassify.ConnectWith(client,
+		envOr("EZC_SMOKE_GUIDE_CONTEXT_ID", smokeGuideContextID), "latest")
+	text := envOr("EZC_SMOKE_GUIDE_TEXT", smokeGuideText)
+	actor := ezclassify.GuideActor{ID: "smoke-reviewer", Name: "Smoke Reviewer"}
+
+	audit, err := cx.Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{Text: text})
+	if err != nil {
+		t.Fatalf("ctx Document.Audit: %v", err)
+	}
+	assessment := audit.Result.GuideAssessment
+	if assessment == nil || assessment.Evaluation == nil || len(assessment.Evaluation.Nominations) == 0 {
+		t.Fatalf("ctx Document.Audit(%q): no nomination to decide on", text)
+	}
+	findingID := assessment.Evaluation.Nominations[0].FindingID
+
+	decided, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+		Text:  text,
+		Actor: actor,
+		Determination: ezclassify.GuideFindingDetermination{
+			FindingID: findingID,
+			Decision:  ezclassify.GuideFindingDecisionAccepted,
+		},
+	})
+	if err != nil {
+		t.Fatalf("ctx Document.Decide: %v", err)
+	}
+	record := decided.Result.Record
+	if record.FindingID != findingID || record.Actor != actor || record.Decision != ezclassify.GuideFindingDecisionAccepted {
+		t.Errorf("record = finding %q, actor %+v, decision %q; want %q, %+v, accepted",
+			record.FindingID, record.Actor, record.Decision, findingID, actor)
+	}
+	determined := decided.Result.Report.GuideAssessment.DeterminedRequiredWhole
+	if determined == nil || determined.Rendered == "" || determined.Surfaces == nil {
+		t.Errorf("report's determined result = %+v, want a rendered marking and a surfaces list", determined)
+	}
+
+	_, err = cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+		Text:  text,
+		Actor: actor,
+		Determination: ezclassify.GuideFindingDetermination{
+			FindingID: "sha256:" + strings.Repeat("a", 64),
+			Decision:  ezclassify.GuideFindingDecisionAccepted,
+		},
+	})
+	var invalid *ezclassify.InvalidInputError
+	if !errors.As(err, &invalid) || invalid.Detail != "unknown-finding" {
+		t.Fatalf("decision on an unknown finding = %T(%v), want InvalidInputError with detail unknown-finding", err, err)
 	}
 }
 

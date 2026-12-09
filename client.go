@@ -230,7 +230,9 @@ type Client struct {
 
 // New creates a Client pointing at the given REST API base URL. The URL should
 // not have a trailing slash. Every request is bounded by a 30 second timeout
-// unless [WithTimeout] or [WithHTTPClient] sets another bound. Options supply
+// unless [WithTimeout] or [WithHTTPClient] sets another bound. The client does
+// not follow redirects: an answer such as 307 or 308 is returned as an
+// *[APIError], so a request is never sent twice. Options supply
 // credentials, the HTTP client, the timeout, and response handling; see
 // [Option].
 //
@@ -257,6 +259,14 @@ func New(baseURL string, opts ...Option) *Client {
 	var configuredHTTPClient http.Client
 	if config.httpClient != nil {
 		configuredHTTPClient = *config.httpClient
+	} else {
+		// The client talks to one configured address. A 307 or 308 repeats the
+		// request and its body, which would send a recorded decision twice, so
+		// the default transport hands a redirect back as the answer, and it
+		// surfaces as an *[APIError] with the redirect's status.
+		configuredHTTPClient.CheckRedirect = func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
 	}
 	// A zero or negative Timeout means no timeout to net/http, so only an
 	// explicit positive bound survives. Applying the default to the copy keeps

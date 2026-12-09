@@ -130,7 +130,7 @@ func TestCredentialsDoNotFollowACrossOriginRedirect(t *testing.T) {
 	}))
 	t.Cleanup(origin.Close)
 
-	client := New(origin.URL, WithCredentials(RestClientCredentials{
+	client := New(origin.URL, WithHTTPClient(&http.Client{}), WithCredentials(RestClientCredentials{
 		AccessToken:  "caller-access",
 		ContextToken: "signed-context",
 	}))
@@ -268,7 +268,7 @@ func TestApplicationIDDoesNotFollowCrossOriginRedirect(t *testing.T) {
 		http.Redirect(w, r, target.URL+r.URL.Path, http.StatusTemporaryRedirect)
 	}))
 	t.Cleanup(origin.Close)
-	client := New(origin.URL, WithApplicationID("portal"), WithCredentials(RestClientCredentials{AccessToken: "caller"}))
+	client := New(origin.URL, WithHTTPClient(&http.Client{}), WithApplicationID("portal"), WithCredentials(RestClientCredentials{AccessToken: "caller"}))
 	if _, err := client.ListContexts(context.Background()); err != nil {
 		t.Fatal(err)
 	}

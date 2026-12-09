@@ -365,8 +365,12 @@ type APIError struct {
 }
 
 // Error formats the failure as
-// "ezclassify: <op>: rest-api returned <status>: <body>".
+// "ezclassify: <op>: rest-api returned <status>: <body>". A redirect status
+// reads as a redirect the client does not follow.
 func (e *APIError) Error() string {
+	if e.StatusCode >= 300 && e.StatusCode < 400 {
+		return fmt.Sprintf("ezclassify: %s: rest-api answered %d, a redirect the client does not follow; use the runtime's final address as the base URL", e.Op, e.StatusCode)
+	}
 	return fmt.Sprintf("ezclassify: %s: rest-api returned %d: %s", e.Op, e.StatusCode, e.Body)
 }
 
@@ -1233,5 +1237,36 @@ func (d *CtxDocument) Audit(ctx context.Context, req CtxDocumentAuditRequest) (*
 			return callResult[ContextDocumentAuditResult]{}, err
 		}
 		return callResult[ContextDocumentAuditResult]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
+	})
+}
+
+// Decide records one person's decision on a guide finding and answers with the
+// audit that decision leads to. The request's Determination names the finding and
+// whether it applies, and its Actor names the person as your application
+// identified them. The runtime judges the Actor, the DocumentDate and the
+// determination's Reason, and refuses them as an [InvalidInputError] with detail
+// "invalid-actor", "invalid-document-date" or "invalid-reason".
+//
+// The result's Recorded is true only when the runtime's audit log kept the
+// record. The call is never cached, and the SDK sends a decision once and never
+// resends it. An HTTP client or transport you supply through [WithHTTPClient]
+// must not retry it either. After a timeout or any failure once the request
+// has left, it is unknown whether the runtime recorded the decision; ask again
+// only when you want a second record. A decision on a finding the document does
+// not hold is refused as an [InvalidInputError] with detail "unknown-finding".
+// The runtime judges the Actor, the DocumentDate and the determination's
+// Reason, and refuses them as an [InvalidInputError] with detail
+// "invalid-actor", "invalid-document-date" or "invalid-reason". The call ends
+// with ctx and the client's request timeout.
+func (d *CtxDocument) Decide(ctx context.Context, req CtxDocumentDecisionRequest) (*ContextDocumentDecisionResult, error) {
+	if err := rejectInvalidText("document.decide", req.Text); err != nil {
+		return nil, err
+	}
+	return do(d.cx, ctx, "document.decide", func(wireCtx context.Context) (callResult[ContextDocumentDecisionResult], error) {
+		r, err := d.cx.client.wire.CtxDocumentDecisionWithResponse(wireCtx, d.cx.id, d.cx.segment, nil, req, d.cx.editors...)
+		if err != nil {
+			return callResult[ContextDocumentDecisionResult]{}, err
+		}
+		return callResult[ContextDocumentDecisionResult]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
 	})
 }

@@ -16,6 +16,15 @@ import (
 	"time"
 )
 
+// TestMain clears the CI variables the gate uses to find a base, so a test
+// run inside CI discovers nothing it was not given.
+func TestMain(m *testing.M) {
+	for _, name := range []string{"GITHUB_EVENT_PATH", "BASE_SHA", "EZCLASSIFY_DEPENDENCY_AGE_BASE_REF"} {
+		os.Unsetenv(name)
+	}
+	os.Exit(m.Run())
+}
+
 // registryStandIn plays both the module proxy and the module index. The proxy
 // side serves .info answers for the request paths in info, each carrying the
 // given commit time. The index side serves firstSeen as index entries ordered

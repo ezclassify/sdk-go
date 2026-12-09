@@ -95,6 +95,7 @@ ezclassify, method (*CtxAccess) Rules(context.Context) (*AccessRulesResponse, er
 ezclassify, method (*CtxCrosswalk) Describe(context.Context) (*CrosswalkInventory, error)
 ezclassify, method (*CtxCrosswalk) Translate(context.Context, CtxCrosswalkTranslateRequest) (*ContextCrosswalkTranslationResult, error)
 ezclassify, method (*CtxDocument) Audit(context.Context, CtxDocumentAuditRequest) (*ContextDocumentAuditResult, error)
+ezclassify, method (*CtxDocument) Decide(context.Context, CtxDocumentDecisionRequest) (*ContextDocumentDecisionResult, error)
 ezclassify, method (*CtxGuide) Evaluate(context.Context, CtxGuideEvaluateRequest) (*ContextGuideEvaluationResult, error)
 ezclassify, method (*CtxGuide) Scan(context.Context, CtxGuideScanRequest) (*ContextGuideScanResult, error)
 ezclassify, method (*CtxGuide) View(context.Context, *string) (*ContextGuideViewResult, error)
@@ -175,6 +176,7 @@ ezclassify, type ContextCrosswalkDescriptor = api.ContextCrosswalkDescriptor
 ezclassify, type ContextCrosswalkTranslationResult = api.ContextCrosswalkTranslationResult
 ezclassify, type ContextDescription = api.CtxDescribeResponseBody
 ezclassify, type ContextDocumentAuditResult = api.ContextDocumentAuditResult
+ezclassify, type ContextDocumentDecisionResult = api.ContextDocumentDecisionResult
 ezclassify, type ContextGuideEvaluationResult = api.ContextGuideEvaluationResult
 ezclassify, type ContextGuideScanResult = api.ContextGuideScanResult
 ezclassify, type ContextGuideViewResult = api.ContextGuideViewResult
@@ -206,6 +208,7 @@ ezclassify, type CtxCrosswalk struct
 ezclassify, type CtxCrosswalkTranslateRequest = api.CtxCrosswalkTranslateJSONRequestBody
 ezclassify, type CtxDocument struct
 ezclassify, type CtxDocumentAuditRequest = api.CtxDocumentAuditJSONRequestBody
+ezclassify, type CtxDocumentDecisionRequest = api.CtxDocumentDecisionJSONRequestBody
 ezclassify, type CtxGuide struct
 ezclassify, type CtxGuideEvaluateRequest = api.CtxGuideEvaluateJSONRequestBody
 ezclassify, type CtxGuideScanRequest = api.CtxGuideScanJSONRequestBody
@@ -226,8 +229,10 @@ ezclassify, type CtxSchemes struct
 ezclassify, type DecisionProposalOrigin = api.DecisionProposalOrigin
 ezclassify, type DiffResult = api.DiffResult
 ezclassify, type DocumentAuditReport = api.DocumentAuditReport
+ezclassify, type DocumentDecisionResult = api.DocumentDecisionResult
 ezclassify, type DocumentGuideAssessment = api.DocumentGuideAssessment
 ezclassify, type DocumentOverallVerdict = api.DocumentOverallVerdict
+ezclassify, type DocumentPassage = api.DocumentPassage
 ezclassify, type DocumentResponseCounts = api.DocumentResponseCounts
 ezclassify, type DocumentResponseProfile = api.DocumentResponseProfile
 ezclassify, type DocumentResponseProjection = api.DocumentResponseProjection
@@ -246,12 +251,18 @@ ezclassify, type Fix = api.Fix
 ezclassify, type FixAction = api.FixAction
 ezclassify, type FixConceptReference = api.FixConceptReference
 ezclassify, type FormatView = api.FormatView
+ezclassify, type GuideActor = api.GuideActor
+ezclassify, type GuideBasis = api.GuideBasis
 ezclassify, type GuideBreakdownEntry = api.GuideBreakdownEntry
 ezclassify, type GuideCompilationStatus = api.GuideCompilationStatus
 ezclassify, type GuideCompiledDetail = api.GuideCompiledDetail
 ezclassify, type GuideCompiledResult = api.GuideCompiledResult
+ezclassify, type GuideComputedRule = api.GuideComputedRule
 ezclassify, type GuideContentEvaluation = api.GuideContentEvaluation
+ezclassify, type GuideDecisionRecord = api.GuideDecisionRecord
+ezclassify, type GuideDecisionResult = api.GuideDecisionResult
 ezclassify, type GuideDeterminationInput = api.GuideDeterminationInput
+ezclassify, type GuideDuration = api.GuideDuration
 ezclassify, type GuideFactKind = api.GuideFactKind
 ezclassify, type GuideFactReference = api.GuideFactReference
 ezclassify, type GuideFindingDecision = api.GuideFindingDecision
@@ -262,6 +273,7 @@ ezclassify, type GuideNotFoundError struct, APIError *APIError
 ezclassify, type GuideRuleSelection = api.GuideRuleSelection
 ezclassify, type GuideScanResult = api.GuideScanResult
 ezclassify, type GuideScopeCoverage = api.GuideScopeCoverage
+ezclassify, type GuideSummary = api.GuideSummary
 ezclassify, type GuideUnitEvaluation = api.GuideUnitEvaluation
 ezclassify, type GuideView = api.GuideViewResponse
 ezclassify, type InvalidInputError struct
@@ -295,6 +307,7 @@ ezclassify, type RenderPreservation = api.RenderPreservation
 ezclassify, type RenderResponse = api.RenderResponse
 ezclassify, type RenderResult = api.RenderResult
 ezclassify, type RenderResultsByFormat = api.RenderResultsByFormat
+ezclassify, type RenderedSurface = api.RenderedSurface
 ezclassify, type RestClientCredentials struct
 ezclassify, type RestClientCredentials struct, AccessToken string
 ezclassify, type RestClientCredentials struct, ContextToken string

@@ -225,13 +225,34 @@ if description.Crosswalks != nil {
 }
 ```
 
+`Document.Audit` takes the document's `DocumentDate` (`YYYY-MM-DD`, which a guide's duration in years counts from) and the `Actor` applying guidance, as your application identified them. `Document.Decide` records one person's decision on a guide finding and answers with the audit that decision leads to:
+
+```go
+res, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+	Text:          documentText,
+	DocumentDate:  ptr("2026-12-05"),
+	Actor:         ezclassify.GuideActor{ID: "jrivera@agency.example", Name: "J. Rivera, Program Analyst"},
+	Determination: ezclassify.GuideFindingDetermination{FindingID: findingID, Decision: ezclassify.GuideFindingDecisionAccepted},
+})
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(res.Result.Recorded) // true only when the runtime's audit log kept the record
+```
+
+The SDK sends a decision once and never resends it. An HTTP client or transport you supply with `WithHTTPClient` must not retry it either. After a timeout or any failure once the request has left, it is unknown whether the runtime recorded the decision, so ask again only when you want a second record. A decision on a finding the document does not hold is refused as an `*InvalidInputError` with detail `unknown-finding`; the runtime's other refusals carry `invalid-document-date`, `invalid-actor` and `invalid-reason`. The runtime judges the actor, the document date and the reason; `Audit` and `Decide` send them as given.
+
+In a compiled guide result, `Rendered` is only what the marking's own surface writes, and it can be an empty string when the guidance requires nothing of the marking itself. Facts the scheme writes on other declared surfaces are in `Surfaces`, each with its own `Rendered`, `Valid` and `Errors`. Coverage compares only the marking's own facts, and a nomination's `ProposedRendered` follows the same rule. A fact a rule states that no declared output can write is reported as the `fact-not-written` limitation in the audit's `Limitations`.
+
+The guide is an audit: it reports what the accepted guidance calls for and changes nothing in your document. Each `GuideNomination` carries a `ScopeID`, the unit it is about (the part or unmarked span that holds all its evidence, otherwise `document`), and `Covered`, which is true when that unit's authored marking already meets what the rule calls for there. A covered finding is not a question: accepting it only cites the rule. An uncovered finding means the author's marking falls short of the guidance, and the author changes the marking in your application. Each `DocumentUnmarkedSpan` also carries its `ScopeID`, the same id guide results use for that span.
+
 Optional fields in generated request structs are pointers, hence `&input` and `&marking` above. Wrap a literal with a one-line helper (`func ptr[T any](v T) *T { return &v }`) when it gets noisy.
 
 ## Caching
 
 A repeated identical call to the same Context handle does not go over the wire twice. The cache belongs to the handle (`cx`), holds up to 500 results, and is keyed by operation, Context binding, the scheme a [scheme view](#a-contexts-other-schemes) addresses, and the whole request body. Every field of the request is part of the key, so two `Process` calls that name different `Outputs` or `SuggestFor` are two entries, and `Explain` never answers from a `Process` entry for the same request. A field left nil and a field never set are the same request.
 
-These calls are cached: `Scheme.ApplyPreset`, `Process`, `Validate`, `Explain`, `Suggest`, `SuggestForCategories`, `Aggregate`, `Scan`, `Render`, `DescribeConcept`, `Diff`, `Scheme.View`, `Guide.View`, `Access.Rules`, and `Crosswalk.Describe`. The Context description and the scheme resources (`Summary`, `Concepts`, `Categories`, `Formats`, `Scopes`, `LabelPresets`) are read once and held as connection state, outside the cache: a repeat costs no request, and neither does a read after `ClearCache` or any time later. A resource is read at a concrete version, never at `latest`: a concrete binding's own version, which needs no description request, or under `latest` or an empty version the one the held description names, read first when none is held. Concurrent first reads of the description, or of one resource, share one request, and calling `Resolve` again once the description is held costs nothing. Everything else reaches the server on every call: `Guide.Scan`, `Guide.Evaluate`, `CheckCoverage`, `Notices`, and the composed document, access and crosswalk operations (`Document.Audit`, `Access.Check`, `Access.DescribeRequirements`, `Crosswalk.Translate`). The generated `Ctx*WithResponse` methods are direct wire methods and never use the cache. The same behavior holds in every EzClassify client; the [cache contract](https://github.com/ezclassify/contracts/blob/main/libs/conformance/cache/v1/CACHE-SEMANTICS.md) states it, and every client runs the same executable plans against it.
+These calls are cached: `Scheme.ApplyPreset`, `Process`, `Validate`, `Explain`, `Suggest`, `SuggestForCategories`, `Aggregate`, `Scan`, `Render`, `DescribeConcept`, `Diff`, `Scheme.View`, `Guide.View`, `Access.Rules`, and `Crosswalk.Describe`. The Context description and the scheme resources (`Summary`, `Concepts`, `Categories`, `Formats`, `Scopes`, `LabelPresets`) are read once and held as connection state, outside the cache: a repeat costs no request, and neither does a read after `ClearCache` or any time later. A resource is read at a concrete version, never at `latest`: a concrete binding's own version, which needs no description request, or under `latest` or an empty version the one the held description names, read first when none is held. Concurrent first reads of the description, or of one resource, share one request, and calling `Resolve` again once the description is held costs nothing. Everything else reaches the server on every call: `Guide.Scan`, `Guide.Evaluate`, `CheckCoverage`, `Notices`, and the composed document, access and crosswalk operations (`Document.Audit`, `Document.Decide`, `Access.Check`, `Access.DescribeRequirements`, `Crosswalk.Translate`). The generated `Ctx*WithResponse` methods are direct wire methods and never use the cache. The same behavior holds in every EzClassify client; the [cache contract](https://github.com/ezclassify/contracts/blob/main/libs/conformance/cache/v1/CACHE-SEMANTICS.md) states it, and every client runs the same executable plans against it.
 
 Concurrent identical calls share one request. Canceling one caller's `context.Context` ends that caller's call and leaves the others on the shared request alone; the request itself is canceled when its last caller has gone. A caller that arrives already canceled gets `context.Canceled` without touching the cache.
 
@@ -474,7 +495,7 @@ client := ezclassify.New(baseURL, ezclassify.WithApplicationID("case-intake-port
 
 The SDK sends the id as `x-ezclassify-application-id` only to Context routes on the configured origin, including deployments under a base path. It is not a credential and authorizes nothing: a request without it, or with an id the deployment has not registered, is served the same way. An application id is 1 to 128 characters, each a visible ASCII character (0x21 to 0x7e). `WithApplicationID` panics at construction on an id outside that rule, and the message names the rule.
 
-Your application authenticates users with its own identity provider and supplies their tokens; the SDK does not sign users in. Keep each client's credentials and caches scoped to one caller. A transport supplied with `WithHTTPClient` receives the credentials on Context requests; what it does with them, including logging, is the caller's responsibility. Blank non-empty tokens are rejected. Use `WithHTTPClient` when you also need a custom transport, retry policy, cookie jar, or redirect policy:
+Your application authenticates users with its own identity provider and supplies their tokens; the SDK does not sign users in. Keep each client's credentials and caches scoped to one caller. A transport supplied with `WithHTTPClient` receives the credentials on Context requests; what it does with them, including logging, is the caller's responsibility. Blank non-empty tokens are rejected. The SDK's own client never follows a redirect: a 307 or 308 answer returns as an `*APIError`, so a guide decision is not sent twice. A client you supply is used as given, so set its `CheckRedirect` to return `http.ErrUseLastResponse`; following redirects is then your responsibility. Use `WithHTTPClient` when you also need a custom transport, retry policy, cookie jar, or redirect policy:
 
 ```go
 type headerTransport struct {
@@ -507,7 +528,7 @@ client := ezclassify.New(
 
 ### Timeouts
 
-Every call finishes within the client's timeout, 30 seconds unless you set another. The bound covers the whole request: connecting, waiting for the answer, reading the full body, the redirects the client follows, and any retry your transport makes, which share what is left of it rather than starting over. It holds when you pass `context.Background()`, when the client given to `WithHTTPClient` has no `Timeout`, and when a transport you supply ignores the request context, since the SDK stops waiting on it at the deadline. A call that runs out of time returns an error matching `errors.Is(err, context.DeadlineExceeded)`.
+Every call finishes within the client's timeout, 30 seconds unless you set another. The bound covers the whole request: connecting, waiting for the answer, reading the full body, any redirect a supplied client follows, and any retry your transport makes, which share what is left of it rather than starting over. It holds when you pass `context.Background()`, when the client given to `WithHTTPClient` has no `Timeout`, and when a transport you supply ignores the request context, since the SDK stops waiting on it at the deadline. A call that runs out of time returns an error matching `errors.Is(err, context.DeadlineExceeded)`.
 
 `WithTimeout` sets the bound and must be positive; it panics on zero or less. It overrides the `Timeout` of a client given to `WithHTTPClient`, and a supplied client without one gets the 30 second default. A `context.Context` deadline shorter than the client's wins, so pass one for a single call that must answer sooner. Cancelling the context ends the call with an error matching `errors.Is(err, context.Canceled)`.
 

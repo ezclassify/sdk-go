@@ -28,13 +28,75 @@
 // connections and never answers, an index that keeps refusing, or an index
 // that never catches up cannot hang the job.
 //
+// The gate judges what a change brings into the tree. Its base evidence is the
+// build list Go itself selects, not the lines of go.sum or go.mod, which also
+// list versions the build never selects. For each module root (a directory
+// with its own go.mod and go.sum) the gate exports go.mod, go.sum and any
+// go.work files from the base commit into a temporary directory and runs "go
+// list -m -json all" there, then runs the same command on the working tree.
+// That loads the module graph and checks go.mod files against go.sum; it
+// compiles nothing and runs no module code. The run may not rewrite go.mod or
+// go.sum, never switches toolchains, and is bounded by a timeout. A root is
+// compared only with itself. A module replaced by a local directory is
+// first-party and out of scope; one replaced by another module is judged as
+// that module. If the base list cannot be produced, nothing is admitted for
+// that root.
+//
+// A module version inside the window that the base selects too, with the same
+// version and the same go.sum hashes, is not entering in this change and is
+// admitted without an advisory query.
+//
+// Otherwise a module version inside the window is admitted only as a security
+// fix, and only on affirmative evidence, and only for a module that resolves
+// from the public path this gate dates it on: the module proxy named by -proxy
+// (default https://proxy.golang.org), listed first in GOPROXY, with the
+// checksum database on (GOSUMDB is not off, and the go.sum hashes it checks
+// are the ones compared here). A module that GONOPROXY, GOPRIVATE or GONOSUMDB
+// matches, a GOPROXY that does not start with that proxy, or a go environment
+// that cannot be read keeps the ordinary window, decided before OSV is asked.
+// An artifact is identified by module path, version and go.sum hashes.
+//
+// The versions a fix replaced are the ones the base selects for the module that
+// the working tree no longer selects. OSV is asked about each replaced version
+// and about the new one. Only affected entries that name exactly this module in
+// the Go ecosystem count; an entry with no package, or for another package or
+// ecosystem, is ignored. The new version is admitted when each replaced version
+// has an advisory with a counted entry whose range contains it, the interval
+// containing it closes with a "fixed" event at or below the new version, the new
+// version lies outside every range and version list of every counted entry in
+// those advisories, and the new version has no advisory of its own. Versions
+// and range events are ordered and compared as semantic versions: the "v"
+// prefix and "+incompatible" or other build metadata do not distinguish them,
+// and pseudo-versions are pre-releases. A GIT range beside a SEMVER or
+// ECOSYSTEM range in one entry is skipped. A record is unresolved, and the
+// module keeps the ordinary window, when a counted entry has an open interval or
+// one closed by last_affected or limit, an event or listed version that is not
+// semantic, a range it cannot evaluate, or no range of a supported type and no
+// versions list; or when a versions list is the only evidence that the replaced
+// version is affected. A GIT-only entry whose versions list omits the replaced
+// version does not apply. Withdrawn advisories are ignored, and a record
+// without "affected" is completed from its own OSV record, which must carry the
+// requested id and a well-formed "affected". A module with no base selection, an
+// unreadable base, or an advisory source whose answer is malformed, incomplete
+// (wrong envelope, bad continuation token, too many pages) or unreachable stays
+// refused. OSV is asked only about module versions that are inside the window.
+//
+// The base is the merge base of HEAD and -base-ref, or the ref's own tip when
+// a shallow history has no merge base. With no ref, the gate reads the CI
+// event file (GITHUB_EVENT_PATH): the base of a pull request, or the commit
+// before a push. That exact commit is used, fetched from origin when the
+// checkout lacks it, never the moving tip of a branch.
+//
 // Usage:
 //
 //	go run ./tools/dependencyage [-days N] [-gosum PATH]... [-proxy URL] [-index URL]
+//	    [-base-ref REF] [-advisory-api URL]
 //
-// -days, -proxy and -index have environment forms:
-// EZCLASSIFY_DEPENDENCY_AGE_DAYS, EZCLASSIFY_DEPENDENCY_AGE_PROXY and
-// EZCLASSIFY_DEPENDENCY_AGE_INDEX.
+// -days, -proxy, -index, -base-ref and -advisory-api have environment forms:
+// EZCLASSIFY_DEPENDENCY_AGE_DAYS, EZCLASSIFY_DEPENDENCY_AGE_PROXY,
+// EZCLASSIFY_DEPENDENCY_AGE_INDEX, EZCLASSIFY_DEPENDENCY_AGE_BASE_REF (BASE_SHA, which
+// CI sets, is used when it is absent)
+// and EZCLASSIFY_DEPENDENCY_AGE_ADVISORY_API (the OSV endpoint).
 package main
 
 import (
@@ -69,6 +131,20 @@ const (
 	// defaultIndex is the feed of versions in the order defaultProxy first
 	// cached them.
 	defaultIndex = "https://index.golang.org/index"
+
+	// defaultAdvisoryAPI is the OSV API, which answers which advisories affect
+	// one exact module version.
+	defaultAdvisoryAPI = "https://api.osv.dev"
+
+	// osvEcosystem is OSV's name for Go modules.
+	osvEcosystem = "Go"
+
+	// maxAdvisoryPages is how many pages of advisories are read for one version
+	// before the answer is called malformed.
+	maxAdvisoryPages = 10
+
+	// maxAdvisoryBytes bounds one advisory answer.
+	maxAdvisoryBytes = 16 << 20
 
 	// firstPartyPrefix is the module path prefix owned by this project.
 	firstPartyPrefix = "github.com/ezclassify/"
@@ -142,6 +218,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	days := flags.String("days", envOr("EZCLASSIFY_DEPENDENCY_AGE_DAYS", strconv.Itoa(defaultQuarantineDays)), "quarantine window in days")
 	var gosums pathList
 	flags.Var(&gosums, "gosum", "path to a go.sum to check; repeat for several (default: every go.sum in the repository)")
+	baseRef := flags.String("base-ref", firstEnv("EZCLASSIFY_DEPENDENCY_AGE_BASE_REF", "BASE_SHA"), "git ref whose module files are the base for admitting security fixes and unchanged versions (default: the base commit the CI event records)")
+	advisoryAPI := flags.String("advisory-api", envOr("EZCLASSIFY_DEPENDENCY_AGE_ADVISORY_API", defaultAdvisoryAPI), "OSV API base URL")
 	proxy := flags.String("proxy", envOr("EZCLASSIFY_DEPENDENCY_AGE_PROXY", defaultProxy), "module proxy base URL")
 	index := flags.String("index", envOr("EZCLASSIFY_DEPENDENCY_AGE_INDEX", defaultIndex), "module index URL")
 	if err := flags.Parse(args); err != nil {
@@ -169,18 +247,33 @@ func run(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := context.WithTimeout(context.Background(), overallTimeout)
 	defer cancel()
 	findings := check(ctx, http.DefaultClient, strings.TrimRight(*proxy, "/"), *index, modules, time.Duration(window*float64(day)))
-	if len(findings) == 0 {
-		fmt.Fprintf(stdout, "Dependency quarantine passed: %d third-party module version(s) from %s all reached the module proxy more than %s day(s) ago.\n", len(modules), strings.Join(gosums, ", "), *days)
-		return nil
-	}
 
-	var unknown, fresh []finding
+	var unknown, young []finding
 	for _, f := range findings {
 		if f.Reason != "" {
 			unknown = append(unknown, f)
 		} else {
-			fresh = append(fresh, f)
+			young = append(young, f)
 		}
+	}
+	admitted := admission{}
+	var fresh []finding
+	if len(young) > 0 {
+		var more []finding
+		admitted, fresh, more = admitYoung(ctx, http.DefaultClient, strings.TrimRight(*advisoryAPI, "/"), strings.TrimRight(*proxy, "/"), *baseRef, gosums, young, stderr)
+		unknown = append(unknown, more...)
+		for _, fix := range admitted.fixes {
+			fmt.Fprintf(stdout, "Dependency quarantine security fix: %s.\n", fix)
+		}
+	}
+	if len(unknown) == 0 && len(fresh) == 0 {
+		fmt.Fprintf(stdout, "Dependency quarantine passed: %d third-party module version(s) from %s.", len(modules), strings.Join(gosums, ", "))
+		if len(admitted.fixes) > 0 || admitted.unchanged > 0 {
+			fmt.Fprintf(stdout, " Admitted %d security fix(es) and %d module version(s) selected unchanged at the base; every other one reached the module proxy more than %s day(s) ago.\n", len(admitted.fixes), admitted.unchanged, *days)
+		} else {
+			fmt.Fprintf(stdout, " All reached the module proxy more than %s day(s) ago.\n", *days)
+		}
+		return nil
 	}
 	if len(unknown) > 0 {
 		fmt.Fprintf(stderr, "Dependency quarantine: could not confirm the age of %d module version(s), so the gate fails closed.\n", len(unknown))
@@ -196,6 +289,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "Wait out the window, or pin an older version, before taking these in.")
 	}
 	return errors.New("dependency quarantine failed")
+}
+
+// firstEnv returns the first of the named environment variables that is set.
+func firstEnv(names ...string) string {
+	for _, name := range names {
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func envOr(name, fallback string) string {
@@ -236,10 +339,14 @@ func findGoSums(root string) ([]string, error) {
 	return found, nil
 }
 
+// lockSums holds the go.sum lines of each module version, as "<version>[/go.mod] <hash>",
+// so two go.sum files can be compared for the same bytes.
+type lockSums map[module]map[string]bool
+
 // readGoSums returns the distinct third-party module versions across the
 // named go.sum files, sorted.
 func readGoSums(paths []string) ([]module, error) {
-	seen := map[module]bool{}
+	seen := lockSums{}
 	for _, path := range paths {
 		file, err := os.Open(path)
 		if err != nil {
@@ -251,17 +358,21 @@ func readGoSums(paths []string) ([]module, error) {
 			return nil, fmt.Errorf("cannot parse %s: %w", path, err)
 		}
 	}
-	modules := make([]module, 0, len(seen))
-	for m := range seen {
+	return sortedModules(seen), nil
+}
+
+func sortedModules(sums lockSums) []module {
+	modules := make([]module, 0, len(sums))
+	for m := range sums {
 		modules = append(modules, m)
 	}
 	sort.Slice(modules, func(i, j int) bool { return modules[i].String() < modules[j].String() })
-	return modules, nil
+	return modules
 }
 
-// thirdPartyModules adds the third-party module versions in a go.sum stream to
-// seen. Each line is "<module> <version>[/go.mod] <hash>".
-func thirdPartyModules(r io.Reader, seen map[module]bool) error {
+// thirdPartyModules adds the third-party module versions in a go.sum stream,
+// with their hashes, to seen. Each line is "<module> <version>[/go.mod] <hash>".
+func thirdPartyModules(r io.Reader, seen lockSums) error {
 	scanner := bufio.NewScanner(r)
 	for n := 1; scanner.Scan(); n++ {
 		line := strings.TrimSpace(scanner.Text())
@@ -275,7 +386,11 @@ func thirdPartyModules(r io.Reader, seen map[module]bool) error {
 		if strings.HasPrefix(fields[0], firstPartyPrefix) {
 			continue
 		}
-		seen[module{Path: fields[0], Version: strings.TrimSuffix(fields[1], "/go.mod")}] = true
+		m := module{Path: fields[0], Version: strings.TrimSuffix(fields[1], "/go.mod")}
+		if seen[m] == nil {
+			seen[m] = map[string]bool{}
+		}
+		seen[m][fields[1]+" "+fields[2]] = true
 	}
 	return scanner.Err()
 }
