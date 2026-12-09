@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@85ffd6feb6e21f33bd9c6f0e9a220a2790469d63ccf9afca523a8dec00b1f3ff by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@9b56dc09a7c97ed7a67d45f96c779d0f54a2b5540d065aad6c3395c98889e96e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -257,10 +257,13 @@ const (
 	ConflictingGuideDetermination    DocumentInputErrorDetail = "conflicting-guide-determination"
 	ConflictingManualSelection       DocumentInputErrorDetail = "conflicting-manual-selection"
 	EmptyDocument                    DocumentInputErrorDetail = "empty-document"
+	InvalidActor                     DocumentInputErrorDetail = "invalid-actor"
+	InvalidDocumentDate              DocumentInputErrorDetail = "invalid-document-date"
+	InvalidReason                    DocumentInputErrorDetail = "invalid-reason"
 	InvalidUnicode                   DocumentInputErrorDetail = "invalid-unicode"
 	ManualSelectionDuplicatesFinding DocumentInputErrorDetail = "manual-selection-duplicates-finding"
-	StaleGuideDetermination          DocumentInputErrorDetail = "stale-guide-determination"
 	StaleManualSelection             DocumentInputErrorDetail = "stale-manual-selection"
+	UnknownFinding                   DocumentInputErrorDetail = "unknown-finding"
 )
 
 // Valid indicates whether the value is a known member of the DocumentInputErrorDetail enum.
@@ -272,13 +275,19 @@ func (e DocumentInputErrorDetail) Valid() bool {
 		return true
 	case EmptyDocument:
 		return true
+	case InvalidActor:
+		return true
+	case InvalidDocumentDate:
+		return true
+	case InvalidReason:
+		return true
 	case InvalidUnicode:
 		return true
 	case ManualSelectionDuplicatesFinding:
 		return true
-	case StaleGuideDetermination:
-		return true
 	case StaleManualSelection:
+		return true
+	case UnknownFinding:
 		return true
 	default:
 		return false
@@ -559,6 +568,7 @@ func (e ProcessingRole) Valid() bool {
 const (
 	ApplicationAllowanceExceeded ReadinessWarning = "application-allowance-exceeded"
 	AuditDegraded                ReadinessWarning = "audit-degraded"
+	ContentRefused               ReadinessWarning = "content-refused"
 	DesiredStateStale            ReadinessWarning = "desired-state-stale"
 	GenerationRefused            ReadinessWarning = "generation-refused"
 )
@@ -569,6 +579,8 @@ func (e ReadinessWarning) Valid() bool {
 	case ApplicationAllowanceExceeded:
 		return true
 	case AuditDegraded:
+		return true
+	case ContentRefused:
 		return true
 	case DesiredStateStale:
 		return true
@@ -1842,6 +1854,18 @@ type ContextDocumentAuditResult struct {
 	Result DocumentAuditReport `json:"result"`
 }
 
+// ContextDocumentDecisionResult Resolved Context envelope returned by the document decision operation.
+type ContextDocumentDecisionResult struct {
+	// Resolution Resolution identity shared by every branch of one Context operation.
+	Resolution ContextResolution `json:"resolution"`
+
+	// ResponseProjection Describes the explicit projection applied after full evaluation.
+	ResponseProjection *DocumentResponseProjection `json:"responseProjection,omitempty"`
+
+	// Result The outcome of recording a decision on a guide finding.
+	Result DocumentDecisionResult `json:"result"`
+}
+
 // ContextGuideEvaluationResult Context envelope returned by guide evaluation.
 type ContextGuideEvaluationResult struct {
 	// Resolution Resolution identity shared by every branch of one Context operation.
@@ -2490,10 +2514,49 @@ type CtxDescribeResponseBody struct {
 
 // CtxDocumentAuditRequestBody POST /v1/ctx/{ctxId}/{version?}/document/audit
 type CtxDocumentAuditRequestBody struct {
+	// Actor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+	//
+	// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
+	Actor *GuideActor `json:"actor,omitempty"`
+
+	// DocumentDate The document's date, a real calendar date as YYYY-MM-DD, which a duration in years counts from. Absent, such a duration is not resolved. A date that is not a real calendar date is refused with 400 `INVALID_INPUT` and the detail `invalid-document-date`.
+	DocumentDate *string `json:"documentDate,omitempty"`
+
 	// GuideDeterminations Set-semantic analyst input supplied to guide evaluation.
 	GuideDeterminations *GuideDeterminationInput `json:"guideDeterminations,omitempty"`
 
 	// ResponseProfile Controls how much evidence detail a document operation returns.
+	//
+	// - `summary`: statuses and counts, without the guide evaluation.
+	// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+	// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
+	ResponseProfile *DocumentResponseProfile `json:"responseProfile,omitempty"`
+
+	// Text Full document text to scan for markings.
+	Text string `json:"text"`
+}
+
+// CtxDocumentDecisionRequestBody POST /v1/ctx/{ctxId}/{version?}/document/decision. The audit's members, with the person deciding required, and the determination to record.
+type CtxDocumentDecisionRequestBody struct {
+	// Actor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+	//
+	// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
+	Actor GuideActor `json:"actor"`
+
+	// Determination Records an explicit analyst decision about one lexical nomination.
+	Determination GuideFindingDetermination `json:"determination"`
+
+	// DocumentDate The document's date, a real calendar date as YYYY-MM-DD, which a duration in years counts from. Absent, such a duration is not resolved. A date that is not a real calendar date is refused with 400 `INVALID_INPUT` and the detail `invalid-document-date`.
+	DocumentDate *string `json:"documentDate,omitempty"`
+
+	// GuideDeterminations Set-semantic analyst input supplied to guide evaluation.
+	GuideDeterminations *GuideDeterminationInput `json:"guideDeterminations,omitempty"`
+
+	// ResponseProfile Controls how much evidence detail a document operation returns.
+	//
+	// - `summary`: statuses and counts, without the guide evaluation.
+	// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+	// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
 	ResponseProfile *DocumentResponseProfile `json:"responseProfile,omitempty"`
 
 	// Text Full document text to scan for markings.
@@ -2784,7 +2847,14 @@ type DocumentAuditReport struct {
 	// GuideAssessment Guide compilation dimension, or null when no guide applies.
 	GuideAssessment *DocumentGuideAssessment `json:"guideAssessment"`
 
-	// Limitations Document-level assessment limitations.
+	// Limitations Document-level assessment limitations. With scope `guide`, a code is one of:
+	//
+	// - `duration-not-resolved`: a rule states a duration in years and there is   no `documentDate`, counting it passes the last year a date can name,   or the scheme's provenance names no concept for that kind of   duration.
+	// - `duration-not-combined`: a rule that applies states no duration and   its outcome states no end, its outcome states an end other than its   duration, or it states a duration and its own outcome does not meet   the scheme's provenance `when` though the marking does.
+	// - `basis-not-combined`: rules of more than one guide, and no concept for   several.
+	// - `fact-not-written`: the guidance or the record states a fact in a   category that no output the scheme declares writes, so no text shows   it. A fact the scheme infers, repairs or fills by default is not   reported. The reason names the category.
+	//
+	// Each rule's duration is a fact of its own outcome, and the scheme's rollup combines the outcomes. Where the rollup cannot tell ends apart it keeps every one, and the scheme's own checks judge the surface that writes them. A duration limitation makes the surface that writes the duration not valid, so no valid surface carries an end that could not be worked out.
 	Limitations []AssessmentLimitation `json:"limitations"`
 
 	// MarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
@@ -2824,6 +2894,18 @@ type DocumentAuditReport struct {
 	Wholes []DocumentWholeOccurrence `json:"wholes"`
 }
 
+// DocumentDecisionResult The outcome of recording a decision on a guide finding.
+type DocumentDecisionResult struct {
+	// Record What a decision on a guide finding was, as the runtime keeps it.
+	Record GuideDecisionRecord `json:"record"`
+
+	// Recorded True only when the runtime's audit log wrote and synced the record. An in-process engine and a runtime with no audit log answer false.
+	Recorded bool `json:"recorded"`
+
+	// Report Authored structural and analyst-determined guide audit of one document.
+	Report DocumentAuditReport `json:"report"`
+}
+
 // DocumentGuideAssessment Guide dimension of a document audit.
 type DocumentGuideAssessment struct {
 	// AcceptedCount Number of accepted nominations.
@@ -2832,7 +2914,7 @@ type DocumentGuideAssessment struct {
 	// DeterminedRequiredWhole Whole-document requirement from accepted/manual facts.
 	DeterminedRequiredWhole *GuideCompiledResult `json:"determinedRequiredWhole"`
 
-	// DeterminedWholeCoverage Authored whole coverage of the determined requirement.
+	// DeterminedWholeCoverage Authored whole coverage of the determined requirement, compared on the facts its own output writes, as `GuideScopeCoverage` describes. The whole is covered only when every occurrence of it meets the requirement. Null in two cases: there is no determined requirement, or there is one and an authored whole cannot be read, so it cannot be compared with the compiled marking. A client tells them apart by `determinedRequiredWhole`, which is null in the first case, and by `status`, which is `not-evaluated` in the second.
 	DeterminedWholeCoverage *CheckCoverageResult `json:"determinedWholeCoverage"`
 
 	// Evaluation Complete evidence and compilation result for document guide evaluation.
@@ -2841,29 +2923,37 @@ type DocumentGuideAssessment struct {
 	// EvidenceSpanCount Number of evidence spans.
 	EvidenceSpanCount int `json:"evidenceSpanCount"`
 
+	// Guides Every guide the audit searched, in the order the Context holds them.
+	Guides []GuideSummary `json:"guides"`
+
 	// NominationCount Number of lexical nominations.
 	NominationCount int `json:"nominationCount"`
 
 	// ProjectedRequiredWhole Advisory whole-document requirement including unresolved facts.
 	ProjectedRequiredWhole *GuideCompiledResult `json:"projectedRequiredWhole"`
 
-	// ProjectedWholeCoverage Authored whole coverage of the projected requirement.
+	// ProjectedWholeCoverage Authored whole coverage of the projected requirement, compared as `determinedWholeCoverage` is. Null in the same two cases, judged against `projectedRequiredWhole`.
 	ProjectedWholeCoverage *CheckCoverageResult `json:"projectedWholeCoverage"`
 
 	// RejectedCount Number of rejected nominations.
 	RejectedCount int `json:"rejectedCount"`
 
-	// Status Closed status of the analyst-determined guide compilation dimension.
+	// Status Closed status of the analyst-determined guide compilation dimension. `determined-sufficient` means every accepted finding's unit meets what is called for and the whole meets what the guidance calls for on the document, as the audit's coverage reports state.
 	Status GuideCompilationStatus `json:"status"`
 
 	// UnitCoverage Determined/projected coverage for each evaluation unit.
 	UnitCoverage []GuideScopeCoverage `json:"unitCoverage"`
 
-	// UnresolvedCount Number of unresolved nominations.
+	// UnresolvedCount Number of nominations the author still has to answer, as `GuideContentEvaluation.unresolvedFindingIds` defines them.
 	UnresolvedCount int `json:"unresolvedCount"`
 }
 
 // DocumentInputErrorDetail Stable INVALID_INPUT detail values emitted by document operations.
+//
+// - `unknown-finding`: answered only by the decision route, with status 400,   when the decision names a finding the document does not hold. The audit   route ignores such a determination instead of refusing it.
+// - `invalid-document-date`: the `documentDate` is not a real calendar date.
+// - `invalid-actor`: the `actor` has an `id` or `name` that is empty after   trimming, or that contains a control character or a line break.
+// - `invalid-reason`: a determination's `reason` contains a control character   other than a line break or a tab.
 type DocumentInputErrorDetail string
 
 // DocumentMarkingRequirements Marking requirements evaluated for this document from the scheme's whole.required and part.required. A whole is required only when its block says so; part is false under a scheme with no parts.
@@ -2912,6 +3002,21 @@ type DocumentPartAssessment struct {
 	Validation MarkingValidation `json:"validation"`
 }
 
+// DocumentPassage The passage a finding was found in: one or more whole paragraphs holding the evidence. Findings of one rule whose passages overlap are one finding.
+type DocumentPassage struct {
+	// End Zero-based exclusive UTF-8 byte offset.
+	End int `json:"end"`
+
+	// OffsetEncoding Frozen byte-offset encoding.
+	OffsetEncoding string `json:"offsetEncoding"`
+
+	// Start Zero-based inclusive UTF-8 byte offset.
+	Start int `json:"start"`
+
+	// Text The passage's text, present in the standard and full response profiles.
+	Text *string `json:"text,omitempty"`
+}
+
 // DocumentResponseCounts Counts the full, unprojected semantic result of a document operation.
 type DocumentResponseCounts struct {
 	// EvidenceSpans Number of evidence spans.
@@ -2925,6 +3030,10 @@ type DocumentResponseCounts struct {
 }
 
 // DocumentResponseProfile Controls how much evidence detail a document operation returns.
+//
+// - `summary`: statuses and counts, without the guide evaluation.
+// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
 type DocumentResponseProfile string
 
 // DocumentResponseProjection Describes the explicit projection applied after full evaluation.
@@ -2939,16 +3048,23 @@ type DocumentResponseProjection struct {
 	OmittedFields []string `json:"omittedFields"`
 
 	// Profile Controls how much evidence detail a document operation returns.
+	//
+	// - `summary`: statuses and counts, without the guide evaluation.
+	// - `standard`: the default. Each nomination carries its passage and the   passage's text, which is all a caller needs to show a match to a person.
+	// - `full`: also the matched text of every evidence span, the text of every   authored part, and the complete guide and scheme breakdowns.
 	Profile DocumentResponseProfile `json:"profile"`
 }
 
-// DocumentUnmarkedSpan A document range not governed by an authored marking.
+// DocumentUnmarkedSpan A document range not governed by an authored marking: the text one part marking would govern.
 type DocumentUnmarkedSpan struct {
 	// End Zero-based exclusive offset in the accepted document.
 	End int `json:"end"`
 
 	// OffsetEncoding Frozen byte-offset encoding.
 	OffsetEncoding string `json:"offsetEncoding"`
+
+	// ScopeID `unmarked-` followed by the span's one-based position among the unmarked spans. Guide results for the span carry the same id.
+	ScopeID string `json:"scopeId"`
 
 	// Start Zero-based inclusive offset in the accepted document.
 	Start int `json:"start"`
@@ -3025,7 +3141,7 @@ type EvaluationResult struct {
 	// ContributingBreakdown Subset of `breakdown` that actually contributed to `aggregatedMarking` (i.e. `breakdown.filter(b => !b.wasOverridden)`). Precomputed so UI layers stop re-filtering the full breakdown.
 	ContributingBreakdown []GuideBreakdownEntry `json:"contributingBreakdown"`
 
-	// EffectiveMarkings The marking each contributing rule's outcome resolves to. Overridden rules contribute none.
+	// EffectiveMarkings The marking each contributing rule's outcome resolves to. Overridden rules contribute none. In the detail of a guide compiled result, each is written as the marking's own text, as `aggregatedMarking` is there.
 	EffectiveMarkings []string `json:"effectiveMarkings"`
 
 	// GuideID The id of the guide evaluated. Absent when the result combines several guides.
@@ -3198,6 +3314,26 @@ type FormatView struct {
 	View *string `json:"view,omitempty"`
 }
 
+// GuideActor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+//
+// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
+type GuideActor struct {
+	// ID The identifier the host knows the person by.
+	ID string `json:"id"`
+
+	// Name The person's name, and position where the host has it, as a marking writes it.
+	Name string `json:"name"`
+}
+
+// GuideBasis One basis a marking rests on, and the rule that supplied it.
+type GuideBasis struct {
+	// Citation The rule as a marking cites it: the guide's citation, then its word for a rule and the rule's reference when the rule has one.
+	Citation string `json:"citation"`
+
+	// Rule Identifies the exact resolved semantics of one policy rule.
+	Rule RuleReference `json:"rule"`
+}
+
 // GuideBreakdownEntry Per-rule breakdown in a guide evaluation result.
 type GuideBreakdownEntry struct {
 	// IsComputed Whether the rule was activated from other guide facts.
@@ -3216,7 +3352,7 @@ type GuideBreakdownEntry struct {
 	WasOverridden bool `json:"wasOverridden"`
 }
 
-// GuideCompilationStatus Closed status of the analyst-determined guide compilation dimension.
+// GuideCompilationStatus Closed status of the analyst-determined guide compilation dimension. `determined-sufficient` means every accepted finding's unit meets what is called for and the whole meets what the guidance calls for on the document, as the audit's coverage reports state.
 type GuideCompilationStatus string
 
 // GuideCompiledDetail Full guide and scheme breakdown retained by the full response profile.
@@ -3239,8 +3375,11 @@ type GuideCompiledResult struct {
 	// Assertions Effective compiled assertions, listed in print order as a validate result's are.
 	Assertions []Assertion `json:"assertions"`
 
-	// ComputedRules Computed rules contributing to the result.
-	ComputedRules []RuleReference `json:"computedRules"`
+	// Basis Each accepted rule the marking rests on, one entry for each rule, ordered by guide id and version and then by the rule's place in its guide. Empty when the scheme records no basis. What the marking itself records is the scheme's: see `SchemeProvenanceBasisDoc`.
+	Basis []GuideBasis `json:"basis"`
+
+	// ComputedRules The computed rules the decided rules activated, and which ones activated each.
+	ComputedRules []GuideComputedRule `json:"computedRules"`
 
 	// Detail Full guide and scheme breakdown retained by the full response profile.
 	Detail *GuideCompiledDetail `json:"detail,omitempty"`
@@ -3248,23 +3387,35 @@ type GuideCompiledResult struct {
 	// DirectRules Direct rules contributing to the result.
 	DirectRules []RuleReference `json:"directRules"`
 
-	// Errors Validation errors from scheme processing.
+	// Errors The errors about what the marking's own output writes: an error whose category is one it writes, that names a concept of such a category, or that breaks a scheme rule whose condition or action names such a category, and an error that names no category and no concept. An error that no entry of `surfaces` reports is reported here too, so every error of the judgment stands against some output.
 	Errors []ValidationError `json:"errors"`
 
 	// OverriddenRules Rules replaced by active overrides.
 	OverriddenRules []RuleReference `json:"overriddenRules"`
 
-	// Rendered Scheme-rendered marking for the compiled assertions.
+	// Rendered The marking's own text: the facts its own output writes. For a scheme that declares `render.surfaces`, the own output is the default scope's surface in the view the marking's role takes there, which writes the facts of that scope its formats bind. For a scheme that declares one format for every marking, it is that format, which writes every category it binds, whatever the category's scope. A view's case writes only where it holds for the marking's facts. Facts another declared output writes are in `surfaces`; a fact the guidance or the record states that no declared output writes is reported as the limitation `fact-not-written`. Empty when the own output writes none of the marking's facts.
 	Rendered string `json:"rendered"`
 
 	// SupportIds References into the evaluation support catalog.
 	SupportIds []string `json:"supportIds"`
 
-	// Valid Whether the compiled marking stands once settled, as `ValidateResult.valid` defines it.
+	// Surfaces Each other scope whose output writes a fact of the marking, such as a record of authority, written and judged as that scope, in scheme order. For a scheme that declares `render.surfaces`, a scope's output is its surface in its default view. For a scheme that declares one format for every marking, it is the first other format whose surfaces name the scope and leave out the default scope. A category default the scheme fills there counts, as the scheme's own rendering writes it.
+	Surfaces []RenderedSurface `json:"surfaces"`
+
+	// Valid Whether the marking's own text stands: no entry of `errors` is an error, as `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own, so a host can tell an output that stands from one that does not. `detail.process` judges every fact and keeps every error.
 	Valid bool `json:"valid"`
 
 	// Warnings Non-fatal scheme-processing warnings.
 	Warnings []Warning `json:"warnings"`
+}
+
+// GuideComputedRule A computed rule a compilation activated, and the rules that activated it.
+type GuideComputedRule struct {
+	// ActivatedBy The decided rules whose conditions activated it.
+	ActivatedBy []RuleReference `json:"activatedBy"`
+
+	// Rule Identifies the exact resolved semantics of one policy rule.
+	Rule RuleReference `json:"rule"`
 }
 
 // GuideContentEvaluation Complete evidence and compilation result for document guide evaluation.
@@ -3272,7 +3423,7 @@ type GuideContentEvaluation struct {
 	// AcceptedFindingIds Accepted nomination IDs.
 	AcceptedFindingIds []string `json:"acceptedFindingIds"`
 
-	// Determinations Validated analyst decisions.
+	// Determinations The analyst decisions applied. One naming a finding the document no longer holds is not listed, so a host prunes by comparing.
 	Determinations []GuideFindingDetermination `json:"determinations"`
 
 	// DocumentDigest Digest of the exact evaluated document bytes.
@@ -3296,8 +3447,81 @@ type GuideContentEvaluation struct {
 	// Units Compilation results for the document and authored parts.
 	Units []GuideUnitEvaluation `json:"units"`
 
-	// UnresolvedFindingIds Nomination IDs awaiting analyst decision.
+	// UnresolvedFindingIds Nomination IDs the author still has to answer: those with no decision whose unit's marking does not already cover them. A covered nomination without a decision is in none of the accepted, rejected and unresolved lists.
 	UnresolvedFindingIds []string `json:"unresolvedFindingIds"`
+}
+
+// GuideDecisionRecord What a decision on a guide finding was, as the runtime keeps it.
+type GuideDecisionRecord struct {
+	// Actor The person the host identified as applying guidance. The host takes it from its sign-in; it is never typed into the document. The runtime does not verify it: it is the person as the host identified them, and the runtime's own audit entry for a decision also binds the authenticated caller.
+	//
+	// The runtime refuses an actor whose `id` or `name` is empty after trimming, or contains a control character or a line break, with 400 `INVALID_INPUT` and the detail `invalid-actor`. It sets no limit on their length beyond the deployment's request body limit.
+	Actor GuideActor `json:"actor"`
+
+	// DecidedAt When the runtime answered, as an ISO 8601 timestamp.
+	DecidedAt string `json:"decidedAt"`
+
+	// Decision Analyst determination for a nominated guide finding.
+	Decision GuideFindingDecision `json:"decision"`
+
+	// DecisionDigest Digest of the decision and what it was decided about: `findingId`, `decision`, `proposalOrigin`, `guide`, `rule`, `ruleName`, `reference`, `passageText`, `passageTruncated`, `evidence`, `documentDate` and `documentDigest`. It does not cover the time, the person, the person's `reason` or the `result`.
+	//
+	// It is not unique per record. The same decision confirmed again, or by another person, has the same digest. A record is told apart by who decided and when.
+	DecisionDigest string `json:"decisionDigest"`
+
+	// DocumentDate The document's date, when the request gave one: a real calendar date, as YYYY-MM-DD.
+	DocumentDate *string `json:"documentDate,omitempty"`
+
+	// DocumentDigest SHA-256 digest of the exact accepted UTF-8 document bytes.
+	DocumentDigest string `json:"documentDigest"`
+
+	// Evidence The evidence the rule matched, with the matched text.
+	Evidence []ContentEvidenceSpan `json:"evidence"`
+
+	// FindingID The finding decided on.
+	FindingID string `json:"findingId"`
+
+	// Guide A guide the audit searched, as a person cites it.
+	Guide GuideSummary `json:"guide"`
+
+	// PassageText The passage the finding was found in, cut on a character boundary at 8 KiB: 8192 bytes of UTF-8.
+	PassageText string `json:"passageText"`
+
+	// PassageTruncated True when `passageText` was cut.
+	PassageTruncated bool `json:"passageTruncated"`
+
+	// ProposalOrigin Describes how a decision proposal entered the analyst workflow.
+	ProposalOrigin *DecisionProposalOrigin `json:"proposalOrigin,omitempty"`
+
+	// Reason The analyst's note, when one was given.
+	Reason *string `json:"reason,omitempty"`
+
+	// Reference The rule's reference in its guide, such as an item number.
+	Reference *string `json:"reference,omitempty"`
+
+	// Result The whole marking the decision led to. Null when nothing was decided into one.
+	Result *GuideDecisionResult `json:"result"`
+
+	// Rule Identifies the exact resolved semantics of one policy rule.
+	Rule RuleReference `json:"rule"`
+
+	// RuleName The rule's name.
+	RuleName string `json:"ruleName"`
+}
+
+// GuideDecisionResult The whole marking a decision led to.
+type GuideDecisionResult struct {
+	// Assertions The facts the marking states.
+	Assertions []AssertionReference `json:"assertions"`
+
+	// Basis Each basis the marking rests on.
+	Basis []GuideBasis `json:"basis"`
+
+	// Rendered The marking's own text, as `GuideCompiledResult.rendered` defines it.
+	Rendered string `json:"rendered"`
+
+	// Surfaces The marking's other surfaces that hold facts, as `GuideCompiledResult.surfaces` defines them.
+	Surfaces []RenderedSurface `json:"surfaces"`
 }
 
 // GuideDeterminationInput Set-semantic analyst input supplied to guide evaluation.
@@ -3307,6 +3531,18 @@ type GuideDeterminationInput struct {
 
 	// ManualSelections Qualified rules manually selected by the analyst.
 	ManualSelections []ManualGuideSelectionInput `json:"manualSelections"`
+}
+
+// GuideDuration How long a rule's outcome lasts, as the guide states it. Exactly one member is present.
+type GuideDuration struct {
+	// Event An event, in the guide's words.
+	Event *string `json:"event,omitempty"`
+
+	// Until A fixed date, a real calendar date as YYYY-MM-DD.
+	Until *string `json:"until,omitempty"`
+
+	// Years Whole years, counted from the date of the document the rule is applied to, never from the guide's date.
+	Years *int `json:"years,omitempty"`
 }
 
 // GuideFactKind Authority state of a fact used by guide compilation.
@@ -3329,17 +3565,14 @@ type GuideFindingDetermination struct {
 	// Decision Analyst determination for a nominated guide finding.
 	Decision GuideFindingDecision `json:"decision"`
 
-	// DocumentDigest Digest of the exact document revision reviewed.
-	DocumentDigest string `json:"documentDigest"`
-
-	// FindingID Stable identifier of the exact nominated occurrence.
+	// FindingID The nominated occurrence decided on. Its identifier is the content address of the rule and the passage it was found in. It depends on the rule and the passage's words only, so it stays the same while that passage reads the same, wherever it moves, and a decision carries across revisions of the scheme and the composition. Identical passages of one rule are told apart by their order in the document. It changes, and the finding is asked about again, when the rule itself or the passage's words change. Markings in the passage do not count. The audit ignores a determination naming a finding the document does not hold; the decision route refuses a decision on one with `unknown-finding`.
 	FindingID string `json:"findingId"`
 
 	// ProposalOrigin Describes how a decision proposal entered the analyst workflow.
 	ProposalOrigin *DecisionProposalOrigin `json:"proposalOrigin,omitempty"`
 
-	// Reason Analyst-supplied reason for the decision.
-	Reason string `json:"reason"`
+	// Reason Optional note from the analyst on the decision. It may run to several lines. The runtime refuses a reason that contains a control character other than a line break or a tab, with 400 `INVALID_INPUT` and the detail `invalid-reason`. It sets no limit on its length beyond the deployment's request body limit.
+	Reason *string `json:"reason,omitempty"`
 }
 
 // GuideMatchSpec A named pattern matcher specification. Use built-in types like 'ipv4', 'email', 'coordinates', or 'regex' with a custom pattern.
@@ -3362,13 +3595,19 @@ type GuideMatchSpec struct {
 
 // GuideNomination Evidence-preserving lexical nomination requiring analyst review.
 type GuideNomination struct {
-	// DocumentDigest Digest of the exact scanned document bytes.
-	DocumentDigest string `json:"documentDigest"`
+	// Covered Whether the authored marking of the finding's unit already meets what its rule calls for there. A covered finding is not a question; accepting it cites the rule.
+	Covered bool `json:"covered"`
+
+	// Description The rule's text, as written.
+	Description *string `json:"description,omitempty"`
+
+	// Duration How long a rule's outcome lasts, as the guide states it. Exactly one member is present.
+	Duration *GuideDuration `json:"duration,omitempty"`
 
 	// Evidence Evidence occurrences supporting the nomination.
 	Evidence []ContentEvidenceSpan `json:"evidence"`
 
-	// FindingID Deterministic identity of this evidence occurrence.
+	// FindingID Deterministic identity of this finding: the content address of the rule and the passage it was found in. It depends on the rule and the passage's words only, so it stays the same while that passage reads the same, wherever it moves, and a decision carries across revisions of the scheme and the composition. Identical passages of one rule are told apart by their order in the document. It changes, and the finding is asked about again, when the rule itself or the passage's words change. Markings in the passage do not count.
 	FindingID string `json:"findingId"`
 
 	// Origin Nomination source; lexical evidence is never authoritative itself.
@@ -3376,14 +3615,29 @@ type GuideNomination struct {
 	// Always `lexical`, and fixed for this major version. A nomination is by definition a rule's evidence matched in the document text, and the counts, determinations and advisory results that refer to nominations all mean lexical ones. A proposal from any other source (an analyst, an agent, a host) reaches the analyst as a manual selection with its own `proposalOrigin`. A new nomination source would change what this list means, so it would arrive as a new field, not as a new value here.
 	Origin string `json:"origin"`
 
+	// Passage The passage a finding was found in: one or more whole paragraphs holding the evidence. Findings of one rule whose passages overlap are one finding.
+	Passage DocumentPassage `json:"passage"`
+
 	// ProposedAssertions Assertions the rule would propose if accepted.
 	ProposedAssertions []AssertionReference `json:"proposedAssertions"`
 
-	// Rationale Rule-authored explanation for the nomination.
+	// ProposedRendered What the rule's outcome reads as in the scheme, for display. A rule that states a marking shows it as stated. Facts the rule names are written as a marking's own text is, as `GuideCompiledResult.rendered` describes.
+	ProposedRendered string `json:"proposedRendered"`
+
+	// Rationale The rule's remarks, as written.
 	Rationale *string `json:"rationale,omitempty"`
+
+	// Reference The rule's reference in its guide, such as an item number.
+	Reference *string `json:"reference,omitempty"`
 
 	// Rule Identifies the exact resolved semantics of one policy rule.
 	Rule RuleReference `json:"rule"`
+
+	// RuleName The rule's name.
+	RuleName string `json:"ruleName"`
+
+	// ScopeID The scope id of the unit the finding is about: the part or unmarked span that holds all of its evidence, else `document`. A nomination whose evidence spans more than one unit belongs to `document`.
+	ScopeID string `json:"scopeId"`
 }
 
 // GuideRule A rule in a marking guide: a data-element description with an outcome that contributes to the aggregate marking when activated.
@@ -3397,6 +3651,9 @@ type GuideRule struct {
 
 	// Description Description of the data element this rule covers.
 	Description *string `json:"description,omitempty"`
+
+	// Duration How long a rule's outcome lasts, as the guide states it. Exactly one member is present.
+	Duration *GuideDuration `json:"duration,omitempty"`
 
 	// ID Unique identifier within the guide.
 	ID string `json:"id"`
@@ -3418,6 +3675,9 @@ type GuideRule struct {
 
 	// Rationale Explanation of why this outcome applies.
 	Rationale *string `json:"rationale,omitempty"`
+
+	// Reference The rule's own reference in its guide, such as an item number. Shown with the guide's name when the rule may apply.
+	Reference *string `json:"reference,omitempty"`
 
 	// When A block of conditions over the rules the user selected. Every list present must hold: `any` when one of its nodes holds, `all` when each does, `none` when none does.
 	When *GuideWhen `json:"when,omitempty"`
@@ -3454,6 +3714,9 @@ type GuideRuleView struct {
 	// Description The rule's description, when it declares one.
 	Description *string `json:"description,omitempty"`
 
+	// Duration How long a rule's outcome lasts, as the guide states it. Exactly one member is present.
+	Duration *GuideDuration `json:"duration,omitempty"`
+
 	// ID The rule id.
 	ID string `json:"id"`
 
@@ -3480,6 +3743,9 @@ type GuideRuleView struct {
 
 	// Rationale Optional rationale text from the rule definition.
 	Rationale *string `json:"rationale,omitempty"`
+
+	// Reference The rule's own reference in its guide, such as an item number.
+	Reference *string `json:"reference,omitempty"`
 
 	// WhenText The rule's `when` condition in words. Set only on a computed rule.
 	WhenText *string `json:"whenText,omitempty"`
@@ -3518,7 +3784,7 @@ type GuideScanSpan struct {
 	Start int `json:"start"`
 }
 
-// GuideScopeCoverage Coverage of one unit against determined and projected requirements.
+// GuideScopeCoverage Coverage of one unit against determined and projected requirements. Each report compares the authored marking with the facts the compiled marking's own output writes, as `GuideCompiledResult.rendered` describes, and its `rendered` is that compiled marking's own text. A category default the scheme fills is no part of what the compiled marking requires. With no authored marking, every other such fact is missing, whether or not the compiled marking stands on its own, and the unit is covered only when there are none. Either way `missingLabels` are spelled as the output writes them, and each fact in `missing` carries the source the compiled marking gives it: `guide` for what the guidance states.
 type GuideScopeCoverage struct {
 	// DeterminedCoverage Coverage against currently accepted/manual facts.
 	DeterminedCoverage *CheckCoverageResult `json:"determinedCoverage"`
@@ -3530,6 +3796,38 @@ type GuideScopeCoverage struct {
 	ScopeID string `json:"scopeId"`
 }
 
+// GuideSummary A guide the audit searched, as a person cites it.
+type GuideSummary struct {
+	// Contact Whom to ask about the guide. Shown only: nothing is ever sent to it.
+	Contact *string `json:"contact,omitempty"`
+
+	// Digest Content digest when the resolver can supply one.
+	Digest *string `json:"digest,omitempty"`
+
+	// ID Artifact identifier.
+	ID string `json:"id"`
+
+	// Issued The date the guide was issued or last reviewed, a real calendar date as YYYY-MM-DD.
+	Issued *string `json:"issued,omitempty"`
+
+	// Issuer Who issued the guide and owns the decisions in it.
+	Issuer *string `json:"issuer,omitempty"`
+
+	// Kind Closed artifact families participating in a composed operation.
+	Kind ArtifactKind `json:"kind"`
+
+	// Name The guide's name.
+	Name string `json:"name"`
+
+	// Version Resolved immutable artifact version.
+	Version string `json:"version"`
+
+	// Vocabulary Author-facing vocabulary: an open map from a term key (e.g. "rule", "concept", "tag") to the display words. Term keys are not enumerated here; consumers pick the keys that matter to them.
+	//
+	// Purely a presentation hint: nothing in the engine's evaluation logic reads it. Each consumer owns its own default map and calls `resolveVocabulary(source, defaults)` to merge.
+	Vocabulary *Vocabulary `json:"vocabulary,omitempty"`
+}
+
 // GuideUnitEvaluation Determined and projected compilation for one document unit.
 type GuideUnitEvaluation struct {
 	// Determined Compilation over accepted findings and manual selections.
@@ -3537,9 +3835,6 @@ type GuideUnitEvaluation struct {
 
 	// End Zero-based exclusive UTF-8 byte offset.
 	End int `json:"end"`
-
-	// FindingIds Nomination IDs whose evidence belongs to this unit.
-	FindingIds []string `json:"findingIds"`
 
 	// OffsetEncoding Frozen byte-offset encoding.
 	OffsetEncoding string `json:"offsetEncoding"`
@@ -4069,6 +4364,8 @@ type RateLimitError struct {
 // `generation-refused`: a managed runtime refused what its control plane last offered, either the newest generation or the desired-state page as a whole, and keeps the generation it already holds, if it holds one.
 //
 // `desired-state-stale`: a managed runtime has no current signed statement from its control plane that the generation it serves is still the desired one. The control plane may be unreachable, or newer generations may be withheld on the way to the runtime. It keeps serving the generation it holds.
+//
+// `content-refused`: at start the runtime refused one or more content files, or a Context names a document that did not load, so that Context is not served. Every other Context is served. The audit log and the start log name each refused file and the reason.
 type ReadinessWarning string
 
 // ReadyResponse Response body for GET /v1/ready
@@ -4255,6 +4552,24 @@ type RenderResult struct {
 //
 // On a process result it holds exactly the outputs the request named in `outputs`. An output that was asked for and could not write the state says so in its assessment rather than being left out, because a missing key would mean nobody asked for it.
 type RenderResultsByFormat map[string]RenderResult
+
+// RenderedSurface One surface of a marking other than its default, with the facts it holds.
+type RenderedSurface struct {
+	// Errors The errors about what the surface writes, chosen as `GuideCompiledResult.errors` describes, and, for each duration limitation that stands against a category it writes, an error with `constraintId` `_provenance.duration-not-recorded` whose message is the limitation's reason.
+	Errors []ValidationError `json:"errors"`
+
+	// Label The surface's display label.
+	Label string `json:"label"`
+
+	// Rendered The surface rendered in its default view.
+	Rendered string `json:"rendered"`
+
+	// ScopeID The scope id of the surface.
+	ScopeID string `json:"scopeId"`
+
+	// Valid Whether the surface stands once settled: no entry of `errors` is an error, as `ValidateResult.valid` defines it. A surface that writes a category the scheme's `provenance.duration` records into is not valid while a duration limitation of the audit stands.
+	Valid bool `json:"valid"`
+}
 
 // Rollup Canonical rollup operator. `pipeline` requires a matching entry in the scheme's `rollup_pipelines`. Most merge operators are set-algebraic over each input's assertions; rank-based operators (max/min) require categories whose concepts declare `rank`.
 type Rollup string
@@ -5072,6 +5387,12 @@ type CtxDocumentAuditParams struct {
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
 }
 
+// CtxDocumentDecisionParams defines parameters for CtxDocumentDecision.
+type CtxDocumentDecisionParams struct {
+	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
+	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+}
+
 // CtxGuideEvaluateParams defines parameters for CtxGuideEvaluate.
 type CtxGuideEvaluateParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
@@ -5320,6 +5641,9 @@ type CtxCrosswalkTranslateJSONRequestBody = CtxCrosswalkTranslateRequestBody
 
 // CtxDocumentAuditJSONRequestBody defines body for CtxDocumentAudit for application/json ContentType.
 type CtxDocumentAuditJSONRequestBody = CtxDocumentAuditRequestBody
+
+// CtxDocumentDecisionJSONRequestBody defines body for CtxDocumentDecision for application/json ContentType.
+type CtxDocumentDecisionJSONRequestBody = CtxDocumentDecisionRequestBody
 
 // CtxGuideEvaluateJSONRequestBody defines body for CtxGuideEvaluate for application/json ContentType.
 type CtxGuideEvaluateJSONRequestBody = CtxGuideEvaluateRequestBody
@@ -6665,14 +6989,14 @@ type ClientInterface interface {
 
 	// CtxList List the context ids the caller may use
 	//
-	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 	//
 	// Corresponds with GET /v1/ctx (the `CtxList` operationId).
 	CtxList(ctx context.Context, params *CtxListParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CtxVersions List available versions for a context id
 	//
-	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 	//
 	// Corresponds with GET /v1/ctx/{ctxId} (the `CtxVersions` operationId).
 	CtxVersions(ctx context.Context, ctxID string, params *CtxVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6754,7 +7078,7 @@ type ClientInterface interface {
 
 	// CtxDocumentAuditWithBody Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6763,12 +7087,30 @@ type ClientInterface interface {
 
 	// CtxDocumentAudit Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/audit (the `CtxDocumentAudit` operationId).
 	CtxDocumentAudit(ctx context.Context, ctxID string, version string, params *CtxDocumentAuditParams, body CtxDocumentAuditJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CtxDocumentDecisionWithBody Record a decision on a guide finding in a context
+	//
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+	CtxDocumentDecisionWithBody(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CtxDocumentDecision Record a decision on a guide finding in a context
+	//
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+	CtxDocumentDecision(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, body CtxDocumentDecisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CtxGuideEvaluateWithBody Evaluate selected guide rules in a context
 	//
@@ -7102,7 +7444,7 @@ type ClientInterface interface {
 
 // CtxList List the context ids the caller may use
 //
-// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 //
 // Corresponds with GET /v1/ctx (the `CtxList` operationId).
 func (c *Client) CtxList(ctx context.Context, params *CtxListParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7119,7 +7461,7 @@ func (c *Client) CtxList(ctx context.Context, params *CtxListParams, reqEditors 
 
 // CtxVersions List available versions for a context id
 //
-// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 //
 // Corresponds with GET /v1/ctx/{ctxId} (the `CtxVersions` operationId).
 func (c *Client) CtxVersions(ctx context.Context, ctxID string, params *CtxVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7301,7 +7643,7 @@ func (c *Client) CtxCrosswalkTranslate(ctx context.Context, ctxID string, versio
 
 // CtxDocumentAuditWithBody Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7320,13 +7662,51 @@ func (c *Client) CtxDocumentAuditWithBody(ctx context.Context, ctxID string, ver
 
 // CtxDocumentAudit Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/ctx/{ctxId}/{version}/document/audit (the `CtxDocumentAudit` operationId).
 func (c *Client) CtxDocumentAudit(ctx context.Context, ctxID string, version string, params *CtxDocumentAuditParams, body CtxDocumentAuditJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCtxDocumentAuditRequest(c.Server, ctxID, version, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CtxDocumentDecisionWithBody Record a decision on a guide finding in a context
+//
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+func (c *Client) CtxDocumentDecisionWithBody(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCtxDocumentDecisionRequestWithBody(c.Server, ctxID, version, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CtxDocumentDecision Record a decision on a guide finding in a context
+//
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+func (c *Client) CtxDocumentDecision(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, body CtxDocumentDecisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCtxDocumentDecisionRequest(c.Server, ctxID, version, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8590,6 +8970,75 @@ func NewCtxDocumentAuditRequestWithBody(server string, ctxID string, version str
 	}
 
 	operationPath := fmt.Sprintf("/v1/ctx/%s/%s/document/audit", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XEzclassifyApplicationID != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-application-id", *params.XEzclassifyApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-application-id", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewCtxDocumentDecisionRequest calls the generic CtxDocumentDecision builder with application/json body
+func NewCtxDocumentDecisionRequest(server string, ctxID string, version string, params *CtxDocumentDecisionParams, body CtxDocumentDecisionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCtxDocumentDecisionRequestWithBody(server, ctxID, version, params, "application/json", bodyReader)
+}
+
+// NewCtxDocumentDecisionRequestWithBody constructs an http.Request for the CtxDocumentDecision method, with any body, and a specified content type
+func NewCtxDocumentDecisionRequestWithBody(server string, ctxID string, version string, params *CtxDocumentDecisionParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "ctxId", ctxID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/ctx/%s/%s/document/decision", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -10888,7 +11337,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxListWithResponse List the context ids the caller may use
 	//
-	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+	// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -10897,7 +11346,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxVersionsWithResponse List available versions for a context id
 	//
-	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+	// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -10987,7 +11436,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentAuditWithBodyWithResponse Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10996,12 +11445,30 @@ type ClientWithResponsesInterface interface {
 
 	// CtxDocumentAuditWithResponse Audit a document for marking coverage in a context
 	//
-	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/audit (the `CtxDocumentAudit` operationId).
 	CtxDocumentAuditWithResponse(ctx context.Context, ctxID string, version string, params *CtxDocumentAuditParams, body CtxDocumentAuditJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxDocumentAuditHTTP, error)
+
+	// CtxDocumentDecisionWithBodyWithResponse Record a decision on a guide finding in a context
+	//
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+	CtxDocumentDecisionWithBodyWithResponse(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CtxDocumentDecisionHTTP, error)
+
+	// CtxDocumentDecisionWithResponse Record a decision on a guide finding in a context
+	//
+	// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+	CtxDocumentDecisionWithResponse(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, body CtxDocumentDecisionJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxDocumentDecisionHTTP, error)
 
 	// CtxGuideEvaluateWithBodyWithResponse Evaluate selected guide rules in a context
 	//
@@ -12536,6 +13003,142 @@ func (r CtxDocumentAuditHTTP) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CtxDocumentAuditHTTP) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CtxDocumentDecisionHTTP200Headers the declared response headers of an HTTP 200 response for CtxDocumentDecision
+type CtxDocumentDecisionHTTP200Headers struct {
+	XEzClassifyResolvedComposition *string
+	XEzClassifyResolvedVersion     *string
+}
+
+// CtxDocumentDecisionHTTP405Headers the declared response headers of an HTTP 405 response for CtxDocumentDecision
+type CtxDocumentDecisionHTTP405Headers struct {
+	Allow *string
+}
+
+// CtxDocumentDecisionHTTP429Headers the declared response headers of an HTTP 429 response for CtxDocumentDecision
+type CtxDocumentDecisionHTTP429Headers struct {
+	RetryAfter          *int
+	XRateLimitLimit     *int
+	XRateLimitRemaining *int
+	XRateLimitReset     *int
+}
+
+// CtxDocumentDecisionHTTP503Headers the declared response headers of an HTTP 503 response for CtxDocumentDecision
+type CtxDocumentDecisionHTTP503Headers struct {
+	RetryAfter *int
+}
+
+type CtxDocumentDecisionHTTP struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContextDocumentDecisionResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON405 the response for an HTTP 405 `application/json` response
+	JSON405 *MethodNotAllowed
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *PayloadTooLarge
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// JSON504 the response for an HTTP 504 `application/json` response
+	JSON504 *GatewayTimeout
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *CtxDocumentDecisionHTTP200Headers
+	// Headers405 the parsed response headers for an HTTP 405 response
+	Headers405 *CtxDocumentDecisionHTTP405Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CtxDocumentDecisionHTTP429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CtxDocumentDecisionHTTP503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON200() *ContextDocumentDecisionResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON405 returns the response for an HTTP 405 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON405() *MethodNotAllowed {
+	return r.JSON405
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON413() *PayloadTooLarge {
+	return r.JSON413
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetJSON504 returns the response for an HTTP 504 `application/json` response
+func (r CtxDocumentDecisionHTTP) GetJSON504() *GatewayTimeout {
+	return r.JSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r CtxDocumentDecisionHTTP) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CtxDocumentDecisionHTTP) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CtxDocumentDecisionHTTP) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CtxDocumentDecisionHTTP) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15802,7 +16405,7 @@ func (r GetReadyHTTP) ContentType() string {
 
 // CtxListWithResponse List the context ids the caller may use
 //
-// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve or whose content the license does not cover. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
+// Lists the installed context ids the caller may use. On a managed deployment, a Context token lists the one context it names, and an API-key caller without a token lists the contexts the deployment approves for its organization, when the deployment accepts API keys. A standalone runtime takes no Context token: installation is the grant, and it lists every installed context it can serve now, leaving out one whose latest version does not resolve. The list is unpaginated. On a managed deployment, returns 404 when authorization is denied.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -15817,7 +16420,7 @@ func (c *ClientWithResponses) CtxListWithResponse(ctx context.Context, params *C
 
 // CtxVersionsWithResponse List available versions for a context id
 //
-// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version it can serve, leaving out one whose content the license does not cover. Returns 404 when the id is not installed or authorization is denied.
+// Lists every installed version of one context id that the caller may use, highest semver first. On a managed deployment, these are the versions its Context token or API key admits. A standalone runtime takes no Context token: installation is the grant, and it lists every installed version. Returns 404 when the id is not installed or authorization is denied.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -15967,7 +16570,7 @@ func (c *ClientWithResponses) CtxCrosswalkTranslateWithResponse(ctx context.Cont
 
 // CtxDocumentAuditWithBodyWithResponse Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15982,7 +16585,7 @@ func (c *ClientWithResponses) CtxDocumentAuditWithBodyWithResponse(ctx context.C
 
 // CtxDocumentAuditWithResponse Audit a document for marking coverage in a context
 //
-// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID and document digest; revised text requires new decisions. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when matched text or complete breakdowns are necessary. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Audits authored document markings and evaluates guide nominations without treating lexical matches as authoritative facts. Never accept a nomination without an explicit analyst decision bound to its finding ID, which names the rule and the passage it was found in and survives edits elsewhere in the document; a decision on a passage whose words changed no longer applies, and one that names a finding the document no longer holds is ignored. Send `documentDate` so a duration in years can be resolved, and `actor` so a marking can name the person applying guidance. Determined results include only accepted findings and manual selections, while projected results assume unresolved nominations and remain advisory. This operation answers authored correctness and guide review. The standard response profile is the default; summary suits only an initial large-document overview, standard is needed before analyst decisions or remediation, and full only when the matched text of every evidence span, part text or complete breakdowns are necessary; the passage text of every nomination is already in standard. responseProjection counts and omittedFields state what the profile left out; omitted detail is not absent evidence. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15993,6 +16596,36 @@ func (c *ClientWithResponses) CtxDocumentAuditWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseCtxDocumentAuditHTTP(rsp)
+}
+
+// CtxDocumentDecisionWithBodyWithResponse Record a decision on a guide finding in a context
+//
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+func (c *ClientWithResponses) CtxDocumentDecisionWithBodyWithResponse(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CtxDocumentDecisionHTTP, error) {
+	rsp, err := c.CtxDocumentDecisionWithBody(ctx, ctxID, version, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCtxDocumentDecisionHTTP(rsp)
+}
+
+// CtxDocumentDecisionWithResponse Record a decision on a guide finding in a context
+//
+// Applies one analyst decision to a guide finding and answers with the audit of the document that decision leads to, as `document/audit` would for the same document with the decision added. `determination` replaces any determination on the same finding. A determination on a finding the document does not hold is refused with 400 `INVALID_INPUT` and detail `unknown-finding`; `document/audit` ignores such a determination instead. A `documentDate` that is not a real calendar date, an `actor` whose `id` or `name` is empty after trimming or holds a control character or line break, and a `reason` holding a control character other than a line break or tab are refused with 400 `INVALID_INPUT` and the details `invalid-document-date`, `invalid-actor` and `invalid-reason`. A runtime with an administrative audit log writes the decision there before it answers and reports `recorded: true`; one without a log answers `recorded: false`, and a runtime that has a log but could not write the record answers 500 rather than claim it. The record is always returned in full, whatever the response profile, and when `recorded` is false it is what the runtime would keep. It holds the person deciding, the rule and its reference, the passage the finding was found in, the matched text, the document date and digest, and the marking the decision led to. `actor` is the person as the host identified them: the runtime does not verify it, and its own audit entry for the decision also binds the authenticated caller. It is a REST operation only and is not offered as an MCP tool. The standard response profile is the default. A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/ctx/{ctxId}/{version}/document/decision (the `CtxDocumentDecision` operationId).
+func (c *ClientWithResponses) CtxDocumentDecisionWithResponse(ctx context.Context, ctxID string, version string, params *CtxDocumentDecisionParams, body CtxDocumentDecisionJSONRequestBody, reqEditors ...RequestEditorFn) (*CtxDocumentDecisionHTTP, error) {
+	rsp, err := c.CtxDocumentDecision(ctx, ctxID, version, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCtxDocumentDecisionHTTP(rsp)
 }
 
 // CtxGuideEvaluateWithBodyWithResponse Evaluate selected guide rules in a context
@@ -18096,6 +18729,166 @@ func ParseCtxDocumentAuditHTTP(rsp *http.Response) (*CtxDocumentAuditHTTP, error
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers CtxDocumentAuditHTTP503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCtxDocumentDecisionHTTP parses an HTTP response from a CtxDocumentDecisionWithResponse call
+func ParseCtxDocumentDecisionHTTP(rsp *http.Response) (*CtxDocumentDecisionHTTP, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CtxDocumentDecisionHTTP{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContextDocumentDecisionResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest GatewayTimeout
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON504 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers CtxDocumentDecisionHTTP200Headers
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Composition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Composition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedComposition = &value
+		}
+		if values := rsp.Header.Values("X-EzClassify-Resolved-Version"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-EzClassify-Resolved-Version", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XEzClassifyResolvedVersion = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 405:
+		var headers CtxDocumentDecisionHTTP405Headers
+		if values := rsp.Header.Values("Allow"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Allow", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Allow = &value
+		}
+		response.Headers405 = &headers
+	case rsp.StatusCode == 429:
+		var headers CtxDocumentDecisionHTTP429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CtxDocumentDecisionHTTP503Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
