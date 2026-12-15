@@ -151,6 +151,7 @@ ezclassify, type AccessRequirementsDescription = api.AccessRequirementsDescripti
 ezclassify, type AccessRuleDescription = api.AccessRuleDescription
 ezclassify, type AccessRuleResult = api.AccessRuleResult
 ezclassify, type AccessRulesResponse = api.CtxAccessRulesResponseBody
+ezclassify, type AggregateExplanation = api.AggregateExplanation
 ezclassify, type AggregateResult = api.AggregateResult
 ezclassify, type ApplyPresetRequest = api.ApplyPresetRequest
 ezclassify, type ArtifactKind = api.ArtifactKind

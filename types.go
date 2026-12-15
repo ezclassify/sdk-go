@@ -48,6 +48,7 @@ type (
 	UnrepresentableFactReason   = api.UnrepresentableFactReason
 	UnrepresentableOutput       = api.UnrepresentableOutput
 	UnrepresentableOutputReason = api.UnrepresentableOutputReason
+	AggregateExplanation        = api.AggregateExplanation
 	AggregateResult             = api.AggregateResult
 	SuggestResult               = api.SuggestResult
 	SuggestResultsByCategory    = api.SuggestResultsByCategory
