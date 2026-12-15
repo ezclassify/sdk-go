@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@9b56dc09a7c97ed7a67d45f96c779d0f54a2b5540d065aad6c3395c98889e96e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@46f558f77d9754abef570f9783896eb1a69c4e9b407c5ca1db4874920be25b8e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -1134,6 +1134,39 @@ type AccessRuleResult struct {
 	Skipped bool `json:"skipped"`
 }
 
+// AggregateExplanation One decision in a rollup. Later steps can replace an intermediate result. Read the final marking from the result that carries these decisions.
+type AggregateExplanation struct {
+	// Categories Category ids considered together by a cross-category operation.
+	Categories *[]string `json:"categories,omitempty"`
+
+	// Category Id of the category the decision concerns.
+	Category string `json:"category"`
+
+	// Concepts Concept ids selected or affected by the operation.
+	Concepts *[]string `json:"concepts,omitempty"`
+
+	// FallbackApplied Id of the concept the scheme substituted for the intersection.
+	FallbackApplied *string `json:"fallbackApplied,omitempty"`
+
+	// Intersection Concept ids common to the contributors before any fallback. An empty array means they shared no concept in the intersection.
+	Intersection *[]string `json:"intersection,omitempty"`
+
+	// Operation The rollup operator or pipeline action that made the decision.
+	Operation string `json:"operation"`
+
+	// PipelineID Id of the rollup pipeline that made this decision.
+	PipelineID *string `json:"pipelineId,omitempty"`
+
+	// Reason Why the operation produced this outcome for the contributing markings.
+	Reason string `json:"reason"`
+
+	// SchemeID Target scheme id when the evaluation combines results from several schemes.
+	SchemeID *string `json:"schemeId,omitempty"`
+
+	// Step One-based position of the step within its pipeline.
+	Step *int `json:"step,omitempty"`
+}
+
 // AggregateResult Output of SchemeEngine.aggregate(): the combined marking produced from several input markings, always a whole. By design aggregate always produces the proper rollup: fixes are applied, never proposed. Every field it shares with `ValidateResult` means what it means there, `valid` included. It differs in that:
 //
 // - There is no `inputWasValid` (input is N markings, not a single string)
@@ -1152,6 +1185,9 @@ type AggregateResult struct {
 
 	// Errors The constraints the combined marking violates.
 	Errors []ValidationError `json:"errors"`
+
+	// Explanations Decisions that produced the combined marking, in execution order.
+	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
 	// Notices The notices the scheme attaches to the concepts in `assertions`, collected the same way `SchemeEngine.collectNotices()` collects them. Always present, empty when the aggregate carries none, so a consumer can read the field without checking that it exists.
 	Notices []Notice `json:"notices"`
@@ -1350,7 +1386,7 @@ type CategoryView struct {
 	// PositionOverrides Concept positions used by one category when position sorting is selected.
 	PositionOverrides *CategoryPositionOverrides `json:"positionOverrides,omitempty"`
 
-	// Required Whether at least one concept is required for a valid marking.
+	// Required Whether this category requires a concept on its own validation surface.
 	Required *bool `json:"required,omitempty"`
 
 	// Rollup Canonical rollup operator. `pipeline` requires a matching entry in the scheme's `rollup_pipelines`. Most merge operators are set-algebraic over each input's assertions; rank-based operators (max/min) require categories whose concepts declare `rank`.
@@ -1450,6 +1486,9 @@ type CheckCoverageResult struct {
 
 	// ExcessLabels Display labels for the concepts in `excess`, for showing to a person. A label appears once even when several concepts display the same way, so the list can be shorter than `excess` and is not aligned with it by position. Where the operation takes an output format, labels are spelled in it. Empty when `excess` is empty.
 	ExcessLabels []string `json:"excessLabels"`
+
+	// Explanations Decisions that produced the children's rollup in `rendered`, in execution order.
+	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
 	// Missing Concepts the children need that the parent does not carry, judged per category as described on this type. In a `pipeline` category whose findings are not narrowed, this can include a value the pipeline itself adds when it rolls the parent up with the children. Empty when the parent lacks nothing.
 	Missing []Assertion `json:"missing"`
@@ -2611,7 +2650,7 @@ type CtxSchemeAggregateRequestBody struct {
 	// OutputFormat The format the combined marking is rendered in. Omitted or empty, the scheme's default format. It selects output only. For a scheme that declares `render.surfaces`, an output as the scheme document's `render.surfaces` defines it.
 	OutputFormat *string `json:"outputFormat,omitempty"`
 
-	// Surface Validation surface of the rollup, using the scheme's scope ids. Names what the combined marking is, not what any one contributor was. Omitted, the rollup is a whole marking and every required category belonging to the marking as a whole must be covered by the combined result: a contributor that omits one is not faulted for it. Given a scope id, the inputs are fragments of that one surface and only the required categories that surface owns are demanded of the rollup.
+	// Surface Validation surface of the rollup, using the scheme's scope ids. Names what the combined marking is, not what any one contributor was. Omitted, the rollup is a whole marking and every required category belonging to the marking as a whole must be covered by the combined result: a contributor that omits one is not faulted for it. A scope id selects which categories marked `required: true` must be covered. Matching `whole.required_categories` conditions apply to the rollup regardless of surface.
 	Surface *string `json:"surface,omitempty"`
 }
 
@@ -2710,7 +2749,7 @@ type CtxSchemeProcessRequestBody struct {
 	// SuggestFor Category ids to answer picker options for, against the settled facts, in `suggestionsFor`. Omitted, nothing is suggested and the field is absent from the result. An id the scheme does not declare is refused.
 	SuggestFor *[]string `json:"suggestFor,omitempty"`
 
-	// Surface Validation surface: names which surface of a marking `input` is, using the scheme's scope ids. Omitted, the input is a whole marking and every required category belonging to the marking as a whole must be covered. Given a scope id, the input is that surface's fragment and only the required categories that surface owns are demanded.
+	// Surface Validation surface: names which surface of a marking `input` is, using the scheme's scope ids. Omitted, the input is a whole marking and every required category belonging to the marking as a whole must be covered. A scope id selects which categories marked `required: true` must be covered. A whole also needs every category required by a matching `whole.required_categories` condition, regardless of surface.
 	Surface *string `json:"surface,omitempty"`
 }
 
@@ -2811,7 +2850,7 @@ type CtxSchemeValidateRequestBody struct {
 	// Parts Part markings the whole must cover. The whole is judged as covering them: a part it does not cover is an error, and so is a part that does not read as a marking. Each entry is a marking in one of the scheme's part formats, or any format the scheme reads. Empty or absent, the whole stands alone.
 	Parts *[]string `json:"parts,omitempty"`
 
-	// Surface Validation surface: names which surface of a marking the input is, using the scheme's scope ids. Omitted, the input is a whole marking and every required category belonging to the marking as a whole must be covered. Given a scope id, the input is that surface's fragment and only the required categories that surface owns are demanded.
+	// Surface Validation surface: names which surface of a marking the input is, using the scheme's scope ids. Omitted, the input is a whole marking and every required category belonging to the marking as a whole must be covered. A scope id selects which categories marked `required: true` must be covered. A whole also needs every category required by a matching `whole.required_categories` condition, regardless of surface.
 	Surface *string `json:"surface,omitempty"`
 }
 
@@ -2881,7 +2920,7 @@ type DocumentAuditReport struct {
 	// Vocabulary Scheme-provided display vocabulary.
 	Vocabulary *Vocabulary `json:"vocabulary"`
 
-	// Whole First authored document-wide marking, or null when absent.
+	// Whole First authored whole with its associated surfaces combined, or null when absent.
 	Whole *string `json:"whole"`
 
 	// WholeCoversParts Authored whole coverage of authored parts.
@@ -2963,6 +3002,9 @@ type DocumentMarkingRequirements struct {
 
 	// Whole Whether an authored document-wide marking is required.
 	Whole bool `json:"whole"`
+
+	// WholeCategories Category ids required by the whole conditions that hold for this document. Omitted when no condition requires a category.
+	WholeCategories *[]string `json:"wholeCategories,omitempty"`
 }
 
 // DocumentOverallVerdict Structural verdict derived from authored document markings. Every value describes the text the audit scanned: under a `scan-incomplete` limitation the rest of the document was not scanned.
@@ -3086,6 +3128,27 @@ type DocumentWholeOccurrence struct {
 
 	// Start Zero-based inclusive UTF-8 byte offset.
 	Start int `json:"start"`
+
+	// Surfaces Separately located surfaces associated with this occurrence. Each has its own byte range in the original document. Omitted when empty.
+	Surfaces *[]DocumentWholeSurface `json:"surfaces,omitempty"`
+}
+
+// DocumentWholeSurface One surface of a whole marking at its original position in the document.
+type DocumentWholeSurface struct {
+	// End Zero-based exclusive UTF-8 byte offset.
+	End int `json:"end"`
+
+	// Marking Text of this surface as written.
+	Marking string `json:"marking"`
+
+	// OffsetEncoding Offset encoding of the accepted document.
+	OffsetEncoding string `json:"offsetEncoding"`
+
+	// Start Zero-based inclusive UTF-8 byte offset.
+	Start int `json:"start"`
+
+	// Surface Scheme surface id.
+	Surface string `json:"surface"`
 }
 
 // EachAffix Affix written around every value of a field, rather than once around all of them.
@@ -3144,6 +3207,9 @@ type EvaluationResult struct {
 	// EffectiveMarkings The marking each contributing rule's outcome resolves to. Overridden rules contribute none. In the detail of a guide compiled result, each is written as the marking's own text, as `aggregatedMarking` is there.
 	EffectiveMarkings []string `json:"effectiveMarkings"`
 
+	// Explanations Decisions that combined the contributing rules' markings, in execution order within each target scheme. In a compiled result, the decisions appear on the compiled result itself.
+	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
+
 	// GuideID The id of the guide evaluated. Absent when the result combines several guides.
 	GuideID *string `json:"guideId,omitempty"`
 
@@ -3157,6 +3223,9 @@ type EvaluationResult struct {
 type ExplanationTrace struct {
 	// Entries Every step the pipeline took, in the order it took them.
 	Entries []TraceEntry `json:"entries"`
+
+	// Explanations How the supplied `parts` combined for comparison with the whole. Omitted when the engine made no rollup decisions for those parts.
+	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
 	// FinalAssertions The assertions the pipeline settled on, listed in print order as a validate result's `assertions` are.
 	FinalAssertions []Assertion `json:"finalAssertions"`
@@ -3389,6 +3458,9 @@ type GuideCompiledResult struct {
 
 	// Errors The errors about what the marking's own output writes: an error whose category is one it writes, that names a concept of such a category, or that breaks a scheme rule whose condition or action names such a category, and an error that names no category and no concept. An error that no entry of `surfaces` reports is reported here too, so every error of the judgment stands against some output.
 	Errors []ValidationError `json:"errors"`
+
+	// Explanations Decisions that combined the contributing rules' markings, in execution order.
+	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
 	// OverriddenRules Rules replaced by active overrides.
 	OverriddenRules []RuleReference `json:"overriddenRules"`
@@ -4255,6 +4327,9 @@ type ProcessResult struct {
 
 	// Errors What the scheme's rules find wrong with the settled marking. Any entry makes `valid` false.
 	Errors []ValidationError `json:"errors"`
+
+	// Explanations How the supplied `parts` combined for comparison with the whole. Omitted when the engine made no rollup decisions for those parts.
+	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
 	// InputWasValid True when the text or facts as given needed no change to stand.
 	//
@@ -5164,6 +5239,9 @@ type ValidateResult struct {
 
 	// Errors What the scheme's rules find wrong with the settled marking. Any entry makes `valid` false.
 	Errors []ValidationError `json:"errors"`
+
+	// Explanations How the supplied `parts` combined for comparison with the whole. Omitted when the engine made no rollup decisions for those parts.
+	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
 	// InputWasValid True when the text or facts as given needed no change to stand.
 	//
@@ -7164,7 +7242,7 @@ type ClientInterface interface {
 
 	// CtxSchemeAggregateWithBody Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7173,7 +7251,7 @@ type ClientInterface interface {
 
 	// CtxSchemeAggregate Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7829,7 +7907,7 @@ func (c *Client) CtxSchemeSummary(ctx context.Context, ctxID string, version str
 
 // CtxSchemeAggregateWithBody Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7848,7 +7926,7 @@ func (c *Client) CtxSchemeAggregateWithBody(ctx context.Context, ctxID string, v
 
 // CtxSchemeAggregate Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -11526,7 +11604,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeAggregateWithBodyWithResponse Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11535,7 +11613,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeAggregateWithResponse Aggregate marking strings in a context
 	//
-	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+	// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16720,7 +16798,7 @@ func (c *ClientWithResponses) CtxSchemeSummaryWithResponse(ctx context.Context, 
 
 // CtxSchemeAggregateWithBodyWithResponse Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -16735,7 +16813,7 @@ func (c *ClientWithResponses) CtxSchemeAggregateWithBodyWithResponse(ctx context
 
 // CtxSchemeAggregateWithResponse Aggregate marking strings in a context
 //
-// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
+// Rolls markings up into the one whole marking that covers them, using the context's composed scheme rollup rules. Read `explanations` for the decisions behind the combined marking, including which concepts survived an intersection and why a fallback applied. With no `context` the inputs are read as wholes, as in an aggregate such as the documents in a folder; `context` names the role the inputs are read in, and `{ role: 'part', partOf }` reads each as a part of that whole, as in a whole's parts rollup. Supply either `inputs` (marking strings) or `assertionSets` (already-parsed assertion arrays for lossless transport of scope-only assertions and capture values): exactly one, not both. The :version segment may be omitted to default to "latest". A deployment bounds the request body and the work one call may spend: a body over its size limit is refused with 413 and code `BODY_LIMIT`, and a call that reaches its work ceiling is refused with 413 and code `WORK_LIMIT`, never answered with a partial or invalid result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
