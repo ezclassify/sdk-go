@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@46f558f77d9754abef570f9783896eb1a69c4e9b407c5ca1db4874920be25b8e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@376b0ba3b0469561d1fcb1c48895f3bd814df0e15bee7f73e18da1a111f4d641 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2729,6 +2729,9 @@ type CtxSchemeProcessRequestBody struct {
 	// On a rollup the context names the contributors' role, never the rollup's: the rollup is always a whole. So no context rolls wholes up into an aggregate, and `{ role: 'part', partOf }` rolls a whole's parts up. See `SchemeEngineAdapter.aggregate`.
 	Context *ProcessingContext `json:"context,omitempty"`
 
+	// EvaluateConditions Named conditions to evaluate on the settled marking, in order. Unknown names are refused.
+	EvaluateConditions *[]string `json:"evaluateConditions,omitempty"`
+
 	// Input The marking text, as typed.
 	Input string `json:"input"`
 
@@ -4319,6 +4322,9 @@ type ProcessResult struct {
 	//
 	// A caller that needs full-state preservation reads this. A caller that wants a human projection can ignore it and still get a useful string.
 	Assessment RenderAssessment `json:"assessment"`
+
+	// ConditionResults Results in evaluateConditions order. Null means the available evidence cannot settle the condition.
+	ConditionResults *[]*bool `json:"conditionResults,omitempty"`
 
 	// DisplayColor Portable scheme-default display colors, carried as a text/background pair so contrast is authored together. In category mode they are declared only on concepts in the category named by `render.color_from`; consuming hosts may override them.
 	//
