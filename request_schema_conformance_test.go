@@ -530,15 +530,16 @@ type requestCase struct {
 var requestCases = []requestCase{
 	{"scheme.process", "scheme/process", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
 		_, err := cx.Schemes.Get("acme").Process(ctx, ezclassify.CtxSchemeProcessRequest{
-			Input:        "H//A",
-			InputFormat:  ptr("marking/portion"),
-			OutputFormat: ptr("marking/banner"),
-			Surface:      ptr("portion"),
-			Assertions:   &[]ezclassify.Assertion{caseLevel},
-			Context:      &casePartOf,
-			Parts:        &[]string{"H//A/PART"},
-			Outputs:      &[]string{"marking/portion", "marking/banner"},
-			SuggestFor:   &[]string{"level", "audience"},
+			Input:              "H//A",
+			InputFormat:        ptr("marking/portion"),
+			OutputFormat:       ptr("marking/banner"),
+			Surface:            ptr("portion"),
+			Assertions:         &[]ezclassify.Assertion{caseLevel},
+			Context:            &casePartOf,
+			Parts:              &[]string{"H//A/PART"},
+			Outputs:            &[]string{"marking/portion", "marking/banner"},
+			EvaluateConditions: &[]string{"when-restricted"},
+			SuggestFor:         &[]string{"level", "audience"},
 		})
 		return err
 	}},
