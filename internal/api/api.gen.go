@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@46f558f77d9754abef570f9783896eb1a69c4e9b407c5ca1db4874920be25b8e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@c63a407755d6feb765a93079b545f8c8ef5260d6b6f772e05a06b0f32a6f1a7d by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2729,6 +2729,9 @@ type CtxSchemeProcessRequestBody struct {
 	// On a rollup the context names the contributors' role, never the rollup's: the rollup is always a whole. So no context rolls wholes up into an aggregate, and `{ role: 'part', partOf }` rolls a whole's parts up. See `SchemeEngineAdapter.aggregate`.
 	Context *ProcessingContext `json:"context,omitempty"`
 
+	// EvaluateConditions Named conditions to evaluate on the settled marking, in order. Unknown names are refused.
+	EvaluateConditions *[]string `json:"evaluateConditions,omitempty"`
+
 	// Input The marking text, as typed.
 	Input string `json:"input"`
 
@@ -3253,7 +3256,7 @@ type ExplanationTrace struct {
 //
 // A fix is a whole marking, not a patch: `rendered` is the complete marking the author would end up with. The engine proves each one before offering it: it reads the marking back, judges it the way it judges any input, and offers only those that read back valid.
 type Fix struct {
-	// Adds Concepts this fix adds because an error requires them.
+	// Adds Concepts introduced by the correction.
 	Adds []FixConceptReference `json:"adds"`
 
 	// Keeps Concepts of the author's marking this fix keeps.
@@ -3265,9 +3268,7 @@ type Fix struct {
 	// Removes Concepts of the author's marking this fix removes because an error names them.
 	Removes []FixConceptReference `json:"removes"`
 
-	// Rendered The valid marking this fix produces, in the result's output format.
-	//
-	// It is written exactly as the result's own `rendered` is, so the two can be shown side by side. On an in-process engine with an `afterRender` plugin, that includes the plugin; the proof reads back the engine's own writing from before the plugin ran, so the plugin never decides which fixes are offered.
+	// Rendered The complete corrected marking, verified by reading it back. For a wrapped scan occurrence this replaces the inner text only.
 	Rendered string `json:"rendered"`
 }
 
@@ -4320,6 +4321,9 @@ type ProcessResult struct {
 	// A caller that needs full-state preservation reads this. A caller that wants a human projection can ignore it and still get a useful string.
 	Assessment RenderAssessment `json:"assessment"`
 
+	// ConditionResults Results in evaluateConditions order. Null means the available evidence cannot settle the condition.
+	ConditionResults *[]*bool `json:"conditionResults,omitempty"`
+
 	// DisplayColor Portable scheme-default display colors, carried as a text/background pair so contrast is authored together. In category mode they are declared only on concepts in the category named by `render.color_from`; consuming hosts may override them.
 	//
 	// Both values are CSS hex (`#rgb` or `#rrggbb`). The pair travels together so a host never composes one authored color against an unknown surface (the white-on-white failure mode).
@@ -4784,7 +4788,7 @@ type ScanResponseBody struct {
 	// Results The markings the scan found, in document order.
 	Results []ScanResult `json:"results"`
 
-	// Unread The wrapped marks the scan found but could not read, in document order. Empty when every wrapped mark it reached was read. Text past where the scan stopped was never offered to recognition, so none of it is listed.
+	// Unread Failed part marking reads with recognition evidence, in document order. Delimiters alone do not qualify. Text beyond a stopped scan is absent.
 	Unread []UnreadMark `json:"unread"`
 }
 
@@ -4800,6 +4804,9 @@ type ScanResult struct {
 
 	// Marking The matched marking string (as found in the document)
 	Marking string `json:"marking"`
+
+	// ProposedFixes A verified correction to a spelling or a missing separator for this occurrence, when available. The original text, validation and offsets still describe the input. For a wrapped mark, the replacement applies to its inner text.
+	ProposedFixes *[]Fix `json:"proposedFixes,omitempty"`
 
 	// Result What validate answers about one marking: the facts it states once settled, whether they stand, and what a reader needs to show why not.
 	//
@@ -5140,7 +5147,7 @@ type TraceValidationIssue struct {
 
 // UnreadMark A wrapped mark a scan found but could not read.
 //
-// The text matched the scheme's `embeddedMarking` pattern, which is how a part marking is written, but recognition read no marking in it, and it has no entry in `ScanOutcome.results`. Text that looks like a marking and carries none is reported rather than dropped, so a reader can see it and correct it. `start`/`end` are offsets in UTF-16 code units in the input text, as on `ScanResult`.
+// The scheme's embedded pattern located this text. The part reader found evidence of an attempted marking, such as a partial read or a suggested correction, but the scan could not return a marking in `ScanOutcome.results`. A wrapper or its position alone supplies no such evidence. `start`/`end` are offsets in UTF-16 code units in the input text, as on `ScanResult`.
 type UnreadMark struct {
 	// End End position in the input text
 	End int `json:"end"`
@@ -5150,12 +5157,15 @@ type UnreadMark struct {
 
 	// Leading Whether the mark stands where a part mark goes: at the start of its paragraph. Both of these hold for a leading mark.
 	//
-	// Its line starts a paragraph. The line starts at the beginning of the text or just after the last line feed before `start`. It starts a paragraph when it is the first line, when the line before it is blank or ends in `.`, `!`, `?`, `:` or `;`, or when the line before it holds nothing but a marking read in the whole role, such as a banner.
+	// Its line starts a paragraph. The line starts at the beginning of the text or just after the last line feed before `start`. It starts a paragraph when it is the first line, when the line before it is blank or ends in `.`, `!`, `?`, `:` or `;`, or when the line before it holds nothing but a marking read in the whole role, such as a banner. A line following one that opens with a recognized part (optionally after outline labels) also starts a paragraph.
 	//
 	// Only whitespace and outline labels come before it on its line: at most three labels, each followed by whitespace, in no more than 64 UTF-16 code units after the line's leading whitespace. A line feed is not whitespace here. An outline label is one or more groups of one to four letters or digits, each closed by `.` or `)` and optionally opened by `(` (`1.`, `a)`, `(1)`, `iv.`, `1.a.`, `(a)(1)`); a dotted numeral (`1.2`, `1.2.3.`); one bullet (`-`, `*`, `•`, `‣`, `⁃`, `◦`, `▪` or `–`); or one to six `#`. So the mark in `(QQ) text`, `1. (QQ) text` and `a) 2. (QQ) text` leads, and the one in `See (QQ) text` does not.
 	//
 	// A mark that follows another mark on its line does not lead, whether the earlier mark was read or not: in `(S)(QQ)` and in `(S) (QQ)` only `(S)` leads. Wrapped text before a mark is a label rather than a mark when its text is one lowercase letter, that letter two or three times, one to three digits, or a lowercase roman numeral, so the mark in `(a) (QQ) text` leads.
 	Leading bool `json:"leading"`
+
+	// ProposedFixes A verified correction to a spelling or a missing separator in the inner marking, when available. Preserve the scheme's wrapper. The attempted marking remains unread.
+	ProposedFixes *[]Fix `json:"proposedFixes,omitempty"`
 
 	// Start Start position in the input text
 	Start int `json:"start"`
@@ -5303,7 +5313,7 @@ type ValidationError struct {
 	//
 	// Its absence is no evidence that the token is stray text. A token too short to judge carries none, and so does one equally near to too many concepts. A token that already spells a concept, apart from case, carries none even when it is also near another concept: it was left unread for another reason, such as where it stands, and naming a different concept would point the author away from a word they spelled right.
 	//
-	// It is not a fix: nothing here has been proven to make the marking valid, and the result's fix paths do not depend on it.
+	// A hint alone cannot authorize an edit. Only proposedFixes supplies verified replacements. A missing separator can produce a verified correction without a single-concept spelling hint.
 	DidYouMean *[]string `json:"didYouMean,omitempty"`
 
 	// Message What is wrong, in words a person can act on.
