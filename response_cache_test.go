@@ -293,15 +293,16 @@ func TestContextCacheKeysEveryRequestField(t *testing.T) {
 	t.Run("process", func(t *testing.T) {
 		base := ezclassify.CtxSchemeProcessRequest{Input: "H"}
 		variants := map[string]any{
-			"Input":        ezclassify.CtxSchemeProcessRequest{Input: "L"},
-			"Assertions":   ezclassify.CtxSchemeProcessRequest{Input: "H", Assertions: &stated},
-			"Context":      ezclassify.CtxSchemeProcessRequest{Input: "H", Context: part},
-			"InputFormat":  ezclassify.CtxSchemeProcessRequest{Input: "H", InputFormat: ptr("marking/banner")},
-			"OutputFormat": ezclassify.CtxSchemeProcessRequest{Input: "H", OutputFormat: ptr("marking/portion")},
-			"Outputs":      ezclassify.CtxSchemeProcessRequest{Input: "H", Outputs: &[]string{"marking/portion"}},
-			"Parts":        ezclassify.CtxSchemeProcessRequest{Input: "H", Parts: &[]string{"(H)"}},
-			"SuggestFor":   ezclassify.CtxSchemeProcessRequest{Input: "H", SuggestFor: &[]string{"level"}},
-			"Surface":      ezclassify.CtxSchemeProcessRequest{Input: "H", Surface: ptr("marking")},
+			"Input":              ezclassify.CtxSchemeProcessRequest{Input: "L"},
+			"Assertions":         ezclassify.CtxSchemeProcessRequest{Input: "H", Assertions: &stated},
+			"Context":            ezclassify.CtxSchemeProcessRequest{Input: "H", Context: part},
+			"InputFormat":        ezclassify.CtxSchemeProcessRequest{Input: "H", InputFormat: ptr("marking/banner")},
+			"OutputFormat":       ezclassify.CtxSchemeProcessRequest{Input: "H", OutputFormat: ptr("marking/portion")},
+			"Outputs":            ezclassify.CtxSchemeProcessRequest{Input: "H", Outputs: &[]string{"marking/portion"}},
+			"Parts":              ezclassify.CtxSchemeProcessRequest{Input: "H", Parts: &[]string{"(H)"}},
+			"EvaluateConditions": ezclassify.CtxSchemeProcessRequest{Input: "H", EvaluateConditions: &[]string{"when-restricted"}},
+			"SuggestFor":         ezclassify.CtxSchemeProcessRequest{Input: "H", SuggestFor: &[]string{"level"}},
+			"Surface":            ezclassify.CtxSchemeProcessRequest{Input: "H", Surface: ptr("marking")},
 		}
 		requireEveryFieldVaried(t, base, variants)
 		const path = "/v1/ctx/c/1.0.0/scheme/process"
