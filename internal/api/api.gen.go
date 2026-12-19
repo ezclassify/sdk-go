@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@c63a407755d6feb765a93079b545f8c8ef5260d6b6f772e05a06b0f32a6f1a7d by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@8a6927418144315e4c3ac5454c66a9cd4469d011e03dd2489a7e2c5486f39738 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -296,25 +296,25 @@ func (e DocumentInputErrorDetail) Valid() bool {
 
 // Defines values for DocumentOverallVerdict.
 const (
-	DocumentOverallVerdictInadequateCoverage DocumentOverallVerdict = "inadequate-coverage"
-	DocumentOverallVerdictMixed              DocumentOverallVerdict = "mixed"
-	DocumentOverallVerdictPass               DocumentOverallVerdict = "pass"
-	DocumentOverallVerdictProceduralGap      DocumentOverallVerdict = "procedural-gap"
-	DocumentOverallVerdictUnmarked           DocumentOverallVerdict = "unmarked"
+	InadequateCoverage DocumentOverallVerdict = "inadequate-coverage"
+	Mixed              DocumentOverallVerdict = "mixed"
+	Pass               DocumentOverallVerdict = "pass"
+	ProceduralGap      DocumentOverallVerdict = "procedural-gap"
+	Unmarked           DocumentOverallVerdict = "unmarked"
 )
 
 // Valid indicates whether the value is a known member of the DocumentOverallVerdict enum.
 func (e DocumentOverallVerdict) Valid() bool {
 	switch e {
-	case DocumentOverallVerdictInadequateCoverage:
+	case InadequateCoverage:
 		return true
-	case DocumentOverallVerdictMixed:
+	case Mixed:
 		return true
-	case DocumentOverallVerdictPass:
+	case Pass:
 		return true
-	case DocumentOverallVerdictProceduralGap:
+	case ProceduralGap:
 		return true
-	case DocumentOverallVerdictUnmarked:
+	case Unmarked:
 		return true
 	default:
 		return false
@@ -444,102 +444,6 @@ func (e GuideFindingDecision) Valid() bool {
 	case Accepted:
 		return true
 	case Rejected:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for GuideWhenOperator.
-const (
-	GuideWhenOperatorCountEq       GuideWhenOperator = "count_eq"
-	GuideWhenOperatorCountGt       GuideWhenOperator = "count_gt"
-	GuideWhenOperatorCountGte      GuideWhenOperator = "count_gte"
-	GuideWhenOperatorCountLt       GuideWhenOperator = "count_lt"
-	GuideWhenOperatorCountLte      GuideWhenOperator = "count_lte"
-	GuideWhenOperatorHasConcept    GuideWhenOperator = "has_concept"
-	GuideWhenOperatorHasContent    GuideWhenOperator = "has_content"
-	GuideWhenOperatorNotHasConcept GuideWhenOperator = "not_has_concept"
-)
-
-// Valid indicates whether the value is a known member of the GuideWhenOperator enum.
-func (e GuideWhenOperator) Valid() bool {
-	switch e {
-	case GuideWhenOperatorCountEq:
-		return true
-	case GuideWhenOperatorCountGt:
-		return true
-	case GuideWhenOperatorCountGte:
-		return true
-	case GuideWhenOperatorCountLt:
-		return true
-	case GuideWhenOperatorCountLte:
-		return true
-	case GuideWhenOperatorHasConcept:
-		return true
-	case GuideWhenOperatorHasContent:
-		return true
-	case GuideWhenOperatorNotHasConcept:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for MatchContextSide.
-const (
-	After  MatchContextSide = "after"
-	Before MatchContextSide = "before"
-	Both   MatchContextSide = "both"
-)
-
-// Valid indicates whether the value is a known member of the MatchContextSide enum.
-func (e MatchContextSide) Valid() bool {
-	switch e {
-	case After:
-		return true
-	case Before:
-		return true
-	case Both:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for MatchNearEmit.
-const (
-	A        MatchNearEmit = "a"
-	B        MatchNearEmit = "b"
-	Envelope MatchNearEmit = "envelope"
-)
-
-// Valid indicates whether the value is a known member of the MatchNearEmit enum.
-func (e MatchNearEmit) Valid() bool {
-	switch e {
-	case A:
-		return true
-	case B:
-		return true
-	case Envelope:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for MatchValidationKeep.
-const (
-	MatchValidationKeepFail MatchValidationKeep = "fail"
-	MatchValidationKeepPass MatchValidationKeep = "pass"
-)
-
-// Valid indicates whether the value is a known member of the MatchValidationKeep enum.
-func (e MatchValidationKeep) Valid() bool {
-	switch e {
-	case MatchValidationKeepFail:
-		return true
-	case MatchValidationKeepPass:
 		return true
 	default:
 		return false
@@ -747,99 +651,6 @@ func (e Rollup) Valid() bool {
 	case Pipeline:
 		return true
 	case Union:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for RuleConditionOperator.
-const (
-	RuleConditionOperatorAnyLacksConcept   RuleConditionOperator = "any_lacks_concept"
-	RuleConditionOperatorCountEq           RuleConditionOperator = "count_eq"
-	RuleConditionOperatorCountGt           RuleConditionOperator = "count_gt"
-	RuleConditionOperatorCountGte          RuleConditionOperator = "count_gte"
-	RuleConditionOperatorCountLt           RuleConditionOperator = "count_lt"
-	RuleConditionOperatorCountLte          RuleConditionOperator = "count_lte"
-	RuleConditionOperatorEveryHasConcept   RuleConditionOperator = "every_has_concept"
-	RuleConditionOperatorHasConcept        RuleConditionOperator = "has_concept"
-	RuleConditionOperatorHasContent        RuleConditionOperator = "has_content"
-	RuleConditionOperatorMinRank           RuleConditionOperator = "min_rank"
-	RuleConditionOperatorNotHasConcept     RuleConditionOperator = "not_has_concept"
-	RuleConditionOperatorSharesConceptWith RuleConditionOperator = "shares_concept_with"
-	RuleConditionOperatorSubsetOf          RuleConditionOperator = "subset_of"
-)
-
-// Valid indicates whether the value is a known member of the RuleConditionOperator enum.
-func (e RuleConditionOperator) Valid() bool {
-	switch e {
-	case RuleConditionOperatorAnyLacksConcept:
-		return true
-	case RuleConditionOperatorCountEq:
-		return true
-	case RuleConditionOperatorCountGt:
-		return true
-	case RuleConditionOperatorCountGte:
-		return true
-	case RuleConditionOperatorCountLt:
-		return true
-	case RuleConditionOperatorCountLte:
-		return true
-	case RuleConditionOperatorEveryHasConcept:
-		return true
-	case RuleConditionOperatorHasConcept:
-		return true
-	case RuleConditionOperatorHasContent:
-		return true
-	case RuleConditionOperatorMinRank:
-		return true
-	case RuleConditionOperatorNotHasConcept:
-		return true
-	case RuleConditionOperatorSharesConceptWith:
-		return true
-	case RuleConditionOperatorSubsetOf:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for RuleConditionTarget.
-const (
-	RuleConditionTargetContext      RuleConditionTarget = "context"
-	RuleConditionTargetContributors RuleConditionTarget = "contributors"
-	RuleConditionTargetSelf         RuleConditionTarget = "self"
-)
-
-// Valid indicates whether the value is a known member of the RuleConditionTarget enum.
-func (e RuleConditionTarget) Valid() bool {
-	switch e {
-	case RuleConditionTargetContext:
-		return true
-	case RuleConditionTargetContributors:
-		return true
-	case RuleConditionTargetSelf:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for RuleContributorQuantifier.
-const (
-	All  RuleContributorQuantifier = "all"
-	Any  RuleContributorQuantifier = "any"
-	None RuleContributorQuantifier = "none"
-)
-
-// Valid indicates whether the value is a known member of the RuleContributorQuantifier enum.
-func (e RuleContributorQuantifier) Valid() bool {
-	switch e {
-	case All:
-		return true
-	case Any:
-		return true
-	case None:
 		return true
 	default:
 		return false
@@ -1368,8 +1179,8 @@ type CategoryTierMap map[string][]TierComposition
 //
 // Returned by `SchemeEngineAdapter.listCategories()`. Field names mirror the YAML `CategoryDoc` shape so consumers reading the source YAML and calling the API see identical names.
 type CategoryView struct {
-	// DefaultConcept Concept ID to assert automatically when no selection exists in this category. With `single: true`, this provides a default level. Mirrors the scheme's `default_concept` for the category.
-	DefaultConcept *CategoryView_DefaultConcept `json:"defaultConcept,omitempty"`
+	// DefaultConcept Concept ID to assert automatically when no selection exists in this category. With `single: true`, this provides a default level. Present only when the scheme's `default_concept` for the category always applies. A default that depends on a condition is applied by the engine and not described here.
+	DefaultConcept *string `json:"defaultConcept,omitempty"`
 
 	// HierarchyRoot When true, the category grades its concepts by severity `rank`, and a coverage comparison counts a whole-marking concept here as covering a part's concept of equal or lower rank. It does not change rendering.
 	HierarchyRoot *bool `json:"hierarchyRoot,omitempty"`
@@ -1400,14 +1211,6 @@ type CategoryView struct {
 
 	// Sort Sort order for concepts within this category.
 	Sort *CategoryView_Sort `json:"sort,omitempty"`
-}
-
-// CategoryViewDefaultConcept0 defines model for CategoryView.DefaultConcept.0.
-type CategoryViewDefaultConcept0 = string
-
-// CategoryView_DefaultConcept Concept ID to assert automatically when no selection exists in this category. With `single: true`, this provides a default level. Mirrors the scheme's `default_concept` for the category.
-type CategoryView_DefaultConcept struct {
-	union json.RawMessage
 }
 
 // CategoryViewSort1 defines model for CategoryView.Sort.1.
@@ -1442,12 +1245,6 @@ type Change struct {
 
 	// TriggerConceptIds Concept IDs whose presence triggered the rule that made this change.
 	TriggerConceptIds *[]string `json:"triggerConceptIds,omitempty"`
-}
-
-// CharacterWindow Proximity measured in raw characters.
-type CharacterWindow struct {
-	// Chars The largest distance allowed between two spans, counted in characters (UTF-16 code units) between their nearest edges. Spans that touch or overlap are 0 apart.
-	Chars int `json:"chars"`
 }
 
 // CheckCoverageResult Result of a coverage check. The engine is given a list of child markings and a single parent marking, aggregates the children in the scheme's format, then compares the parent with the children category by category.
@@ -1598,13 +1395,10 @@ type ConceptModernization struct {
 	ReplacedConceptID string `json:"replacedConceptId"`
 }
 
-// ConceptNotice Regulatory or handling notice attached to a concept: the text the marking requires, what kind of notice it is, whether showing it is mandatory, and an optional condition that gates it.
+// ConceptNotice Regulatory or handling notice attached to a concept: the text the marking requires, what kind of notice it is, and whether showing it is mandatory. Whether a notice applies to a marking is the engine's to decide; a result carries the notices that apply as `CollectedNotice` entries.
 //
 // Where the text appears and how it is styled are the host's to decide. A scheme states what has to be said, not where the document says it.
 type ConceptNotice struct {
-	// Condition Only show when this concept is also present
-	Condition *string `json:"condition,omitempty"`
-
 	// Required Whether this notice MUST be displayed (regulatory requirement)
 	Required bool `json:"required"`
 
@@ -1723,19 +1517,6 @@ type ConceptView struct {
 	Views map[string]string `json:"views"`
 }
 
-// ConditionalDefaultConcept A category default evaluated before any category defaults are added.
-type ConditionalDefaultConcept struct {
-	// Concept Concept ID to fill when the category is empty.
-	Concept string `json:"concept"`
-
-	// When Conditions that trigger a rule. Supports shorthand forms:
-	//
-	// - `string`: concept ID must be present (any category)
-	// - `string[]`: any of these concept IDs must be present
-	// - `object`: structured `{ any | all | none }` block, possibly nested
-	When RuleWhen `json:"when"`
-}
-
 // ContentEvidenceSpan Evidence range in the exact accepted UTF-8 document bytes.
 type ContentEvidenceSpan struct {
 	// End Zero-based exclusive byte offset.
@@ -1780,7 +1561,9 @@ type ContextAccessRequirementsResult struct {
 	Result AccessRequirementsDescription `json:"result"`
 }
 
-// ContextCrosswalkCandidate One candidate of a cross-field decision a Context's crosswalk applies.
+// ContextCrosswalkCandidate One candidate of a cross-field decision a Context's crosswalk applies, as its handbook prints it. What picks the candidate is one sentence the engine writes, and every fact is written as `CrosswalkMapping` writes it. A selection reads:
+//
+// ```yaml id: shared-audience strategy: first-match candidates:   - id: staff-and-partners     disposition: carry     trigger: "When Audience: Staff and Audience: Partners are both present"     targets: ["Audience: Joint"]     reason: Staff and partners together are the joint audience.   - id: otherwise     disposition: review     trigger: "Otherwise"     reason: Any other mix of audiences needs a reviewer. ```
 //
 // A candidate document may leave its disposition out to mean `carry`. The description always states it, so a reader never applies that default itself.
 type ContextCrosswalkCandidate struct {
@@ -1799,23 +1582,17 @@ type ContextCrosswalkCandidate struct {
 	// ID Stable candidate identifier within its selection.
 	ID string `json:"id"`
 
-	// Mappings Per-assertion mappings activated when this candidate is selected.
+	// Mappings Per-fact mappings that apply when this candidate is selected.
 	Mappings *[]CrosswalkMapping `json:"mappings,omitempty"`
 
-	// Reason Human-readable basis for selecting and applying this candidate.
+	// Reason Why this candidate is chosen and applied as it is.
 	Reason string `json:"reason"`
 
-	// Score Assertions counted by a `most-matches` selection.
-	Score *[]AssertionReference `json:"score,omitempty"`
+	// Targets Facts emitted once when this candidate is selected, written as `CrosswalkMapping.targets` are.
+	Targets *[]string `json:"targets,omitempty"`
 
-	// Sources Source assertions covered when this candidate is selected.
-	Sources *[]AssertionReference `json:"sources,omitempty"`
-
-	// Targets Targets emitted once when this candidate is selected.
-	Targets *[]CrosswalkTarget `json:"targets,omitempty"`
-
-	// When Boolean test over source assertions used to choose a crosswalk candidate.
-	When *CrosswalkSelectionCondition `json:"when,omitempty"`
+	// Trigger When this candidate is chosen, in one sentence: for `first-match`, the facts that pick it; for `most-matches`, the facts it counts; for the fallback, that it applies when no other candidate does.
+	Trigger string `json:"trigger"`
 }
 
 // ContextCrosswalkDescriptor One crosswalk a Context holds, with the reviewed decisions it applies.
@@ -1855,9 +1632,7 @@ type ContextCrosswalkDescriptor struct {
 	Version string `json:"version"`
 }
 
-// ContextCrosswalkSelection One cross-field decision a Context's crosswalk applies.
-//
-// The document form of a selection, with every candidate's treatment written out.
+// ContextCrosswalkSelection One cross-field decision a Context's crosswalk applies, as its handbook prints it, with every candidate's treatment written out.
 type ContextCrosswalkSelection struct {
 	// Candidates Candidates in declared order; order breaks ties, a fallback is last.
 	Candidates []ContextCrosswalkCandidate `json:"candidates"`
@@ -2272,7 +2047,11 @@ type CrosswalkForbiddenTranslationResult struct {
 	TargetScheme ArtifactReference `json:"targetScheme"`
 }
 
-// CrosswalkMapping Reviewed treatment of one source assertion in a directional crosswalk.
+// CrosswalkMapping One mapping of a Context's crosswalk, as its handbook prints it. The engine writes each side from the schemes' own category and concept names, so the row reads without the crosswalk document and carries no ids a program could load back in as a crosswalk. A row reads:
+//
+// ```yaml id: handling-open source: "Handling: Open" targets: ["Audience: Everyone"] disposition: carry reason: Open handling means anyone may read it in the partner scheme. ```
+//
+// That is: "Handling: Open carries to Audience: Everyone, because open handling means anyone may read it in the partner scheme."
 type CrosswalkMapping struct {
 	// Authority Authority or reviewed source behind the mapping, when one exists.
 	Authority *string `json:"authority,omitempty"`
@@ -2286,17 +2065,17 @@ type CrosswalkMapping struct {
 	// Guidance Operator guidance for applying or reviewing this mapping.
 	Guidance *string `json:"guidance,omitempty"`
 
-	// ID Stable identifier for audit and review.
+	// ID Stable identifier the mapping was reviewed under.
 	ID string `json:"id"`
 
-	// Reason Human-readable basis for the decision.
+	// Reason Why the mapping decides as it does.
 	Reason string `json:"reason"`
 
-	// Source Compact reference to an assertion without engine-production metadata.
-	Source AssertionReference `json:"source"`
+	// Source The source fact this mapping decides, written `Category: Concept` in the source scheme's names. A value-bearing concept shows its value in parentheses, such as `Review date: Date (2030-01-01)`.
+	Source string `json:"source"`
 
-	// Targets Target assertions. `carry` mappings emit these automatically; `review` mappings expose them only as proposals. `omit` and `forbid` mappings have no targets.
-	Targets *[]CrosswalkTarget `json:"targets,omitempty"`
+	// Targets The target facts, one per entry, written as `source` is in the target scheme's names. A target that copies the source's value says so, such as `Review date: Date (value copied)`. `carry` emits every entry; `review` proposes them. Absent for `omit` and `forbid`, which have none.
+	Targets *[]string `json:"targets,omitempty"`
 }
 
 // CrosswalkMappingForbidMatch A per-assertion mapping that prohibited a crosswalk translation.
@@ -2363,18 +2142,6 @@ type CrosswalkOutcomeDisposition2 = string
 // `not-selected` is not an `omit`. An `omit` is a reviewed decision to drop the assertion. `not-selected` says a selection chose a different candidate, so nothing decided this assertion on its own. Like an `omit` it emits no targets and leaves the translation settled.
 type CrosswalkOutcome_Disposition struct {
 	union json.RawMessage
-}
-
-// CrosswalkSelectionCondition Boolean test over source assertions used to choose a crosswalk candidate.
-type CrosswalkSelectionCondition struct {
-	// All Every referenced assertion must be present.
-	All *[]AssertionReference `json:"all,omitempty"`
-
-	// Any At least one referenced assertion must be present.
-	Any *[]AssertionReference `json:"any,omitempty"`
-
-	// None None of the referenced assertions may be present.
-	None *[]AssertionReference `json:"none,omitempty"`
 }
 
 // CrosswalkSelectionForbidMatch A selected cross-field candidate that prohibited a crosswalk translation.
@@ -2746,7 +2513,7 @@ type CtxSchemeProcessRequestBody struct {
 	// Outputs The outputs to write into `renders`, each an output address spelled exactly as a key of `renders` is: `surface/view` for a scheme that declares `render.surfaces`, a format id otherwise. Omitted or empty, `renders` is empty. An address the scheme does not declare is refused.
 	Outputs *[]string `json:"outputs,omitempty"`
 
-	// Parts Part markings the whole must cover. The whole is judged as covering them: a part it does not cover is an error, and so is a part that does not read as a marking. Every rank floor is worked out against the whole and these parts together, so a raise never lands below what a part needs, and every proposed fix is proven with them, as `ProcessResult.proposedFixes` states. Each entry is a marking in one of the scheme's part formats, or any format the scheme reads. Empty or absent, the whole stands alone.
+	// Parts Part markings the whole must cover. The whole is judged as covering them: a part it does not cover is an error, and so is a part that does not read as a marking. Every rank floor is worked out against the whole and these parts together, so a raise never lands below what a part needs, and every proposed fix is proven with them, as `ProcessResult.proposedFixes` states. Each entry is a marking in one of the scheme's part formats, or any format the scheme reads. Absent, the marking is judged on its own. A list, even an empty one, makes it the whole of the document those parts belong to, so the document's own whole requirements apply too. With `surface`, they apply only to the categories the call states: those on that surface, and those on the scopes of any facts handed in with it.
 	Parts *[]string `json:"parts,omitempty"`
 
 	// SuggestFor Category ids to answer picker options for, against the settled facts, in `suggestionsFor`. Omitted, nothing is suggested and the field is absent from the result. An id the scheme does not declare is refused.
@@ -2772,6 +2539,11 @@ type CtxSchemeRenderRequestBody struct {
 
 // CtxSchemeScanRequestBody POST /v1/ctx/{ctxId}/{version?}/scheme/scan
 type CtxSchemeScanRequestBody struct {
+	// Document The markings a document carries outside the text a scan reads.
+	//
+	// A host that scans one field of a form holds the rest of the document elsewhere: the whole in a header field, parts in sibling fields. A scheme's part requirement can depend on them, so the scan is told about them. They decide only whether a part marking is required. They are not scanned, and no entry of `results` or `unread` comes from them.
+	Document *ScanDocumentMarkings `json:"document,omitempty"`
+
 	// InputFormat The format the markings in `text` are written in. For a scheme that declares `render.surfaces`, the view they are read as, or one of its forms, as the scheme document's `render.surfaces` defines them. Omitted or empty, recognition works it out.
 	InputFormat *string `json:"inputFormat,omitempty"`
 
@@ -2850,7 +2622,7 @@ type CtxSchemeValidateRequestBody struct {
 	// Omitted or empty, the scheme's default format, or with `render.surfaces`, the written surfaces' defaults for the marking's role, one alone when it writes the others' scopes, by the rule `render.surfaces` states for a request that names no output.
 	OutputFormat *string `json:"outputFormat,omitempty"`
 
-	// Parts Part markings the whole must cover. The whole is judged as covering them: a part it does not cover is an error, and so is a part that does not read as a marking. Each entry is a marking in one of the scheme's part formats, or any format the scheme reads. Empty or absent, the whole stands alone.
+	// Parts Part markings the whole must cover. The whole is judged as covering them: a part it does not cover is an error, and so is a part that does not read as a marking. Each entry is a marking in one of the scheme's part formats, or any format the scheme reads. Absent, the marking is judged on its own. A list, even an empty one, makes it the whole of the document those parts belong to, so the document's own whole requirements apply too.
 	Parts *[]string `json:"parts,omitempty"`
 
 	// Surface Validation surface: names which surface of a marking the input is, using the scheme's scope ids. Omitted, the input is a whole marking and every required category belonging to the marking as a whole must be covered. A scope id selects which categories marked `required: true` must be covered. A whole also needs every category required by a matching `whole.required_categories` condition, regardless of surface.
@@ -3648,24 +3420,6 @@ type GuideFindingDetermination struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
-// GuideMatchSpec A named pattern matcher specification. Use built-in types like 'ipv4', 'email', 'coordinates', or 'regex' with a custom pattern.
-type GuideMatchSpec struct {
-	// CaseSensitive Case-sensitivity for a `type: 'regex'` leaf. When true the pattern compiles without the `i` flag, so an `[A-Z]` class means uppercase only. Absent or false, the pattern matches case-insensitively. Ignored on non-`regex` leaves.
-	CaseSensitive *bool `json:"caseSensitive,omitempty"`
-
-	// Label Display label: overrides the matcher's built-in label.
-	Label *string `json:"label,omitempty"`
-
-	// Pattern Custom regex pattern: only used when type is 'regex'.
-	Pattern *string `json:"pattern,omitempty"`
-
-	// Runtime `runtime: true` marks a matcher provided by the host at runtime. Such a leaf is always valid at load; if the named matcher is not registered it matches nothing here, and resolves normally where it is registered.
-	Runtime *bool `json:"runtime,omitempty"`
-
-	// Type Matcher type: a built-in name (ipv4, cidr, ipv6, mac_address, email, hostname, url, coordinates, mgrs, phone, ssn, credit_card, date, uuid) or 'regex' for custom. Domain-specific packs (usgov, healthcare, financial, ...) add further names when registered.
-	Type string `json:"type"`
-}
-
 // GuideNomination Evidence-preserving lexical nomination requiring analyst review.
 type GuideNomination struct {
 	// Covered Whether the authored marking of the finding's unit already meets what its rule calls for there. A covered finding is not a question; accepting it cites the rule.
@@ -3713,11 +3467,11 @@ type GuideNomination struct {
 	ScopeID string `json:"scopeId"`
 }
 
-// GuideRule A rule in a marking guide: a data-element description with an outcome that contributes to the aggregate marking when activated.
+// GuideRule A rule in a marking guide as a client sees it: what the rule covers and what it contributes to the marking when active.
 //
-// Rules are presented as checkboxes in the UI. `keywords` enables keyword-search filtering; `match` enables text-scan detection (e.g., finding IPv4 addresses in a document body). `outcome.rendered` or `outcome.concepts` provides the marking contribution. Rules with `when` are computed; they auto-activate based on sibling rule selection state and do not appear as user-visible checkboxes.
+// `outcome.rendered` or `outcome.concepts` provides the marking contribution. How the engine finds the rule in text and when a computed rule activates stay with the engine. A scan of supplied text reports which rules it found and the text they matched.
 //
-// This is the named runtime/read-result shape. A guide document authors its rules as `GuideRuleDoc` entries in `guide.rules`.
+// A guide document authors its rules as `GuideRuleDoc` entries in `guide.rules`.
 type GuideRule struct {
 	// Category Guide category ID for grouping in the UI.
 	Category *string `json:"category,omitempty"`
@@ -3730,12 +3484,6 @@ type GuideRule struct {
 
 	// ID Unique identifier within the guide.
 	ID string `json:"id"`
-
-	// Keywords Searchable terms for literal keyword filtering (absent on computed rules).
-	Keywords *[]string `json:"keywords,omitempty"`
-
-	// Match Named pattern matchers for content evaluation. Each entry is a `MatchNode`: a leaf spec referencing a built-in matcher (e.g. `{ type: 'ipv4' }`) or a custom regex (`{ type: 'regex', pattern: '...' }`), or a combinator node (`any` / `all` / `not` / `near` / `context` / `validate`) composed over child nodes. When content is evaluated, both `keywords` and `match` are checked.
-	Match *[]MatchNode `json:"match,omitempty"`
 
 	// Name Human-readable display name.
 	Name string `json:"name"`
@@ -3751,9 +3499,6 @@ type GuideRule struct {
 
 	// Reference The rule's own reference in its guide, such as an item number. Shown with the guide's name when the rule may apply.
 	Reference *string `json:"reference,omitempty"`
-
-	// When A block of conditions over the rules the user selected. Every list present must hold: `any` when one of its nodes holds, `all` when each does, `none` when none does.
-	When *GuideWhen `json:"when,omitempty"`
 }
 
 // GuideRuleOutcome The effect of a guide rule: what it contributes to the marking.
@@ -3796,9 +3541,6 @@ type GuideRuleView struct {
 	// IsComputed True when the rule has a `when` condition and is activated by it.
 	IsComputed bool `json:"isComputed"`
 
-	// Keywords The keywords a text scan matches for this rule.
-	Keywords []string `json:"keywords"`
-
 	// MatcherLabels Labels like "IPv4 address", "CIDR block", already resolved via getMatcher.
 	MatcherLabels []string `json:"matcherLabels"`
 
@@ -3834,11 +3576,11 @@ type GuideScanResult struct {
 	// MatchedKeywords Each keyword or matcher label that fired, once each.
 	MatchedKeywords []string `json:"matchedKeywords"`
 
-	// Rule A rule in a marking guide: a data-element description with an outcome that contributes to the aggregate marking when activated.
+	// Rule A rule in a marking guide as a client sees it: what the rule covers and what it contributes to the marking when active.
 	//
-	// Rules are presented as checkboxes in the UI. `keywords` enables keyword-search filtering; `match` enables text-scan detection (e.g., finding IPv4 addresses in a document body). `outcome.rendered` or `outcome.concepts` provides the marking contribution. Rules with `when` are computed; they auto-activate based on sibling rule selection state and do not appear as user-visible checkboxes.
+	// `outcome.rendered` or `outcome.concepts` provides the marking contribution. How the engine finds the rule in text and when a computed rule activates stay with the engine. A scan of supplied text reports which rules it found and the text they matched.
 	//
-	// This is the named runtime/read-result shape. A guide document authors its rules as `GuideRuleDoc` entries in `guide.rules`.
+	// A guide document authors its rules as `GuideRuleDoc` entries in `guide.rules`.
 	Rule GuideRule `json:"rule"`
 
 	// Spans Every place in the text where the rule fired, in the order found.
@@ -3957,52 +3699,6 @@ type GuideViewResponse struct {
 	Vocabulary *Vocabulary `json:"vocabulary,omitempty"`
 }
 
-// GuideWhen A block of conditions over the rules the user selected. Every list present must hold: `any` when one of its nodes holds, `all` when each does, `none` when none does.
-type GuideWhen struct {
-	// All Every one of these holds.
-	All *[]GuideWhenNode `json:"all,omitempty"`
-
-	// Any At least one of these holds.
-	Any *[]GuideWhenNode `json:"any,omitempty"`
-
-	// None None of these holds.
-	None *[]GuideWhenNode `json:"none,omitempty"`
-}
-
-// GuideWhenHas A guide condition that holds when the user selected one rule.
-type GuideWhenHas struct {
-	// Has The id of a selectable rule of this guide.
-	Has string `json:"has"`
-}
-
-// GuideWhenNode One node of a guide `when` block: a condition, or a nested block.
-type GuideWhenNode struct {
-	union json.RawMessage
-}
-
-// GuideWhenOperator The tests a guide `when` condition can apply to the rules the user selected. `has_concept` and `not_has_concept` name a rule by id in `value`; the `count_*` tests (greater than, greater than or equal, equal, less than, less than or equal) compare the number of selected rules with the number in `value`; `has_content` holds when any rule is selected.
-type GuideWhenOperator string
-
-// GuideWhenTest A guide condition that tests the user's selection with an operator.
-type GuideWhenTest struct {
-	// Operator The tests a guide `when` condition can apply to the rules the user selected. `has_concept` and `not_has_concept` name a rule by id in `value`; the `count_*` tests (greater than, greater than or equal, equal, less than, less than or equal) compare the number of selected rules with the number in `value`; `has_content` holds when any rule is selected.
-	Operator GuideWhenOperator `json:"operator"`
-
-	// Value A rule id for `has_concept` and `not_has_concept`, a count for the `count_*` tests, absent for `has_content`.
-	Value *GuideWhenTest_Value `json:"value,omitempty"`
-}
-
-// GuideWhenTestValue0 defines model for GuideWhenTest.Value.0.
-type GuideWhenTestValue0 = string
-
-// GuideWhenTestValue1 defines model for GuideWhenTest.Value.1.
-type GuideWhenTestValue1 = float32
-
-// GuideWhenTest_Value A rule id for `has_concept` and `not_has_concept`, a count for the `count_*` tests, absent for `has_content`.
-type GuideWhenTest_Value struct {
-	union json.RawMessage
-}
-
 // HealthResponse Response body for GET /v1/health
 type HealthResponse struct {
 	// AbiVersion Version of the wire interface this server speaks, fixed at `v1`. A client can compare it against the version it was built for before making calls.
@@ -4090,21 +3786,6 @@ type ManualGuideSelectionInput struct {
 	Rule RuleReference `json:"rule"`
 }
 
-// MarkingColorRule Ordered scheme-default or host display-color override.
-type MarkingColorRule struct {
-	// Color Portable scheme-default display colors, carried as a text/background pair so contrast is authored together. In category mode they are declared only on concepts in the category named by `render.color_from`; consuming hosts may override them.
-	//
-	// Both values are CSS hex (`#rgb` or `#rrggbb`). The pair travels together so a host never composes one authored color against an unknown surface (the white-on-white failure mode).
-	Color ConceptColor `json:"color"`
-
-	// When Conditions that trigger a rule. Supports shorthand forms:
-	//
-	// - `string`: concept ID must be present (any category)
-	// - `string[]`: any of these concept IDs must be present
-	// - `object`: structured `{ any | all | none }` block, possibly nested
-	When *RuleWhen `json:"when,omitempty"`
-}
-
 // MarkingValidation How an audit judged one authored marking, whole or part.
 //
 // `valid` and `inputWasValid` mean exactly what `ValidateResult` defines them to mean. An audit asks whether the marking was right as the author wrote it, and that is `inputWasValid`; `valid` says whether it stands once the engine has settled it, as it does everywhere else.
@@ -4116,6 +3797,11 @@ type MarkingValidation struct {
 
 	// Assertions The facts the marking states, settled and listed in print order as a validate result's `assertions` are, in the role the marking has in this document.
 	Assertions []Assertion `json:"assertions"`
+
+	// DisplayColor Portable scheme-default display colors, carried as a text/background pair so contrast is authored together. In category mode they are declared only on concepts in the category named by `render.color_from`; consuming hosts may override them.
+	//
+	// Both values are CSS hex (`#rgb` or `#rrggbb`). The pair travels together so a host never composes one authored color against an unknown surface (the white-on-white failure mode).
+	DisplayColor *ConceptColor `json:"displayColor,omitempty"`
 
 	// Errors What the scheme's rules find wrong with the settled marking.
 	Errors []ValidationError `json:"errors"`
@@ -4139,128 +3825,6 @@ type MarkingValidation struct {
 	// Valid Whether the marking stands once settled, as `ValidateResult.valid`.
 	Valid bool `json:"valid"`
 }
-
-// MatchAllNode The `all` combinator: every child must match, and all children must overlap within `within` of the first child's span. The emitted span is the first child's (the anchor). Used to require several signals co-occur.
-type MatchAllNode struct {
-	// All The signals that must all match. The first is the anchor whose span is kept.
-	All []MatchNode `json:"all"`
-
-	// Label Display label for this node's matches. Defaults to `all`.
-	Label *string `json:"label,omitempty"`
-
-	// Within A bounded proximity window. Exactly one token or character bound is present, so a windowed operation can never widen to the whole line accidentally.
-	Within Win `json:"within"`
-}
-
-// MatchAnyNode The `any` combinator: a union of child spans under one label. Used to express a multi-format value as several small, individually screened leaves instead of one giant alternation.
-type MatchAnyNode struct {
-	// Any The alternatives. A span any of them matches is a match.
-	Any []MatchNode `json:"any"`
-
-	// Label Display label for this node's matches. Defaults to `any`.
-	Label *string `json:"label,omitempty"`
-}
-
-// MatchContextExpression Cue relationship used by the context combinator.
-type MatchContextExpression struct {
-	// Candidate A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-	Candidate MatchNode `json:"candidate"`
-
-	// Cue A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-	Cue MatchNode `json:"cue"`
-
-	// Side Relative position accepted by a context-expression cue.
-	Side *MatchContextSide `json:"side,omitempty"`
-
-	// Within A bounded proximity window. Exactly one token or character bound is present, so a windowed operation can never widen to the whole line accidentally.
-	Within Win `json:"within"`
-}
-
-// MatchContextNode The `context` combinator: keep each `candidate` span only when a `cue` span lies within `within` on the given `side` (default `both`). Used to require a positive cue (e.g. a ZIP only counts with a postal/state cue nearby).
-type MatchContextNode struct {
-	// Context Cue relationship used by the context combinator.
-	Context MatchContextExpression `json:"context"`
-
-	// Label Display label for this node's matches. Defaults to `context`.
-	Label *string `json:"label,omitempty"`
-}
-
-// MatchContextSide Relative position accepted by a context-expression cue.
-type MatchContextSide string
-
-// MatchNearEmit Span emitted by a near-expression match.
-type MatchNearEmit string
-
-// MatchNearExpression Pairing expression used by the near combinator.
-type MatchNearExpression struct {
-	// A A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-	A MatchNode `json:"a"`
-
-	// B A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-	B MatchNode `json:"b"`
-
-	// Emit Span emitted by a near-expression match.
-	Emit *MatchNearEmit `json:"emit,omitempty"`
-
-	// Within A bounded proximity window. Exactly one token or character bound is present, so a windowed operation can never widen to the whole line accidentally.
-	Within Win `json:"within"`
-}
-
-// MatchNearNode The `near` combinator: pair an `a` span with a `b` span that lies within `within`. `emit` selects which span survives: the `a` span (default), the `b` span, or the envelope spanning both.
-type MatchNearNode struct {
-	// Label Display label for this node's matches. Defaults to `near`.
-	Label *string `json:"label,omitempty"`
-
-	// Near Pairing expression used by the near combinator.
-	Near MatchNearExpression `json:"near"`
-}
-
-// MatchNode A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-type MatchNode struct {
-	union json.RawMessage
-}
-
-// MatchNotNode The `not` combinator: keep each `of` candidate span only when NO `not` span lies within `within` of it. Drops a candidate that has a competing cue nearby.
-type MatchNotNode struct {
-	// Label Display label for this node's matches. Defaults to `not`.
-	Label *string `json:"label,omitempty"`
-
-	// Not A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-	Not MatchNode `json:"not"`
-
-	// Of A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-	Of MatchNode `json:"of"`
-
-	// Within A bounded proximity window. Exactly one token or character bound is present, so a windowed operation can never widen to the whole line accidentally.
-	Within Win `json:"within"`
-}
-
-// MatchValidateNode The `validate` combinator: run the named validator over each `candidate` span's matched text and keep the candidate when the validator passes (`keep: 'pass'`, the default) or when it fails (`keep: 'fail'`). The validator is content-free arithmetic or structure registered in the validator registry; an unknown name is a load-time error.
-type MatchValidateNode struct {
-	// Label Display label for this node's matches. Defaults to `validate`.
-	Label *string `json:"label,omitempty"`
-
-	// Validate Validator invocation used by the validate combinator.
-	Validate MatchValidationExpression `json:"validate"`
-}
-
-// MatchValidationExpression Validator invocation used by the validate combinator.
-type MatchValidationExpression struct {
-	// Args Optional opaque arguments passed through to the validator.
-	Args interface{} `json:"args,omitempty"`
-
-	// Candidate A declarative match expression: a `GuideMatchSpec` leaf, or one of the combinator nodes composed over child nodes. A guide rule's `match` array is a list of these.
-	Candidate MatchNode `json:"candidate"`
-
-	// Keep Validator outcome retained by a validation expression.
-	Keep *MatchValidationKeep `json:"keep,omitempty"`
-
-	// With Registered validator name.
-	With string `json:"with"`
-}
-
-// MatchValidationKeep Validator outcome retained by a validation expression.
-type MatchValidationKeep string
 
 // Notice A notice that was resolved and collected for a specific concept in a processed marking. Notices originate from the concept's `documentation.notices` definitions and may be conditional (only fire when another concept is simultaneously asserted) or unconditional.
 //
@@ -4604,6 +4168,11 @@ type RenderResponse struct {
 	// A caller that needs full-state preservation reads this. A caller that wants a human projection can ignore it and still get a useful string.
 	Assessment RenderAssessment `json:"assessment"`
 
+	// DisplayColor Portable scheme-default display colors, carried as a text/background pair so contrast is authored together. In category mode they are declared only on concepts in the category named by `render.color_from`; consuming hosts may override them.
+	//
+	// Both values are CSS hex (`#rgb` or `#rrggbb`). The pair travels together so a host never composes one authored color against an unknown surface (the white-on-white failure mode).
+	DisplayColor *ConceptColor `json:"displayColor,omitempty"`
+
 	// Result The rendered marking string.
 	Result string `json:"result"`
 }
@@ -4620,6 +4189,11 @@ type RenderResult struct {
 	//
 	// A caller that needs full-state preservation reads this. A caller that wants a human projection can ignore it and still get a useful string.
 	Assessment RenderAssessment `json:"assessment"`
+
+	// DisplayColor Portable scheme-default display colors, carried as a text/background pair so contrast is authored together. In category mode they are declared only on concepts in the category named by `render.color_from`; consuming hosts may override them.
+	//
+	// Both values are CSS hex (`#rgb` or `#rrggbb`). The pair travels together so a host never composes one authored color against an unknown surface (the white-on-white failure mode).
+	DisplayColor *ConceptColor `json:"displayColor,omitempty"`
 
 	// Rendered The rendered marking.
 	Rendered string `json:"rendered"`
@@ -4653,55 +4227,6 @@ type RenderedSurface struct {
 // Rollup Canonical rollup operator. `pipeline` requires a matching entry in the scheme's `rollup_pipelines`. Most merge operators are set-algebraic over each input's assertions; rank-based operators (max/min) require categories whose concepts declare `rank`.
 type Rollup string
 
-// RuleCondition A single condition in a rule's `when` block. Can test category contents, processing context role, or concept presence.
-type RuleCondition struct {
-	// Category Category to evaluate against. Also serves as a shorthand matching any concept in this category within when blocks.
-	Category *string `json:"category,omitempty"`
-
-	// Has Shorthand for has_concept: check if this concept is present
-	Has *string `json:"has,omitempty"`
-
-	// Operator The test a scheme condition applies to one category's assertions. `has_concept` and `not_has_concept` name a concept in `value`; `has_content` holds when the category holds anything; the `count_*` tests (greater than, greater than or equal, equal, less than, less than or equal) compare the number of concepts in the category with the number in `value`; `min_rank` holds when the category holds a concept ranked at or above the rank in `value`; `subset_of` holds when this category's concepts are a subset of the category named in `value`, and `shares_concept_with` when the two share a concept; `every_has_concept` and `any_lacks_concept` ask whether every assertion set, or at least one, holds the concept named in `value`.
-	Operator *RuleConditionOperator `json:"operator,omitempty"`
-
-	// Role Structural role of a marking within a processing operation.
-	Role *ProcessingRole `json:"role,omitempty"`
-
-	// Target Assertion set a rule condition is evaluated against.
-	//
-	// - `'self'` (default): the assertions currently under evaluation.
-	// - `'context'`: the assertions of the whole marking this one is part of. Such a condition has an answer only when the part has a verified whole, one that reads and is valid. Without one (no whole given, a whole that does not read, or a whole that reads but is invalid) the condition is unresolved, and so is any `all`, `any` or `none` around it whose answer depends on it. A rule whose `when` is unresolved never fires, changes no value, reports no error and offers no fix; a check rule (`require`, `require_any`, `restrict`, `forbid`, `exclusive`, `cardinality`) that the marking already meets still passes, and any other unresolved rule gives the part the `_whole_unverified` notice. A part's stand-in for its whole's values is not left open this way: without a verified whole it is a `_stand_in_requires_whole` error. See `ProcessingContext.partOf`.
-	// - `'contributors'`: each contributing assertion set that went into an aggregate, evaluated separately. The condition holds only when EVERY contributor satisfies it, and it is never satisfied outside aggregation, where there are no contributors to inspect. Use it to describe what must be true of every part of a document, which the merged set can no longer answer once the parts have been collapsed into one.
-	Target *RuleConditionTarget `json:"target,omitempty"`
-
-	// Value Explicit value for the operator
-	Value *RuleCondition_Value `json:"value,omitempty"`
-}
-
-// RuleConditionValue0 defines model for RuleCondition.Value.0.
-type RuleConditionValue0 = string
-
-// RuleConditionValue1 defines model for RuleCondition.Value.1.
-type RuleConditionValue1 = float32
-
-// RuleCondition_Value Explicit value for the operator
-type RuleCondition_Value struct {
-	union json.RawMessage
-}
-
-// RuleConditionOperator The test a scheme condition applies to one category's assertions. `has_concept` and `not_has_concept` name a concept in `value`; `has_content` holds when the category holds anything; the `count_*` tests (greater than, greater than or equal, equal, less than, less than or equal) compare the number of concepts in the category with the number in `value`; `min_rank` holds when the category holds a concept ranked at or above the rank in `value`; `subset_of` holds when this category's concepts are a subset of the category named in `value`, and `shares_concept_with` when the two share a concept; `every_has_concept` and `any_lacks_concept` ask whether every assertion set, or at least one, holds the concept named in `value`.
-type RuleConditionOperator string
-
-// RuleConditionTarget Assertion set a rule condition is evaluated against.
-//
-// - `'self'` (default): the assertions currently under evaluation.
-// - `'context'`: the assertions of the whole marking this one is part of. Such a condition has an answer only when the part has a verified whole, one that reads and is valid. Without one (no whole given, a whole that does not read, or a whole that reads but is invalid) the condition is unresolved, and so is any `all`, `any` or `none` around it whose answer depends on it. A rule whose `when` is unresolved never fires, changes no value, reports no error and offers no fix; a check rule (`require`, `require_any`, `restrict`, `forbid`, `exclusive`, `cardinality`) that the marking already meets still passes, and any other unresolved rule gives the part the `_whole_unverified` notice. A part's stand-in for its whole's values is not left open this way: without a verified whole it is a `_stand_in_requires_whole` error. See `ProcessingContext.partOf`.
-// - `'contributors'`: each contributing assertion set that went into an aggregate, evaluated separately. The condition holds only when EVERY contributor satisfies it, and it is never satisfied outside aggregation, where there are no contributors to inspect. Use it to describe what must be true of every part of a document, which the merged set can no longer answer once the parts have been collapsed into one.
-type RuleConditionTarget string
-
-// RuleContributorQuantifier Quantifies a condition block over contributing assertion sets.
-type RuleContributorQuantifier string
-
 // RuleReference Identifies the exact resolved semantics of one policy rule.
 type RuleReference struct {
 	// Artifact Identifies an immutable artifact participating in a composed operation.
@@ -4714,44 +4239,15 @@ type RuleReference struct {
 	RuleID string `json:"ruleId"`
 }
 
-// RuleWhen Conditions that trigger a rule. Supports shorthand forms:
+// ScanDocumentMarkings The markings a document carries outside the text a scan reads.
 //
-// - `string`: concept ID must be present (any category)
-// - `string[]`: any of these concept IDs must be present
-// - `object`: structured `{ any | all | none }` block, possibly nested
-type RuleWhen struct {
-	union json.RawMessage
-}
+// A host that scans one field of a form holds the rest of the document elsewhere: the whole in a header field, parts in sibling fields. A scheme's part requirement can depend on them, so the scan is told about them. They decide only whether a part marking is required. They are not scanned, and no entry of `results` or `unread` comes from them.
+type ScanDocumentMarkings struct {
+	// Parts Part markings the document holds outside the scanned text, such as those in other fields. Each entry is a marking in one of the scheme's part formats, or any format the scheme reads. Empty or absent, the document holds no part outside the scanned text.
+	Parts *[]string `json:"parts,omitempty"`
 
-// RuleWhen0 defines model for RuleWhen.0.
-type RuleWhen0 = string
-
-// RuleWhen1 defines model for RuleWhen.1.
-type RuleWhen1 = []string
-
-// RuleWhenNode A leaf condition or recursively nested boolean quantifier in a rule tree.
-type RuleWhenNode struct {
-	union json.RawMessage
-}
-
-// RuleWhenQuantifier A node in a rule `when`-tree: either a leaf `RuleCondition` or a nested quantifier (`any` / `all` / `none`) over further nodes.
-//
-// The tree structure allows arbitrarily deep boolean logic within a rule's trigger condition. Leaf nodes test assertion or context state; inner nodes combine them with OR (`any`), AND (`all`), or NOT-OR (`none`).
-type RuleWhenQuantifier struct {
-	// All Satisfied when every one of these nodes is.
-	All *[]RuleWhenNode `json:"all,omitempty"`
-
-	// Any Satisfied when at least one of these nodes is.
-	Any *[]RuleWhenNode `json:"any,omitempty"`
-
-	// None Satisfied when none of these nodes is.
-	None *[]RuleWhenNode `json:"none,omitempty"`
-
-	// Quantifier Quantifies a condition block over contributing assertion sets.
-	Quantifier *RuleContributorQuantifier `json:"quantifier,omitempty"`
-
-	// Target Evaluate this entire boolean block within each contributor.
-	Target *string `json:"target,omitempty"`
+	// Whole The document's whole marking, as text, in any format the scheme reads a whole in. Absent, the document has no whole outside the scanned text.
+	Whole *string `json:"whole,omitempty"`
 }
 
 // ScanLimits How far a scan got, and what stopped it.
@@ -4787,6 +4283,9 @@ type ScanResponseBody struct {
 
 	// Results The markings the scan found, in document order.
 	Results []ScanResult `json:"results"`
+
+	// Unmarked The spans of `text` that no part marking governs, in document order, listed only where the scheme requires a part marking for the document `text` and the request's `document` form together. Empty when the scheme has no parts, requires none, or its requirement does not hold for that document. Text beyond a stopped scan is absent: when `limits.status` is `resource-limit`, the spans cover only the text the scan read.
+	Unmarked []ScanUnmarkedSpan `json:"unmarked"`
 
 	// Unread Failed part marking reads with recognition evidence, in document order. Delimiters alone do not qualify. Text beyond a stopped scan is absent.
 	Unread []UnreadMark `json:"unread"`
@@ -4837,6 +4336,17 @@ type ScanResult struct {
 // `complete` means the whole document was offered to recognition. `resource-limit` means the budget was spent or the caller aborted.
 type ScanStatus string
 
+// ScanUnmarkedSpan A span of scanned text that no part marking governs, where the scheme requires one.
+//
+// How much text a part marking governs is the scheme's to say. `start`/`end` are offsets in UTF-16 code units in the input text, as on `ScanResult`.
+type ScanUnmarkedSpan struct {
+	// End End position in the input text
+	End int `json:"end"`
+
+	// Start Start position in the input text
+	Start int `json:"start"`
+}
+
 // SchemeScope One scope a scheme declares, as the scopes resource lists it.
 type SchemeScope struct {
 	// ID Scope identifier, referenced by `scopes` on concepts and categories.
@@ -4855,9 +4365,6 @@ type SchemeScopesResponse = []SchemeScope
 type SchemeSummary struct {
 	// ColorFrom Single-category scheme-default color source, when category mode is used.
 	ColorFrom *string `json:"colorFrom,omitempty"`
-
-	// ColorRules Ordered rule-driven color outcomes, when rule mode is used.
-	ColorRules *[]MarkingColorRule `json:"colorRules,omitempty"`
 
 	// ContextFormats Render format IDs grouped by role. For a scheme without `render.surfaces`, `whole.read_in` and `part.read_in`, which the scanner reads a marking's role from. For a scheme with them, the scanner takes the role from the view a marking was read as, and these lists are derived from the views for a caller that picks a format per role: each role lists the forms of the views that state it, `format`, case formats and `also_read_in` in that order, surfaces and views in declared order and each format once.
 	ContextFormats *struct {
@@ -4898,6 +4405,9 @@ type SchemeSummary struct {
 
 	// HasParts Whether the scheme declares parts. False: nothing is read as a part, no part is required, and a request that names the part role is refused.
 	HasParts bool `json:"hasParts"`
+
+	// HasWholeCategoryRequirements Whether the scheme names categories a whole marking must carry, under any condition. Which categories, and when, stay with the runtime.
+	HasWholeCategoryRequirements bool `json:"hasWholeCategoryRequirements"`
 
 	// ID Scheme identifier from the scheme metadata.
 	ID string `json:"id"`
@@ -5066,12 +4576,6 @@ type TierComposition struct {
 
 	// View View for the composed token's child; falls back to the field's view.
 	View *string `json:"view,omitempty"`
-}
-
-// TokenWindow Proximity measured in whitespace-delimited tokens.
-type TokenWindow struct {
-	// Tokens The largest distance allowed between two spans, counted in whitespace-delimited tokens between their nearest edges.
-	Tokens int `json:"tokens"`
 }
 
 // TraceEntry One step in the engine's explanation trace: which stage acted, what it did, and which concept/rule was involved.
@@ -5365,11 +4869,6 @@ type Warning struct {
 
 // WarningKind Non-blocking warning category: a deprecated concept, a scheme's authored `warn` rule, or a notice the engine gives about the operation itself.
 type WarningKind string
-
-// Win A bounded proximity window. Exactly one token or character bound is present, so a windowed operation can never widen to the whole line accidentally.
-type Win struct {
-	union json.RawMessage
-}
 
 // ApplicationID defines model for ApplicationId.
 type ApplicationID = string
@@ -5775,68 +5274,6 @@ type CtxSchemeSuggestForCategoriesJSONRequestBody = CtxSchemeSuggestForCategorie
 // CtxSchemeValidateJSONRequestBody defines body for CtxSchemeValidate for application/json ContentType.
 type CtxSchemeValidateJSONRequestBody = CtxSchemeValidateRequestBody
 
-// AsCategoryViewDefaultConcept0 returns the union data inside the CategoryView_DefaultConcept as a CategoryViewDefaultConcept0
-func (t CategoryView_DefaultConcept) AsCategoryViewDefaultConcept0() (CategoryViewDefaultConcept0, error) {
-	var body CategoryViewDefaultConcept0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromCategoryViewDefaultConcept0 overwrites any union data inside the CategoryView_DefaultConcept as the provided CategoryViewDefaultConcept0
-func (t *CategoryView_DefaultConcept) FromCategoryViewDefaultConcept0(v CategoryViewDefaultConcept0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeCategoryViewDefaultConcept0 performs a merge with any union data inside the CategoryView_DefaultConcept, using the provided CategoryViewDefaultConcept0
-func (t *CategoryView_DefaultConcept) MergeCategoryViewDefaultConcept0(v CategoryViewDefaultConcept0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsConditionalDefaultConcept returns the union data inside the CategoryView_DefaultConcept as a ConditionalDefaultConcept
-func (t CategoryView_DefaultConcept) AsConditionalDefaultConcept() (ConditionalDefaultConcept, error) {
-	var body ConditionalDefaultConcept
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromConditionalDefaultConcept overwrites any union data inside the CategoryView_DefaultConcept as the provided ConditionalDefaultConcept
-func (t *CategoryView_DefaultConcept) FromConditionalDefaultConcept(v ConditionalDefaultConcept) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeConditionalDefaultConcept performs a merge with any union data inside the CategoryView_DefaultConcept, using the provided ConditionalDefaultConcept
-func (t *CategoryView_DefaultConcept) MergeConditionalDefaultConcept(v ConditionalDefaultConcept) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t CategoryView_DefaultConcept) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *CategoryView_DefaultConcept) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
 // AsSortType returns the union data inside the CategoryView_Sort as a SortType
 func (t CategoryView_Sort) AsSortType() (SortType, error) {
 	var body SortType
@@ -6173,560 +5610,6 @@ func (t *FormatSyntaxType) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsGuideWhenHas returns the union data inside the GuideWhenNode as a GuideWhenHas
-func (t GuideWhenNode) AsGuideWhenHas() (GuideWhenHas, error) {
-	var body GuideWhenHas
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromGuideWhenHas overwrites any union data inside the GuideWhenNode as the provided GuideWhenHas
-func (t *GuideWhenNode) FromGuideWhenHas(v GuideWhenHas) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeGuideWhenHas performs a merge with any union data inside the GuideWhenNode, using the provided GuideWhenHas
-func (t *GuideWhenNode) MergeGuideWhenHas(v GuideWhenHas) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsGuideWhenTest returns the union data inside the GuideWhenNode as a GuideWhenTest
-func (t GuideWhenNode) AsGuideWhenTest() (GuideWhenTest, error) {
-	var body GuideWhenTest
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromGuideWhenTest overwrites any union data inside the GuideWhenNode as the provided GuideWhenTest
-func (t *GuideWhenNode) FromGuideWhenTest(v GuideWhenTest) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeGuideWhenTest performs a merge with any union data inside the GuideWhenNode, using the provided GuideWhenTest
-func (t *GuideWhenNode) MergeGuideWhenTest(v GuideWhenTest) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsGuideWhen returns the union data inside the GuideWhenNode as a GuideWhen
-func (t GuideWhenNode) AsGuideWhen() (GuideWhen, error) {
-	var body GuideWhen
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromGuideWhen overwrites any union data inside the GuideWhenNode as the provided GuideWhen
-func (t *GuideWhenNode) FromGuideWhen(v GuideWhen) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeGuideWhen performs a merge with any union data inside the GuideWhenNode, using the provided GuideWhen
-func (t *GuideWhenNode) MergeGuideWhen(v GuideWhen) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t GuideWhenNode) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *GuideWhenNode) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsGuideWhenTestValue0 returns the union data inside the GuideWhenTest_Value as a GuideWhenTestValue0
-func (t GuideWhenTest_Value) AsGuideWhenTestValue0() (GuideWhenTestValue0, error) {
-	var body GuideWhenTestValue0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromGuideWhenTestValue0 overwrites any union data inside the GuideWhenTest_Value as the provided GuideWhenTestValue0
-func (t *GuideWhenTest_Value) FromGuideWhenTestValue0(v GuideWhenTestValue0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeGuideWhenTestValue0 performs a merge with any union data inside the GuideWhenTest_Value, using the provided GuideWhenTestValue0
-func (t *GuideWhenTest_Value) MergeGuideWhenTestValue0(v GuideWhenTestValue0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsGuideWhenTestValue1 returns the union data inside the GuideWhenTest_Value as a GuideWhenTestValue1
-func (t GuideWhenTest_Value) AsGuideWhenTestValue1() (GuideWhenTestValue1, error) {
-	var body GuideWhenTestValue1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromGuideWhenTestValue1 overwrites any union data inside the GuideWhenTest_Value as the provided GuideWhenTestValue1
-func (t *GuideWhenTest_Value) FromGuideWhenTestValue1(v GuideWhenTestValue1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeGuideWhenTestValue1 performs a merge with any union data inside the GuideWhenTest_Value, using the provided GuideWhenTestValue1
-func (t *GuideWhenTest_Value) MergeGuideWhenTestValue1(v GuideWhenTestValue1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t GuideWhenTest_Value) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *GuideWhenTest_Value) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsGuideMatchSpec returns the union data inside the MatchNode as a GuideMatchSpec
-func (t MatchNode) AsGuideMatchSpec() (GuideMatchSpec, error) {
-	var body GuideMatchSpec
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromGuideMatchSpec overwrites any union data inside the MatchNode as the provided GuideMatchSpec
-func (t *MatchNode) FromGuideMatchSpec(v GuideMatchSpec) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeGuideMatchSpec performs a merge with any union data inside the MatchNode, using the provided GuideMatchSpec
-func (t *MatchNode) MergeGuideMatchSpec(v GuideMatchSpec) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsMatchAnyNode returns the union data inside the MatchNode as a MatchAnyNode
-func (t MatchNode) AsMatchAnyNode() (MatchAnyNode, error) {
-	var body MatchAnyNode
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMatchAnyNode overwrites any union data inside the MatchNode as the provided MatchAnyNode
-func (t *MatchNode) FromMatchAnyNode(v MatchAnyNode) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMatchAnyNode performs a merge with any union data inside the MatchNode, using the provided MatchAnyNode
-func (t *MatchNode) MergeMatchAnyNode(v MatchAnyNode) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsMatchAllNode returns the union data inside the MatchNode as a MatchAllNode
-func (t MatchNode) AsMatchAllNode() (MatchAllNode, error) {
-	var body MatchAllNode
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMatchAllNode overwrites any union data inside the MatchNode as the provided MatchAllNode
-func (t *MatchNode) FromMatchAllNode(v MatchAllNode) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMatchAllNode performs a merge with any union data inside the MatchNode, using the provided MatchAllNode
-func (t *MatchNode) MergeMatchAllNode(v MatchAllNode) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsMatchNotNode returns the union data inside the MatchNode as a MatchNotNode
-func (t MatchNode) AsMatchNotNode() (MatchNotNode, error) {
-	var body MatchNotNode
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMatchNotNode overwrites any union data inside the MatchNode as the provided MatchNotNode
-func (t *MatchNode) FromMatchNotNode(v MatchNotNode) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMatchNotNode performs a merge with any union data inside the MatchNode, using the provided MatchNotNode
-func (t *MatchNode) MergeMatchNotNode(v MatchNotNode) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsMatchNearNode returns the union data inside the MatchNode as a MatchNearNode
-func (t MatchNode) AsMatchNearNode() (MatchNearNode, error) {
-	var body MatchNearNode
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMatchNearNode overwrites any union data inside the MatchNode as the provided MatchNearNode
-func (t *MatchNode) FromMatchNearNode(v MatchNearNode) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMatchNearNode performs a merge with any union data inside the MatchNode, using the provided MatchNearNode
-func (t *MatchNode) MergeMatchNearNode(v MatchNearNode) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsMatchContextNode returns the union data inside the MatchNode as a MatchContextNode
-func (t MatchNode) AsMatchContextNode() (MatchContextNode, error) {
-	var body MatchContextNode
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMatchContextNode overwrites any union data inside the MatchNode as the provided MatchContextNode
-func (t *MatchNode) FromMatchContextNode(v MatchContextNode) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMatchContextNode performs a merge with any union data inside the MatchNode, using the provided MatchContextNode
-func (t *MatchNode) MergeMatchContextNode(v MatchContextNode) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsMatchValidateNode returns the union data inside the MatchNode as a MatchValidateNode
-func (t MatchNode) AsMatchValidateNode() (MatchValidateNode, error) {
-	var body MatchValidateNode
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromMatchValidateNode overwrites any union data inside the MatchNode as the provided MatchValidateNode
-func (t *MatchNode) FromMatchValidateNode(v MatchValidateNode) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeMatchValidateNode performs a merge with any union data inside the MatchNode, using the provided MatchValidateNode
-func (t *MatchNode) MergeMatchValidateNode(v MatchValidateNode) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t MatchNode) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *MatchNode) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsRuleConditionValue0 returns the union data inside the RuleCondition_Value as a RuleConditionValue0
-func (t RuleCondition_Value) AsRuleConditionValue0() (RuleConditionValue0, error) {
-	var body RuleConditionValue0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRuleConditionValue0 overwrites any union data inside the RuleCondition_Value as the provided RuleConditionValue0
-func (t *RuleCondition_Value) FromRuleConditionValue0(v RuleConditionValue0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRuleConditionValue0 performs a merge with any union data inside the RuleCondition_Value, using the provided RuleConditionValue0
-func (t *RuleCondition_Value) MergeRuleConditionValue0(v RuleConditionValue0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsRuleConditionValue1 returns the union data inside the RuleCondition_Value as a RuleConditionValue1
-func (t RuleCondition_Value) AsRuleConditionValue1() (RuleConditionValue1, error) {
-	var body RuleConditionValue1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRuleConditionValue1 overwrites any union data inside the RuleCondition_Value as the provided RuleConditionValue1
-func (t *RuleCondition_Value) FromRuleConditionValue1(v RuleConditionValue1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRuleConditionValue1 performs a merge with any union data inside the RuleCondition_Value, using the provided RuleConditionValue1
-func (t *RuleCondition_Value) MergeRuleConditionValue1(v RuleConditionValue1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t RuleCondition_Value) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *RuleCondition_Value) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsRuleWhen0 returns the union data inside the RuleWhen as a RuleWhen0
-func (t RuleWhen) AsRuleWhen0() (RuleWhen0, error) {
-	var body RuleWhen0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRuleWhen0 overwrites any union data inside the RuleWhen as the provided RuleWhen0
-func (t *RuleWhen) FromRuleWhen0(v RuleWhen0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRuleWhen0 performs a merge with any union data inside the RuleWhen, using the provided RuleWhen0
-func (t *RuleWhen) MergeRuleWhen0(v RuleWhen0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsRuleWhen1 returns the union data inside the RuleWhen as a RuleWhen1
-func (t RuleWhen) AsRuleWhen1() (RuleWhen1, error) {
-	var body RuleWhen1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRuleWhen1 overwrites any union data inside the RuleWhen as the provided RuleWhen1
-func (t *RuleWhen) FromRuleWhen1(v RuleWhen1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRuleWhen1 performs a merge with any union data inside the RuleWhen, using the provided RuleWhen1
-func (t *RuleWhen) MergeRuleWhen1(v RuleWhen1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsRuleWhenQuantifier returns the union data inside the RuleWhen as a RuleWhenQuantifier
-func (t RuleWhen) AsRuleWhenQuantifier() (RuleWhenQuantifier, error) {
-	var body RuleWhenQuantifier
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRuleWhenQuantifier overwrites any union data inside the RuleWhen as the provided RuleWhenQuantifier
-func (t *RuleWhen) FromRuleWhenQuantifier(v RuleWhenQuantifier) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRuleWhenQuantifier performs a merge with any union data inside the RuleWhen, using the provided RuleWhenQuantifier
-func (t *RuleWhen) MergeRuleWhenQuantifier(v RuleWhenQuantifier) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t RuleWhen) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *RuleWhen) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsRuleCondition returns the union data inside the RuleWhenNode as a RuleCondition
-func (t RuleWhenNode) AsRuleCondition() (RuleCondition, error) {
-	var body RuleCondition
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRuleCondition overwrites any union data inside the RuleWhenNode as the provided RuleCondition
-func (t *RuleWhenNode) FromRuleCondition(v RuleCondition) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRuleCondition performs a merge with any union data inside the RuleWhenNode, using the provided RuleCondition
-func (t *RuleWhenNode) MergeRuleCondition(v RuleCondition) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsRuleWhenQuantifier returns the union data inside the RuleWhenNode as a RuleWhenQuantifier
-func (t RuleWhenNode) AsRuleWhenQuantifier() (RuleWhenQuantifier, error) {
-	var body RuleWhenQuantifier
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRuleWhenQuantifier overwrites any union data inside the RuleWhenNode as the provided RuleWhenQuantifier
-func (t *RuleWhenNode) FromRuleWhenQuantifier(v RuleWhenQuantifier) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRuleWhenQuantifier performs a merge with any union data inside the RuleWhenNode, using the provided RuleWhenQuantifier
-func (t *RuleWhenNode) MergeRuleWhenQuantifier(v RuleWhenQuantifier) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t RuleWhenNode) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *RuleWhenNode) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
 // AsUnrepresentableFact returns the union data inside the UnrepresentableValue as a UnrepresentableFact
 func (t UnrepresentableValue) AsUnrepresentableFact() (UnrepresentableFact, error) {
 	var body UnrepresentableFact
@@ -6873,68 +5756,6 @@ func (t ValueEncoding) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ValueEncoding) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsTokenWindow returns the union data inside the Win as a TokenWindow
-func (t Win) AsTokenWindow() (TokenWindow, error) {
-	var body TokenWindow
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromTokenWindow overwrites any union data inside the Win as the provided TokenWindow
-func (t *Win) FromTokenWindow(v TokenWindow) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeTokenWindow performs a merge with any union data inside the Win, using the provided TokenWindow
-func (t *Win) MergeTokenWindow(v TokenWindow) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsCharacterWindow returns the union data inside the Win as a CharacterWindow
-func (t Win) AsCharacterWindow() (CharacterWindow, error) {
-	var body CharacterWindow
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromCharacterWindow overwrites any union data inside the Win as the provided CharacterWindow
-func (t *Win) FromCharacterWindow(v CharacterWindow) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergeCharacterWindow performs a merge with any union data inside the Win, using the provided CharacterWindow
-func (t *Win) MergeCharacterWindow(v CharacterWindow) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t Win) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *Win) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

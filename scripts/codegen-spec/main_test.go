@@ -60,17 +60,24 @@ func TestCanonicalCodegenViewPreservesNullableShapes(t *testing.T) {
 	if at(t, whole, "type").Value != "string" || at(t, whole, "nullable").Value != "true" {
 		t.Fatal("nullable scalar lost its string type or null arm")
 	}
-	value := at(t, schemas, "RuleCondition", "properties", "value")
+	other := at(t, schemas, "CrosswalkForbidMatch")
+	if field(other, "anyOf") == nil {
+		t.Fatal("ordinary non-null union was changed")
+	}
+}
+
+func TestCodegenViewRewritesDisjointPrimitiveUnions(t *testing.T) {
+	document := decode(t, []byte("openapi: 3.1.0\ncomponents:\n  schemas:\n    Test:\n      type: [string, number]\n"))
+	if err := normalizeDocument(document); err != nil {
+		t.Fatal(err)
+	}
+	value := at(t, document.Content[0], "components", "schemas", "Test")
 	variants := at(t, value, "oneOf")
 	if len(variants.Content) != 2 || at(t, variants.Content[0], "type").Value != "string" || at(t, variants.Content[1], "type").Value != "number" {
 		t.Fatal("disjoint string/number union was not preserved")
 	}
 	if field(value, "type") != nil {
 		t.Fatal("unsupported primitive type array remained")
-	}
-	other := at(t, schemas, "CrosswalkForbidMatch")
-	if field(other, "anyOf") == nil {
-		t.Fatal("ordinary non-null union was changed")
 	}
 }
 

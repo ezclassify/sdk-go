@@ -632,6 +632,7 @@ var requestCases = []requestCase{
 			Text:         "text H text",
 			InputFormat:  ptr("portion"),
 			OutputFormat: ptr("banner"),
+			Document:     &ezclassify.ScanDocumentMarkings{Whole: ptr("H"), Parts: &[]string{"(H)"}},
 		})
 		return err
 	}},
@@ -888,6 +889,7 @@ func TestUnsentFieldCheckNamesAFieldNoCaseSends(t *testing.T) {
 				_, err := cx.Scheme.Scan(ctx, ezclassify.CtxSchemeScanRequest{
 					Text:        "text H text",
 					InputFormat: ptr("portion"),
+					Document:    &ezclassify.ScanDocumentMarkings{Whole: ptr("H"), Parts: &[]string{"(H)"}},
 				})
 				return err
 			}

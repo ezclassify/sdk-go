@@ -583,7 +583,7 @@ func compositionServer(t *testing.T, composition *atomic.Value) (*httptest.Serve
 		w.Header().Set("X-EzClassify-Resolved-Composition", composition.Load().(string))
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/scheme"):
-			_, _ = io.WriteString(w, `{"id":"levels","version":"1.0.0","name":"Levels","referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"},"hasParts":true}`)
+			_, _ = io.WriteString(w, `{"id":"levels","version":"1.0.0","name":"Levels","referenceSurfaceLabel":{"singular":"Handbook","plural":"Handbooks"},"hasParts":true,"hasWholeCategoryRequirements":false}`)
 		case strings.HasSuffix(r.URL.Path, "/scheme/check-coverage"):
 			_, _ = io.WriteString(w, contextFixture(r.URL.Path, `{"resolution":{"contextId":"c","resolvedVersion":"1.0.0","artifacts":[]},"result":{}}`))
 		default:
