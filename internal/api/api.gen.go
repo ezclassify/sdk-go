@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@8a6927418144315e4c3ac5454c66a9cd4469d011e03dd2489a7e2c5486f39738 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@8591f15890829baf05f2608ef08082af3624d24dc31e6de9edf3b596c416f7f9 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -2581,7 +2581,7 @@ type CtxSchemeSuggestRequestBody struct {
 	// Filter Filter string to narrow suggestions.
 	Filter *string `json:"filter,omitempty"`
 
-	// IncludeGated Include concepts the active filter would otherwise hide because their prerequisites are unmet. Each comes back with `gated: true` and the `requires` ids that would unlock it.
+	// IncludeGated Include concepts the active filter matches but a conflict with the marking forbids. Each comes back with `gated: true`.
 	IncludeGated *bool `json:"includeGated,omitempty"`
 
 	// Input The marking as text, which may be empty to ask for every option. Provide this or `assertions`, never both.
@@ -4506,7 +4506,7 @@ type Suggestion struct {
 	// Description Secondary label (longer name or alternate view).
 	Description string `json:"description"`
 
-	// Gated True when this concept matches the active filter but is currently gated by the scheme's rules (a rule prerequisite is unmet, or a constraint forbids it). Gated suggestions are surfaced as non-selectable, explanatory rows so the user can see why the concept is unavailable. Only populated when the caller passes `includeGated: true` and a filter is active.
+	// Gated True when this concept matches the active filter but cannot sit with what the marking holds: a forbidden combination or an exclusive choice. Gated suggestions are surfaced as non-selectable, explanatory rows so the user can see why the concept is unavailable. Only populated when the caller passes `includeGated: true` and a filter is active. A requirement never gates a concept; see `requires`.
 	Gated *bool `json:"gated,omitempty"`
 
 	// Group Category label for UI grouping.
@@ -4521,10 +4521,10 @@ type Suggestion struct {
 	// Order The concept's authored position.
 	Order int `json:"order"`
 
-	// Requires When `gated` is true, the unmet prerequisite concept ids that would unlock this concept. Empty array when the concept is gated by a constraint with no specific prerequisite (e.g. mutual exclusion).
+	// Requires The concept ids choosing this concept would newly require, as a hint on the option. The concept stays selectable; once chosen, what it requires is an ordinary validation error until it is added. Omitted when choosing it would require nothing the marking does not already owe.
 	Requires *[]string `json:"requires,omitempty"`
 
-	// RequiresDisplay Resolved operational display (rendered marking view) for each id in `requires`, index-aligned, so the unlock row can read "add X first" with the marking rather than the raw id. `requires` stays as the machine keys.
+	// RequiresDisplay Resolved operational display (rendered marking view) for each id in `requires`, index-aligned, so the hint can read "also needs X" with the marking rather than the raw id. `requires` stays as the machine keys.
 	RequiresDisplay *[]string `json:"requiresDisplay,omitempty"`
 
 	// Selected True if this concept is already in the current marking.
