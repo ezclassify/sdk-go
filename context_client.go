@@ -978,7 +978,10 @@ func (s *CtxScheme) Aggregate(ctx context.Context, req CtxSchemeAggregateRequest
 
 // Scan finds markings embedded in free text. Each match carries what
 // [CtxScheme.Validate] answers for that marking, read in the role it was found
-// in. Text must be valid UTF-8; Scan returns an [InvalidInputError] otherwise,
+// in. Set req.Document to the markings the document carries outside Text, such
+// as a whole held in another field; the result's Unmarked spans then reflect
+// the whole document's requirement. Text must be valid UTF-8; Scan returns an
+// [InvalidInputError] otherwise,
 // because encoding an invalid byte would shift the returned positions away from
 // the caller's own text.
 func (s *CtxScheme) Scan(ctx context.Context, req CtxSchemeScanRequest) (*ContextSchemeScanResult, error) {
