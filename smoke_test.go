@@ -12,8 +12,8 @@ package ezclassify_test
 // answers whatever path the client happens to send.
 //
 // The live lane requires EZC_SMOKE_URL to point at a running, licensed and
-// content-configured REST runtime (the ezclassify-rest-api binary, or the
-// ghcr.io/ezclassify/rest-api image with its license and bundles mounted) that
+// content-configured REST runtime (the ezclassify-rest binary, or the
+// ghcr.io/ezclassify/rest image with its license and bundles mounted) that
 // serves the Contexts below, one for process and one whose guide nominates a
 // finding for the decision case:
 //

@@ -11,7 +11,7 @@
 //
 // Start the free developer runtime:
 //
-//	docker run --rm -p 3000:8080 ghcr.io/ezclassify/developer-runtime
+//	docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 //
 // Then connect the client to the capco-demo Context and validate a marking:
 //
