@@ -45,7 +45,7 @@ func main() {
 	// Validate is the reader's call: it answers the facts a marking states and
 	// whether they stand, which is what an access check needs.
 	fmt.Println("=== validate INTERNAL ===")
-	validateResp, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: ptr("INTERNAL")})
+	validateResp, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: ptr("INTERNAL")})
 	if err != nil {
 		log.Fatalf("validate: %v", err)
 	}
@@ -54,8 +54,8 @@ func main() {
 	}
 
 	fmt.Println("\n=== aggregate two district markings ===")
-	aggResp, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{
-		Inputs: ptr([]string{
+	aggResp, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{
+		Markings: ptr([]string{
 			"INTERNAL//OAKWOOD/PINECREST//STUDENT TRANSPORTATION SERVICES//DO NOT FORWARD",
 			"CONFIDENTIAL//FINANCIAL INFORMATION//OAKWOOD/PINECREST//REDACT BEFORE RELEASE",
 		}),
@@ -74,7 +74,7 @@ func main() {
 		"clearance":               "CONFIDENTIAL",
 		"recipient_organizations": []string{"CEDAR_VALLEY_DISTRICT"},
 	}
-	decision, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{
+	decision, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
 		Marking:        ptr("CONFIDENTIAL"),
 		UserAttributes: attrs,
 	})

@@ -113,6 +113,7 @@ var wireDrivers = map[string]string{
 	"ctx-scheme-validate.part-role-without-parts":              publicDriver,
 	"ctx-scheme-validate.part-of-without-parts":                publicDriver,
 	"ctx-scheme-aggregate.selected-scheme":                     publicDriver,
+	"ctx-scheme-suggest.requirement-hint":                      publicDriver,
 	"ctx-scheme-suggest.ok":                                    publicDriver,
 	"ctx-scheme-suggest.gated-hidden":                          publicDriver,
 	"ctx-scheme-suggest.gated-included":                        publicDriver,
@@ -292,47 +293,47 @@ func driveWire(ctx context.Context, h *ez.EzClassifyContext, r wireCase, u *url.
 	case "ctxSchemeView":
 		return scheme.View(ctx)
 	case "ctxSchemeProcess":
-		return wireCall[ez.CtxSchemeProcessRequest](r.Request.Body, func(v ez.CtxSchemeProcessRequest) (interface{}, error) { return scheme.Process(ctx, v) })
+		return wireCall[ez.ContextSchemeProcessRequest](r.Request.Body, func(v ez.ContextSchemeProcessRequest) (interface{}, error) { return scheme.Process(ctx, v) })
 	case "ctxSchemeValidate":
-		return wireCall[ez.CtxSchemeValidateRequest](r.Request.Body, func(v ez.CtxSchemeValidateRequest) (interface{}, error) { return scheme.Validate(ctx, v) })
+		return wireCall[ez.ContextSchemeValidateRequest](r.Request.Body, func(v ez.ContextSchemeValidateRequest) (interface{}, error) { return scheme.Validate(ctx, v) })
 	case "ctxSchemeApplyPreset":
-		return wireCall[ez.ApplyPresetRequest](r.Request.Body, func(v ez.ApplyPresetRequest) (interface{}, error) { return scheme.ApplyPreset(ctx, v) })
+		return wireCall[ez.ContextSchemeApplyPresetRequest](r.Request.Body, func(v ez.ContextSchemeApplyPresetRequest) (interface{}, error) { return scheme.ApplyPreset(ctx, v) })
 	case "ctxSchemeExplain":
-		return wireCall[ez.CtxSchemeExplainRequest](r.Request.Body, func(v ez.CtxSchemeExplainRequest) (interface{}, error) { return scheme.Explain(ctx, v) })
+		return wireCall[ez.ContextSchemeExplainRequest](r.Request.Body, func(v ez.ContextSchemeExplainRequest) (interface{}, error) { return scheme.Explain(ctx, v) })
 	case "ctxSchemeRender":
-		return wireCall[ez.CtxSchemeRenderRequest](r.Request.Body, func(v ez.CtxSchemeRenderRequest) (interface{}, error) { return scheme.Render(ctx, v) })
+		return wireCall[ez.ContextSchemeRenderRequest](r.Request.Body, func(v ez.ContextSchemeRenderRequest) (interface{}, error) { return scheme.Render(ctx, v) })
 	case "ctxSchemeDiff":
-		return wireCall[ez.CtxSchemeDiffRequest](r.Request.Body, func(v ez.CtxSchemeDiffRequest) (interface{}, error) { return scheme.Diff(ctx, v) })
+		return wireCall[ez.ContextSchemeDiffRequest](r.Request.Body, func(v ez.ContextSchemeDiffRequest) (interface{}, error) { return scheme.Diff(ctx, v) })
 	case "ctxSchemeNotices":
-		return wireCall[ez.CtxSchemeNoticesRequest](r.Request.Body, func(v ez.CtxSchemeNoticesRequest) (interface{}, error) { return scheme.Notices(ctx, v) })
+		return wireCall[ez.ContextSchemeNoticesRequest](r.Request.Body, func(v ez.ContextSchemeNoticesRequest) (interface{}, error) { return scheme.Notices(ctx, v) })
 	case "ctxSchemeScan":
-		return wireCall[ez.CtxSchemeScanRequest](r.Request.Body, func(v ez.CtxSchemeScanRequest) (interface{}, error) { return scheme.Scan(ctx, v) })
+		return wireCall[ez.ContextSchemeScanRequest](r.Request.Body, func(v ez.ContextSchemeScanRequest) (interface{}, error) { return scheme.Scan(ctx, v) })
 	case "ctxSchemeAggregate":
-		return wireCall[ez.CtxSchemeAggregateRequest](r.Request.Body, func(v ez.CtxSchemeAggregateRequest) (interface{}, error) { return scheme.Aggregate(ctx, v) })
+		return wireCall[ez.ContextSchemeAggregateRequest](r.Request.Body, func(v ez.ContextSchemeAggregateRequest) (interface{}, error) { return scheme.Aggregate(ctx, v) })
 	case "ctxSchemeSuggest":
-		return wireCall[ez.CtxSchemeSuggestRequest](r.Request.Body, func(v ez.CtxSchemeSuggestRequest) (interface{}, error) { return scheme.Suggest(ctx, v) })
+		return wireCall[ez.ContextSchemeSuggestRequest](r.Request.Body, func(v ez.ContextSchemeSuggestRequest) (interface{}, error) { return scheme.Suggest(ctx, v) })
 	case "ctxSchemeSuggestForCategories":
-		return wireCall[ez.CtxSchemeSuggestForCategoriesRequest](r.Request.Body, func(v ez.CtxSchemeSuggestForCategoriesRequest) (interface{}, error) {
+		return wireCall[ez.ContextSchemeSuggestForCategoriesRequest](r.Request.Body, func(v ez.ContextSchemeSuggestForCategoriesRequest) (interface{}, error) {
 			return scheme.SuggestForCategories(ctx, v)
 		})
 	case "ctxSchemeCheckCoverage":
-		return wireCall[ez.CtxSchemeCheckCoverageRequest](r.Request.Body, func(v ez.CtxSchemeCheckCoverageRequest) (interface{}, error) { return scheme.CheckCoverage(ctx, v) })
+		return wireCall[ez.ContextSchemeCheckCoverageRequest](r.Request.Body, func(v ez.ContextSchemeCheckCoverageRequest) (interface{}, error) { return scheme.CheckCoverage(ctx, v) })
 	case "ctxAccessCheck":
-		return wireCall[ez.CtxAccessCheckRequest](r.Request.Body, func(v ez.CtxAccessCheckRequest) (interface{}, error) { return h.Access.Check(ctx, v) })
+		return wireCall[ez.ContextAccessCheckRequest](r.Request.Body, func(v ez.ContextAccessCheckRequest) (interface{}, error) { return h.Access.Check(ctx, v) })
 	case "ctxAccessDescribeRequirements":
-		return wireCall[ez.CtxAccessDescribeRequirementsRequest](r.Request.Body, func(v ez.CtxAccessDescribeRequirementsRequest) (interface{}, error) {
+		return wireCall[ez.ContextAccessDescribeRequirementsRequest](r.Request.Body, func(v ez.ContextAccessDescribeRequirementsRequest) (interface{}, error) {
 			return h.Access.DescribeRequirements(ctx, v)
 		})
 	case "ctxGuideScan":
-		return wireCall[ez.CtxGuideScanRequest](r.Request.Body, func(v ez.CtxGuideScanRequest) (interface{}, error) { return h.Guide.Scan(ctx, v) })
+		return wireCall[ez.ContextGuideScanRequest](r.Request.Body, func(v ez.ContextGuideScanRequest) (interface{}, error) { return h.Guide.Scan(ctx, v) })
 	case "ctxGuideEvaluate":
-		return wireCall[ez.CtxGuideEvaluateRequest](r.Request.Body, func(v ez.CtxGuideEvaluateRequest) (interface{}, error) { return h.Guide.Evaluate(ctx, v) })
+		return wireCall[ez.ContextGuideEvaluateRequest](r.Request.Body, func(v ez.ContextGuideEvaluateRequest) (interface{}, error) { return h.Guide.Evaluate(ctx, v) })
 	case "ctxDocumentAudit":
-		return wireCall[ez.CtxDocumentAuditRequest](r.Request.Body, func(v ez.CtxDocumentAuditRequest) (interface{}, error) { return h.Document.Audit(ctx, v) })
+		return wireCall[ez.ContextDocumentAuditRequest](r.Request.Body, func(v ez.ContextDocumentAuditRequest) (interface{}, error) { return h.Document.Audit(ctx, v) })
 	case "ctxDocumentDecision":
-		return wireCall[ez.CtxDocumentDecisionRequest](r.Request.Body, func(v ez.CtxDocumentDecisionRequest) (interface{}, error) { return h.Document.Decide(ctx, v) })
+		return wireCall[ez.ContextDocumentDecisionRequest](r.Request.Body, func(v ez.ContextDocumentDecisionRequest) (interface{}, error) { return h.Document.Decide(ctx, v) })
 	case "ctxCrosswalkTranslate":
-		return wireCall[ez.CtxCrosswalkTranslateRequest](r.Request.Body, func(v ez.CtxCrosswalkTranslateRequest) (interface{}, error) { return h.Crosswalk.Translate(ctx, v) })
+		return wireCall[ez.ContextCrosswalkTranslateRequest](r.Request.Body, func(v ez.ContextCrosswalkTranslateRequest) (interface{}, error) { return h.Crosswalk.Translate(ctx, v) })
 	case "ctxGuideView":
 		return h.Guide.View(ctx, wireOptionalQuery(u, "guideId"))
 	default:

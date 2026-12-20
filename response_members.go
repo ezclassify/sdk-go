@@ -192,6 +192,10 @@ func missingMember(valueType reflect.Type, value any, path string) string {
 	switch valueType.Kind() {
 	case reflect.Struct:
 		if variants := unionVariantTypes(valueType); variants != nil {
+			// A valid shape for another branch cannot satisfy the named one.
+			if variant := selectedVariant(valueType, value); variant != nil {
+				return missingMember(variant, value, path)
+			}
 			return missingFromUnion(variants, value, path)
 		}
 		object, ok := value.(map[string]any)
@@ -250,6 +254,28 @@ func missingFromObject(structType reflect.Type, object map[string]any, path stri
 		}
 	}
 	return ""
+}
+
+// selectedVariant uses the generated discriminator mapping. A wrapper
+// without a recognized tag falls back to structural matching so a new token
+// can still be read by a client that understands the shape.
+func selectedVariant(wrapper reflect.Type, value any) reflect.Type {
+	union, ok := reflect.New(wrapper).Interface().(interface {
+		json.Unmarshaler
+		ValueByDiscriminator() (any, error)
+	})
+	if !ok {
+		return nil
+	}
+	raw, err := json.Marshal(value)
+	if err != nil || union.UnmarshalJSON(raw) != nil {
+		return nil
+	}
+	variant, err := union.ValueByDiscriminator()
+	if err != nil {
+		return nil
+	}
+	return reflect.TypeOf(variant)
 }
 
 // missingFromUnion accepts a value that satisfies any one alternative. A union

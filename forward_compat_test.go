@@ -33,7 +33,7 @@ func TestUnknownResponseFieldsAreTolerated(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "c", ver)
 
-	processed, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	processed, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err != nil {
 		t.Fatalf("Process against a newer payload: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestUnknownEnumMemberIsReadableAndReportsInvalid(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "c", ver)
 
-	notices, err := cx.Scheme.Notices(ctx, ezclassify.CtxSchemeNoticesRequest{})
+	notices, err := cx.Scheme.Notices(ctx, ezclassify.ContextSchemeNoticesRequest{})
 	if err != nil {
 		t.Fatalf("Notices against a newer payload: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestUnknownEnumValuesDecodeAtEveryPosition(t *testing.T) {
 			"/document/audit": `{"wholes":[],"parts":[],"unmarkedSpans":[],"proceduralFlags":[],` +
 				`"overallVerdict":"needs-review"}`,
 		})
-		rep, err := ezclassify.Connect(srv.URL, "c", ver).Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{Text: "d"})
+		rep, err := ezclassify.Connect(srv.URL, "c", ver).Document.Audit(ctx, ezclassify.ContextDocumentAuditRequest{Text: "d"})
 		if err != nil {
 			t.Fatalf("Document.Audit against a newer verdict: %v", err)
 		}
@@ -116,10 +116,10 @@ func TestUnknownEnumValuesDecodeAtEveryPosition(t *testing.T) {
 		srv, _ := ctxServer(t, ver, map[string]string{
 			"/scheme/process": `{"valid":false,"rendered":"H","notices":[],` +
 				`"assertions":[{"conceptId":"L_H","categoryId":"level","confidence":"probable","source":"parse"}],` +
-				`"errors":[{"constraintId":"c1","message":"m"}],` +
+				`"errors":[{"id":"e1","kind":"rule","ruleId":"c1","message":"m"}],` +
 				`"warnings":[{"kind":"advisory","message":"w"}]}`,
 		})
-		processed, err := ezclassify.Connect(srv.URL, "c", ver).Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+		processed, err := ezclassify.Connect(srv.URL, "c", ver).Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 		if err != nil {
 			t.Fatalf("Scheme.Process against newer enum values: %v", err)
 		}
@@ -158,7 +158,7 @@ func TestUnknownEnumValuesDecodeAtEveryPosition(t *testing.T) {
 		srv, _ := ctxServer(t, ver, map[string]string{
 			"/scheme/scan": `{"results":[],"limits":{"status":"paused","limitHit":"memory","regionsFound":0}}`,
 		})
-		scanned, err := ezclassify.Connect(srv.URL, "c", ver).Scheme.Scan(ctx, ezclassify.CtxSchemeScanRequest{Text: "t"})
+		scanned, err := ezclassify.Connect(srv.URL, "c", ver).Scheme.Scan(ctx, ezclassify.ContextSchemeScanRequest{Text: "t"})
 		if err != nil {
 			t.Fatalf("Scheme.Scan against newer limit values: %v", err)
 		}
@@ -180,7 +180,7 @@ func TestUnknownEnumValuesDecodeAtEveryPosition(t *testing.T) {
 				`"result":{"valid":true,"rendered":"H","notices":[]}}`))
 		}))
 		t.Cleanup(srv.Close)
-		processed, err := ezclassify.Connect(srv.URL, "c", ver).Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+		processed, err := ezclassify.Connect(srv.URL, "c", ver).Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 		if err != nil {
 			t.Fatalf("Scheme.Process with a newer source variant: %v", err)
 		}

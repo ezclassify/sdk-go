@@ -38,7 +38,7 @@ Go 1.26.10+.
 Start with the free developer runtime. It is one container that serves the built-in Contexts, such as `capco-demo` and `cedar-valley`, over real HTTP, with no license, credentials or account.
 
 ```sh
-docker run --rm -p 3000:8080 ghcr.io/ezclassify/developer-runtime
+docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 ```
 
 In your Go module, connect the normal client to it, process a marking, and check access:
@@ -58,14 +58,14 @@ func main() {
 	ctx := context.Background()
 	cx := ezclassify.Connect("http://localhost:3000", "cedar-valley", "1.0.0")
 
-	res, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "INTERNAL"})
+	res, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("INTERNAL")})
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(res.Result.Rendered, res.Result.Valid)
 
 	marking := "CONFIDENTIAL"
-	dec, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{
+	dec, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
 		Marking:        &marking,
 		UserAttributes: map[string]interface{}{},
 	})
@@ -75,7 +75,7 @@ func main() {
 	fmt.Println("granted:", dec.Result.Granted)
 	for _, rule := range dec.Result.Rules {
 		if rule.Reason != nil {
-			fmt.Println(rule.Rule.RuleID, rule.Granted, *rule.Reason)
+			fmt.Println(rule.Rule.RuleID, rule.Outcome, *rule.Reason)
 		}
 	}
 }
@@ -84,8 +84,8 @@ func main() {
 ```text
 INTERNAL true
 granted: false
-protection-clearance false The reader’s trusted clearance is below this protection level.
-recipient-organization false The reader’s trusted recipient organization is not permitted.
+protection-clearance denied The reader's trusted clearance is below this protection level.
+recipient-organization denied The reader's trusted recipient organization is not permitted.
 ```
 
 The context is `cedar-valley` at version `1.0.0`, a fictional school district policy for teaching, so use synthetic markings with it. `GET /v1/ctx` on the runtime lists every built-in Context.
@@ -116,7 +116,7 @@ The `capco-demo` Context is a demo subset of CAPCO. This validates a marking, ro
 cx := ezclassify.Connect("http://localhost:3000", "capco-demo", "1.0.0")
 
 input := "SECRET//NOFORN"
-read, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: &input})
+read, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: &input})
 if err != nil {
 	log.Fatal(err)
 }
@@ -127,14 +127,14 @@ parts := []string{
 	"CONFIDENTIAL//REL TO USA, GBR",
 	"UNCLASSIFIED",
 }
-overall, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: &parts})
+overall, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: &parts})
 if err != nil {
 	log.Fatal(err)
 }
 fmt.Println(overall.Result.Rendered) // SECRET//REL TO USA, GBR
 
 marking := "SECRET//NOFORN"
-dec, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{
+dec, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
 	Marking:        &marking,
 	UserAttributes: map[string]interface{}{"clearance": "SECRET", "nationality": "GBR"},
 })
@@ -180,14 +180,14 @@ func main() {
 	cx := ezclassify.ConnectWith(client, "cedar-valley-protection", "")
 
 	input := "confidential"
-	res, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: &input})
+	res, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: &input})
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(res.Result.Rendered, res.Result.Valid)
 
 	marking := "CONFIDENTIAL"
-	dec, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{
+	dec, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
 		Marking:        &marking,
 		UserAttributes: map[string]interface{}{"clearance": "INTERNAL"},
 	})
@@ -228,7 +228,7 @@ if description.Crosswalks != nil {
 `Document.Audit` takes the document's `DocumentDate` (`YYYY-MM-DD`, which a guide's duration in years counts from) and the `Actor` applying guidance, as your application identified them. `Document.Decide` records one person's decision on a guide finding and answers with the audit that decision leads to:
 
 ```go
-res, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+res, err := cx.Document.Decide(ctx, ezclassify.ContextDocumentDecisionRequest{
 	Text:          documentText,
 	DocumentDate:  ptr("2026-12-05"),
 	Actor:         ezclassify.GuideActor{ID: "jrivera@agency.example", Name: "J. Rivera, Program Analyst"},
@@ -244,7 +244,7 @@ The SDK sends a decision once and never resends it. An HTTP client or transport 
 
 In a compiled guide result, `Rendered` is only what the marking's own surface writes, and it can be an empty string when the guidance requires nothing of the marking itself. Facts the scheme writes on other declared surfaces are in `Surfaces`, each with its own `Rendered`, `Valid` and `Errors`. Coverage compares only the marking's own facts, and a nomination's `ProposedRendered` follows the same rule. A fact a rule states that no declared output can write is reported as the `fact-not-written` limitation in the audit's `Limitations`.
 
-The guide is an audit: it reports what the accepted guidance calls for and changes nothing in your document. Each `GuideNomination` carries a `ScopeID`, the unit it is about (the part or unmarked span that holds all its evidence, otherwise `document`), and `Covered`, which is true when that unit's authored marking already meets what the rule calls for there. A covered finding is not a question: accepting it only cites the rule. An uncovered finding means the author's marking falls short of the guidance, and the author changes the marking in your application. Each `DocumentUnmarkedSpan` also carries its `ScopeID`, the same id guide results use for that span.
+The guide is an audit: it reports what the accepted guidance calls for and changes nothing in your document. Each `GuideNomination` carries a `UnitID`, the unit it is about (the part or unmarked span that holds all its evidence, otherwise `document`), and `Covered`, which is true when that unit's authored marking already meets what the rule calls for there. A covered finding is not a question: accepting it only cites the rule. An uncovered finding means the author's marking falls short of the guidance, and the author changes the marking in your application. Each `DocumentUnmarkedSpan` also carries its `UnitID`, the same id guide results use for that span.
 
 Optional fields in generated request structs are pointers, hence `&input` and `&marking` above. Wrap a literal with a one-line helper (`func ptr[T any](v T) *T { return &v }`) when it gets noisy.
 
@@ -271,7 +271,7 @@ Lifetime depends on the binding. Under a concrete version, entries have no time 
 
 Every answer the runtime gives once it has resolved the Context, a success or an error, names the resolved composition in `X-EzClassify-Resolved-Composition`. It changes when any component of the Context changes, including a floating component republished under the same Context version. When an answer names a different composition than the one the handle recorded, even one it held before, the handle drops its cached results and its connection state, the held description and resources, and reads each again the next time it is needed. That holds for a concrete version too. The answer that reported the move belongs to the new composition, so a successful one is cached or held as usual; any other answer that was in flight when the move was recorded still reaches its caller, but nothing of it is kept.
 
-The cache also clears itself when the server answers a request with HTTP 401 or with its constant denial-shaped 404 (`{"error":"not_found"}`), since the credential behind the client is no longer the caller the entries were computed for. A 404 that names a missing resource, such as a guide id the Context does not hold, leaves the cache alone. Call `cx.ClearCache()` to drop every cached result yourself; it keeps the connection state. Build the client with `ezclassify.WithResponseCacheDisabled()` to send every cached operation to the server; the description and scheme resources are still held. Use one client for one caller identity, and build a new client when the caller changes, including when HTTP middleware supplies user credentials from request context values.
+The cache also clears itself when the server answers a request with HTTP 401 or with its constant denial-shaped 404 (`{"code":"NOT_FOUND","message":"Not found."}`), since the credential behind the client is no longer the caller the entries were computed for. A 404 that names a missing resource, such as a guide id the Context does not hold, leaves the cache alone. Call `cx.ClearCache()` to drop every cached result yourself; it keeps the connection state. Build the client with `ezclassify.WithResponseCacheDisabled()` to send every cached operation to the server; the description and scheme resources are still held. Use one client for one caller identity, and build a new client when the caller changes, including when HTTP middleware supplies user credentials from request context values.
 
 ### Access decisions
 
@@ -281,11 +281,11 @@ The cache also clears itself when the server answers a request with HTTP 401 or 
 
 Two calls read a marking, and which one you want depends on who is asking.
 
-`cx.Scheme.Validate` is the reader's call. Code that displays a marking, gates on it, stores it, or hands its facts to an access check calls it, with the marking as text in `Input` or as stated facts in `Assertions`, never both:
+`cx.Scheme.Validate` is the reader's call. Code that displays a marking, gates on it, stores it, or hands its facts to an access check calls it, with the marking as text in `Marking` or as stated facts in `Assertions`, never both:
 
 ```go
 text := "confidential"
-read, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: &text})
+read, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: &text})
 if err != nil {
 	log.Fatal(err)
 }
@@ -301,8 +301,8 @@ if !read.Result.Valid {
 `cx.Scheme.Process` is the author's call. It answers everything `Validate` does, settled the same way, plus what someone writing the marking needs: the corrections to the text in `Recognition.Corrections`, the fix paths the server has proven in `ProposedFixes`, a render for each output named in `Outputs`, and picker options for each category named in `SuggestFor`. A composer sends what was typed together with the facts already picked:
 
 ```go
-draft, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{
-	Input:      typed,
+draft, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{
+	Marking:    &typed,
 	Assertions: &pickedSoFar,
 	Outputs:    &[]string{"short"},
 	SuggestFor: &[]string{"level"},
@@ -318,43 +318,42 @@ if draft.Result.SuggestionsFor != nil {
 
 `Renders` holds only the outputs you name, and `SuggestionsFor` is nil unless you name categories. `cx.Scheme.SuggestForCategories` answers the same map on its own, keyed by category id, when there is nothing to process. `cx.Scheme.Explain` takes what `Process` takes apart from `Outputs` and `SuggestFor`, and returns the trace instead: what was read, repaired, inferred, and found wrong, and what was written.
 
-Outputs are spelled the way the scheme declares them: a format id, or for a scheme that declares surfaces, a `surface/view` address such as `sensitivity/short`. When a request names no `OutputFormat`, a scheme without surfaces writes its default format, and a scheme with surfaces writes each surface in its default for the marking's role, or alone the one default that writes every other surface's scope beside its own. A named `OutputFormat` is written alone. That role is the request's `Context` role when it gives one, otherwise the role recognition reports in `Recognition.Role`, and a marking with neither is written as a whole. `Recognition.InputFormat` reports what the text was read as: the view's address for a scheme that declares surfaces, the format id otherwise. `cx.Scheme.Summary` reports `DefaultWholeRenderFormat` and `DefaultPartRenderFormat`, and each entry `cx.Scheme.Formats` returns lists in `DefaultFor` the roles it is the default for.
+Outputs are spelled the way the scheme declares them: a format id, or for a scheme that declares surfaces, a `surface/view` address such as `sensitivity/short`. When a request names no `OutputFormat`, a scheme without surfaces writes its default format, and a scheme with surfaces writes each surface in its default for the marking's role, or alone the one default that writes every other surface's scope beside its own. A named `OutputFormat` is written alone. That role is the request's `Role` when it gives one, otherwise the role recognition reports in `Recognition.Role`, and a marking with neither is written as a whole. `Recognition.InputFormat` reports what the text was read as: the view's address for a scheme that declares surfaces, the format id otherwise. `cx.Scheme.Summary` reports `DefaultWholeOutputFormat` and `DefaultPartOutputFormat`, and each entry `cx.Scheme.Formats` returns lists in `DefaultFor` the roles it is the default for.
 
-What a render could not write is listed in `Assessment.Unrepresentable`, on the result and on each entry of `Renders`. An entry is either one fact the format has no way to write or, for a scheme that declares surfaces, a whole output that was refused. Both `As` methods decode any entry without an error, so tell them apart by `Output`, which only a refused output carries:
+Each proposed fix lists the IDs of the errors it clears in `Resolves`. Look them up in `Errors` on the same report. Other errors can remain after the fix.
+
+`Role` identifies a whole or part. Set `Scope` to judge a single scheme scope or leave it unset for the complete marking. The `Document` holds the other markings in the document. Its `Whole` can carry text and assertions together. A pointer to an empty `Parts` list still invokes document requirements.
+
+`Assessment.Unrepresentable` lists the facts and outputs a render could not write. The reason identifies which kind of entry to read.
 
 ```go
 for _, entry := range res.Result.Assessment.Unrepresentable {
-	if refused, err := entry.AsUnrepresentableOutput(); err == nil && refused.Output != "" {
-		fmt.Println("refused", refused.Output, refused.Reason)
-		continue
-	}
-	fact, err := entry.AsUnrepresentableFact()
+	value, err := entry.ValueByDiscriminator()
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("cannot write", fact.ConceptID, fact.Reason)
+	switch v := value.(type) {
+	case ezclassify.UnrepresentableOutput:
+		fmt.Println("refused", v.Output, v.Reason)
+	case ezclassify.UnrepresentableFact:
+		fmt.Println("cannot write", v.CategoryID, v.ConceptID, v.Reason)
+	}
 }
 ```
 
-The `From` and `Merge` methods on an entry build values and have no use on a response.
+A scan returns half-open UTF-8 byte spans. `ezclassify.UTF8Slice(text, span)` extracts the exact range after checking both boundaries. For an unread mark, `Errors == nil` means the scanner stopped before evaluation. A pointer to an empty list means it evaluated the mark and found no errors.
 
 ## Picker inputs
 
-`cx.Scheme.Suggest` takes text in `Input` or stated facts in `Assertions`,
+`cx.Scheme.Suggest` takes text in `Marking` or stated facts in `Assertions`,
 exactly one of the two. Both fields are pointers: nil means absent, while a
 pointer to an empty string or slice is valid input. `InputFormat` only applies
 to text, on both Suggest and Validate. The remaining declared fields are
 forwarded unchanged, including `IncludeGated: ptr(false)`.
 
-Assertion `Source` is an open string. Custom labels, values, metadata and
-provenance pass through the SDK. Core processing recognizes `infer`, `default`,
-`context`, and `repair` with `SourceRule` as previously derived facts; other
-labels such as `parse`, `user` and `stated` remain authored input. Settling
-and derivation belong to the server.
+A suggestion's `ValueByDiscriminator()` returns a `ConceptSuggestion` or a `PresetSuggestion`. A concept choice names its category and concept. A preset choice supplies a `PresetID` to pass to `ApplyPreset`.
 
-A `DescribeConcept` refusal classified as `concept_not_found` is an `APIError`
-with the original status and payload, not a `ContextNotFoundError`. Missing
-Context and credential refusals retain the binding error contract.
+The server derives facts labeled `infer`, `default`, `whole` or `repair` with `SourceRule` or `SourceCode`. It treats other source labels as author statements.
 
 ## Scheme views and presets
 
@@ -366,7 +365,7 @@ if err != nil {
 	log.Fatal(err)
 }
 if len(*presets) > 0 {
-	expanded, err := cx.Scheme.ApplyPreset(ctx, ezclassify.ApplyPresetRequest{PresetID: (*presets)[0].ID})
+	expanded, err := cx.Scheme.ApplyPreset(ctx, ezclassify.ContextSchemeApplyPresetRequest{PresetID: (*presets)[0].ID})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -387,7 +386,7 @@ if err != nil {
 }
 for _, held := range description.Schemes[1:] {
 	other := cx.Schemes.Get(held.Selector)
-	res, err := other.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "INTERNAL"})
+	res, err := other.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("INTERNAL")})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -395,23 +394,23 @@ for _, held := range description.Schemes[1:] {
 }
 ```
 
-The same key returns the same view, and a view shares the handle's binding and cache, with its results filed under its scheme. The server is the authority on keys and resolves one on every call: a key the Context does not hold is answered 404 with code `scheme_not_found` and returned as an error, never answered in the primary scheme. An empty key panics.
+The same key returns the same view, and a view shares the handle's binding and cache, with its results filed under its scheme. The server is the authority on keys and resolves one on every call: a key the Context does not hold is answered 404 with code `NOT_FOUND` and resource kind `scheme` and returned as an error, never answered in the primary scheme. An empty key panics.
 
 ## Errors and rate limits
 
-Every non-2xx response is an `*APIError` carrying the operation, the status, the raw body, and the decoded error body when it has one. Some come back as a typed error that wraps it, so `errors.As` finds either:
+Use `errors.As` to inspect an `*APIError`. It carries the operation, HTTP status, response body and `RequestID` from `X-Request-Id`. `WithRequestIDListener` also exposes the id on successful HTTP responses. The set of error codes is open. Unknown codes reach `APIError`. Some refusals have a more specific type that wraps it.
 
 | Answer | Error |
 | --- | --- |
 | 404 that names a missing Context | `*ContextNotFoundError` |
-| 404 with code `guide_not_found` | `*GuideNotFoundError` |
+| 404 with code `NOT_FOUND` and resource kind `guide` | `*GuideNotFoundError` |
 | 400 with code `INVALID_INPUT` | `*InvalidInputError`, with the server's `detail` in `Detail` |
 | 413 with code `WORK_LIMIT` | `*WorkLimitError`, with the limit the call reached in `Limit` |
 | 413 with code `BODY_LIMIT` | `*BodyLimitError` |
-| 503 | `*UnavailableError` |
-| 504 | `*ServerTimeoutError` |
+| 503 `UNAVAILABLE` | `*UnavailableError` |
+| 504 `TIMEOUT` | `*ServerTimeoutError` |
 
-A 2xx that breaks the response contract is a `*MalformedResponseError` (see [Caching](#caching)). A request the client refuses before sending it, such as a validate or suggest request with both or neither of `Input` and `Assertions`, or scan or audit text that is not valid UTF-8, is also an `*InvalidInputError`, with no `APIError` and a `Detail` that says why without echoing the value.
+A malformed success raises `*MalformedResponseError`. The client refuses malformed UTF-8 in document or scan text before sending the request. This client-side `INVALID_INPUT` gives an `*InvalidInputError` with `Detail.Reason` set to `invalid-unicode`, `Detail.Field` set to `/text`, and no `APIError`.
 
 The server refuses a request that names a query parameter or body field its operation does not declare, with a 400 whose `code` is `INVALID_INPUT` and whose `detail` names it. The request types in this package carry only declared fields, and the SDK adds no others.
 
@@ -443,7 +442,7 @@ if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusTooManyRequests {
 
 ## Notices
 
-A validate, process, preset, or aggregate result carries the notices the scheme attaches to the concepts in the marking, on `Result.Notices`, and so does the `Result` of every scan match. The field is always sent and is empty when the marking carries none, so a loop over it needs no presence check:
+A validate, process, preset, or aggregate result carries the notices the scheme attaches to the concepts in the marking, on `Result.Notices`, and each scan match carries its list in `Validation.Notices`. The field is always sent and is empty when the marking carries none, so a loop over it needs no presence check:
 
 ```go
 for _, n := range res.Result.Notices {
@@ -467,7 +466,7 @@ if len(contexts.Contexts) == 0 {
 }
 cx := ezclassify.ConnectWith(client, contexts.Contexts[0], "")
 input := "confidential"
-result, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: &input})
+result, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: &input})
 if err != nil {
 	log.Fatal(err)
 }

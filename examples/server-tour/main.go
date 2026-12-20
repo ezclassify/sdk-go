@@ -49,7 +49,7 @@ func main() {
 	}
 
 	cx := ezclassify.ConnectWith(client, *ctxID, *version)
-	result, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: *marking})
+	result, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: marking})
 	if err != nil {
 		log.Fatalf("process %s@%s: %v", *ctxID, *version, err)
 	}

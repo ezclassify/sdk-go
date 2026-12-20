@@ -14,75 +14,78 @@ import (
 	"github.com/ezclassify/sdk-go"
 )
 
-// schemeCall drives one CtxScheme method with a request the client sends
+// schemeCall drives one ContextScheme method with a request the client sends
 // without refusing it first.
 type schemeCall struct {
 	method string
-	invoke func(ctx context.Context, s *ezclassify.CtxScheme) error
+	invoke func(ctx context.Context, s *ezclassify.ContextScheme) error
 }
 
 func schemeCalls() []schemeCall {
 	input := "H"
 	return []schemeCall{
-		{"Summary", func(ctx context.Context, s *ezclassify.CtxScheme) error { _, err := s.Summary(ctx); return err }},
-		{"Categories", func(ctx context.Context, s *ezclassify.CtxScheme) error { _, err := s.Categories(ctx); return err }},
-		{"Concepts", func(ctx context.Context, s *ezclassify.CtxScheme) error { _, err := s.Concepts(ctx); return err }},
-		{"Formats", func(ctx context.Context, s *ezclassify.CtxScheme) error { _, err := s.Formats(ctx); return err }},
-		{"Scopes", func(ctx context.Context, s *ezclassify.CtxScheme) error { _, err := s.Scopes(ctx); return err }},
-		{"LabelPresets", func(ctx context.Context, s *ezclassify.CtxScheme) error { _, err := s.LabelPresets(ctx); return err }},
-		{"ApplyPreset", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.ApplyPreset(ctx, ezclassify.ApplyPresetRequest{PresetID: "p"})
+		{"Summary", func(ctx context.Context, s *ezclassify.ContextScheme) error { _, err := s.Summary(ctx); return err }},
+		{"Categories", func(ctx context.Context, s *ezclassify.ContextScheme) error { _, err := s.Categories(ctx); return err }},
+		{"Concepts", func(ctx context.Context, s *ezclassify.ContextScheme) error { _, err := s.Concepts(ctx); return err }},
+		{"Formats", func(ctx context.Context, s *ezclassify.ContextScheme) error { _, err := s.Formats(ctx); return err }},
+		{"Scopes", func(ctx context.Context, s *ezclassify.ContextScheme) error { _, err := s.Scopes(ctx); return err }},
+		{"LabelPresets", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.LabelPresets(ctx)
 			return err
 		}},
-		{"Process", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: input})
+		{"ApplyPreset", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.ApplyPreset(ctx, ezclassify.ContextSchemeApplyPresetRequest{PresetID: "p"})
 			return err
 		}},
-		{"Validate", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: &input})
+		{"Process", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new(input)})
 			return err
 		}},
-		{"Explain", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Explain(ctx, ezclassify.CtxSchemeExplainRequest{Input: input})
+		{"Validate", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: &input})
 			return err
 		}},
-		{"Suggest", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Suggest(ctx, ezclassify.CtxSchemeSuggestRequest{Input: &input})
+		{"Explain", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Explain(ctx, ezclassify.ContextSchemeExplainRequest{Marking: new(input)})
 			return err
 		}},
-		{"SuggestForCategories", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.SuggestForCategories(ctx, ezclassify.CtxSchemeSuggestForCategoriesRequest{CategoryIds: []string{"c"}})
+		{"Suggest", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Suggest(ctx, ezclassify.ContextSchemeSuggestRequest{Marking: &input})
 			return err
 		}},
-		{"Aggregate", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: &[]string{input}})
+		{"SuggestForCategories", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.SuggestForCategories(ctx, ezclassify.ContextSchemeSuggestForCategoriesRequest{CategoryIDs: []string{"c"}})
 			return err
 		}},
-		{"Scan", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Scan(ctx, ezclassify.CtxSchemeScanRequest{Text: input})
+		{"Aggregate", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: &[]string{input}})
 			return err
 		}},
-		{"Render", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Render(ctx, ezclassify.CtxSchemeRenderRequest{})
+		{"Scan", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Scan(ctx, ezclassify.ContextSchemeScanRequest{Text: input})
 			return err
 		}},
-		{"CheckCoverage", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.CheckCoverage(ctx, ezclassify.CtxSchemeCheckCoverageRequest{})
+		{"Render", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Render(ctx, ezclassify.ContextSchemeRenderRequest{})
 			return err
 		}},
-		{"DescribeConcept", func(ctx context.Context, s *ezclassify.CtxScheme) error {
+		{"CheckCoverage", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.CheckCoverage(ctx, ezclassify.ContextSchemeCheckCoverageRequest{})
+			return err
+		}},
+		{"DescribeConcept", func(ctx context.Context, s *ezclassify.ContextScheme) error {
 			_, err := s.DescribeConcept(ctx, "C", "c", nil)
 			return err
 		}},
-		{"Diff", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Diff(ctx, ezclassify.CtxSchemeDiffRequest{A: input, B: input})
+		{"Diff", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Diff(ctx, ezclassify.ContextSchemeDiffRequest{A: input, B: input})
 			return err
 		}},
-		{"Notices", func(ctx context.Context, s *ezclassify.CtxScheme) error {
-			_, err := s.Notices(ctx, ezclassify.CtxSchemeNoticesRequest{})
+		{"Notices", func(ctx context.Context, s *ezclassify.ContextScheme) error {
+			_, err := s.Notices(ctx, ezclassify.ContextSchemeNoticesRequest{})
 			return err
 		}},
-		{"View", func(ctx context.Context, s *ezclassify.CtxScheme) error { _, err := s.View(ctx); return err }},
+		{"View", func(ctx context.Context, s *ezclassify.ContextScheme) error { _, err := s.View(ctx); return err }},
 	}
 }
 
@@ -117,7 +120,7 @@ func selectorRecorder(t *testing.T) (*httptest.Server, func() []*string) {
 	}
 }
 
-// A new CtxScheme method cannot skip the key check: the table must name
+// A new ContextScheme method cannot skip the key check: the table must name
 // every exported method.
 func TestSchemeCallsCoverEveryCtxSchemeMethod(t *testing.T) {
 	listed := map[string]bool{}
@@ -125,7 +128,7 @@ func TestSchemeCallsCoverEveryCtxSchemeMethod(t *testing.T) {
 		listed[call.method] = true
 	}
 	var missing []string
-	viewType := reflect.TypeOf(&ezclassify.CtxScheme{})
+	viewType := reflect.TypeOf(&ezclassify.ContextScheme{})
 	for i := 0; i < viewType.NumMethod(); i++ {
 		if name := viewType.Method(i).Name; !listed[name] {
 			missing = append(missing, name)
@@ -175,7 +178,7 @@ func describeSelectors(selectors []*string) []string {
 func TestSchemesGetIsOneViewPerKey(t *testing.T) {
 	cx := ezclassify.Connect("http://127.0.0.1:1", "c", "1.0.0")
 	const callers = 16
-	views := make([]*ezclassify.CtxScheme, callers)
+	views := make([]*ezclassify.ContextScheme, callers)
 	var wg sync.WaitGroup
 	for i := range views {
 		wg.Add(1)
@@ -218,8 +221,8 @@ func TestCtxSchemesViewCachesPerScheme(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	ctx := context.Background()
-	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
-	for _, view := range []*ezclassify.CtxScheme{cx.Scheme, cx.Schemes.Get("second"), cx.Schemes.Get("second"), cx.Schemes.Get("third"), cx.Scheme} {
+	req := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
+	for _, view := range []*ezclassify.ContextScheme{cx.Scheme, cx.Schemes.Get("second"), cx.Schemes.Get("second"), cx.Schemes.Get("third"), cx.Scheme} {
 		if _, err := view.Process(ctx, req); err != nil {
 			t.Fatal(err)
 		}
@@ -247,7 +250,7 @@ func TestSchemesGetUnknownKeyIsAnError(t *testing.T) {
 		w.Header().Set("X-EzClassify-Resolved-Version", "1.0.0")
 		if selector != "" {
 			w.WriteHeader(http.StatusNotFound)
-			_, _ = io.WriteString(w, `{"error":"Scheme not found in context: `+selector+`"}`)
+			_, _ = io.WriteString(w, `{"message":"Scheme not found in context: `+selector+`"}`)
 			return
 		}
 		_, _ = io.WriteString(w, cachedProcessBody)
@@ -255,7 +258,7 @@ func TestSchemesGetUnknownKeyIsAnError(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	ctx := context.Background()
-	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
+	req := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
 	if _, err := cx.Scheme.Process(ctx, req); err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +306,7 @@ func TestSchemesGetSendsAnyKeyToTheServer(t *testing.T) {
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"error":"Scheme not found in context","code":"scheme_not_found"}`)
+		_, _ = io.WriteString(w, `{"message":"Scheme not found in context","code":"NOT_FOUND","detail":{"resource":{"kind":"scheme","id":"other"}}}`)
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
@@ -322,12 +325,12 @@ func TestSchemesGetSendsAnyKeyToTheServer(t *testing.T) {
 // The collection is deliberately small. Enumeration belongs to Describe, so
 // anything added beside Get is a new public contract to decide on.
 func TestCtxSchemesHasOnlyGet(t *testing.T) {
-	collection := reflect.TypeOf(&ezclassify.CtxSchemes{})
+	collection := reflect.TypeOf(&ezclassify.ContextSchemes{})
 	if collection.NumMethod() != 1 || collection.Method(0).Name != "Get" {
 		names := make([]string, collection.NumMethod())
 		for i := range names {
 			names[i] = collection.Method(i).Name
 		}
-		t.Fatalf("CtxSchemes methods = %v, want only Get", names)
+		t.Fatalf("ContextSchemes methods = %v, want only Get", names)
 	}
 }

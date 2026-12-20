@@ -144,29 +144,18 @@ func buildPlanBody(method string, args []interface{}, fixture interface{}, guide
 	}
 
 	switch method {
-	case "process":
-		// Facts alone still supply the required empty typed-text input.
-		body = map[string]interface{}{"input": strArg(0)}
-		if _, isArray := rawArg(0).([]interface{}); isArray {
-			body["assertions"] = rawArg(0)
-		}
-		body, err = withOptions(body, 1)
-		return ctxBase + "/scheme/process", body, err
-	case "validate", "suggest":
-		body = map[string]interface{}{"input": strArg(0)}
+	case "process", "validate", "suggest":
+		body = map[string]interface{}{"marking": strArg(0)}
 		if _, isArray := rawArg(0).([]interface{}); isArray {
 			body = map[string]interface{}{"assertions": rawArg(0)}
 		}
 		body, err = withOptions(body, 1)
 		return ctxBase + "/scheme/" + method, body, err
-	case "normalize":
-		body, err = withOptions(map[string]interface{}{"input": strArg(0)}, 1)
-		return ctxBase + "/scheme/normalize", body, err
 	case "scan":
 		body, err = withOptions(map[string]interface{}{"text": strArg(0)}, 1)
 		return ctxBase + "/scheme/scan", body, err
 	case "aggregate":
-		body, err = withOptions(map[string]interface{}{"inputs": strSliceArg(0)}, 1)
+		body, err = withOptions(map[string]interface{}{"markings": strSliceArg(0)}, 1)
 		return ctxBase + "/scheme/aggregate", body, err
 	case "aggregateAssertions":
 		// Assertion sets preserve facts no rendered input can carry.
@@ -202,8 +191,7 @@ func buildPlanBody(method string, args []interface{}, fixture interface{}, guide
 			return "", nil, fmt.Errorf("guide fixture for method %q: %w", method, err)
 		}
 		return ctxBase + "/guide/evaluate", map[string]interface{}{
-			"guideId":         guideIDFromParsed(parsed, gf),
-			"selectedRuleIds": strSliceArg(0),
+			"selections": []any{map[string]any{"guideId": guideIDFromParsed(parsed, gf), "ruleIds": strSliceArg(0)}},
 		}, nil
 	case "guideScan":
 		gf := guideFixture
@@ -223,7 +211,7 @@ func buildPlanBody(method string, args []interface{}, fixture interface{}, guide
 	case "render":
 		body = map[string]interface{}{"assertions": rawArg(0)}
 		if format, ok := rawArg(1).(string); ok && format != "" {
-			body["format"] = format
+			body["outputFormat"] = format
 		}
 		return ctxBase + "/scheme/render", body, nil
 	default:

@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -110,25 +111,6 @@ func runWireCorpus(t *testing.T, specDir string, socket bool) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// Ping is a documented public projection, not a typed DTO return.
-			if r.Operation == "getHealth" {
-				v, ok := result.(ez.PingResult)
-				if !ok {
-					t.Fatalf("unexpected Ping result %T", result)
-				}
-				var b struct {
-					EngineVersion string `json:"engineVersion"`
-					EngineSHA     string `json:"engineSha"`
-					GitTag        string `json:"gitTag"`
-				}
-				if e := json.Unmarshal(r.Response.Body, &b); e != nil {
-					t.Fatal(e)
-				}
-				if v.EngineVersion != b.EngineVersion || v.EngineSHA != b.EngineSHA || v.GitTag != b.GitTag {
-					t.Fatalf("health projection changed: %#v", v)
-				}
-				return
-			}
 			actual, e := json.Marshal(result)
 			if e != nil {
 				t.Fatal(e)
@@ -169,7 +151,7 @@ func TestWireReplayRefusesAlteredRequests(t *testing.T) {
 	r.Auth.Credential = "context-token"
 	r.Request.Method = "POST"
 	r.Request.Path = "/v1/ctx/a/1/scheme/process"
-	r.Request.Body = json.RawMessage(`{"input":"A","outputs":["x","y"]}`)
+	r.Request.Body = json.RawMessage(`{"marking":"A","outputs":["x","y"]}`)
 	r.Request.Headers = map[string]string{"accept": "application/json", "content-type": "application/json"}
 	r.Response.Status = 200
 	r.Response.Body = json.RawMessage(`{"valid":true}`)
@@ -179,9 +161,9 @@ func TestWireReplayRefusesAlteredRequests(t *testing.T) {
 			method, path, body := r.Request.Method, r.Request.Path, r.Request.Body
 			switch name {
 			case "body":
-				body = []byte(`{"input":"B","outputs":["x","y"]}`)
+				body = []byte(`{"marking":"B","outputs":["x","y"]}`)
 			case "array":
-				body = []byte(`{"input":"A","outputs":["y","x"]}`)
+				body = []byte(`{"marking":"A","outputs":["y","x"]}`)
 			case "path":
 				path += "-changed"
 			case "double-slash":
@@ -282,21 +264,18 @@ func writeWireControl(wire, dir string, yaml []byte, mutation string) error {
 // checkTypedRefusal holds a recorded refusal whose code the client classifies
 // to the typed error that code maps to, carrying the recorded detail.
 func checkTypedRefusal(r wireCase, err error) error {
-	var body struct {
-		Code   string `json:"code"`
-		Detail string `json:"detail"`
-	}
+	var body ez.ErrorResponse
 	_ = json.Unmarshal(r.Response.Body, &body)
 	switch {
 	case r.Response.Status == http.StatusRequestEntityTooLarge && body.Code == "WORK_LIMIT":
 		var typed *ez.WorkLimitError
-		if !errors.As(err, &typed) || "workLimit: "+typed.Limit != body.Detail {
-			return fmt.Errorf("%s: got %T, want a WorkLimitError naming %q", r.ID, err, body.Detail)
+		if !errors.As(err, &typed) || body.Detail == nil || body.Detail.Limit == nil || typed.Limit != *body.Detail.Limit {
+			return fmt.Errorf("%s: got %T, want a WorkLimitError naming %+v", r.ID, err, body.Detail)
 		}
 	case r.Response.Status == http.StatusBadRequest && body.Code == "INVALID_INPUT":
 		var typed *ez.InvalidInputError
-		if !errors.As(err, &typed) || typed.Detail != body.Detail || typed.APIError == nil {
-			return fmt.Errorf("%s: got %T, want an InvalidInputError with detail %q", r.ID, err, body.Detail)
+		if !errors.As(err, &typed) || !reflect.DeepEqual(typed.Detail, body.Detail) || typed.APIError == nil {
+			return fmt.Errorf("%s: got %T, want an InvalidInputError with detail %+v", r.ID, err, body.Detail)
 		}
 	}
 	return nil
@@ -319,7 +298,7 @@ func TestWireResponseMutationControls(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := &wireReplay{}
 			r.Case.Response.Status = 400
-			r.Case.Response.Body = json.RawMessage(`{"error":"invalid_input","detail":"field"}`)
+			r.Case.Response.Body = json.RawMessage(`{"message":"invalid_input","detail":"field"}`)
 			r.Case.Response.Headers = map[string]string{"allow": "POST", "content-type": "application/json"}
 			r.ObservedStatus = 400
 			r.ObservedBody = append([]byte(nil), r.Case.Response.Body...)
@@ -329,7 +308,7 @@ func TestWireResponseMutationControls(t *testing.T) {
 			}
 			switch name {
 			case "payload":
-				r.ObservedBody = []byte(`{"error":"invalid_input","detail":"other"}`)
+				r.ObservedBody = []byte(`{"message":"invalid_input","detail":"other"}`)
 			case "status":
 				r.ObservedStatus = 200
 			case "header":
@@ -356,7 +335,7 @@ func TestRawWireRecordedCredentials(t *testing.T) {
 			}
 			r.Response.Status = http.StatusNotFound
 			r.Response.Headers = map[string]string{"content-type": "application/json"}
-			r.Response.Body = json.RawMessage(`{"code":"route_not_found"}`)
+			r.Response.Body = json.RawMessage(`{"code":"NOT_FOUND","detail":{"resource":{"kind":"route","id":"/v1/unknown"}}}`)
 			originalHeaders, err := json.Marshal(r.Request.Headers)
 			if err != nil {
 				t.Fatal(err)

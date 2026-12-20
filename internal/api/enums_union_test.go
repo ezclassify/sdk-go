@@ -38,14 +38,14 @@ func TestEnumsValid(t *testing.T) {
 		}
 	})
 
-	t.Run("FixAction", func(t *testing.T) {
-		for _, e := range []FixAction{Add, Remove, Reorder, Replace} {
+	t.Run("ChangeAction", func(t *testing.T) {
+		for _, e := range []ChangeAction{Add, Remove, Reorder, Replace} {
 			if !e.Valid() {
 				t.Errorf("%q.Valid() = false", e)
 			}
 		}
-		if FixAction("bogus").Valid() {
-			t.Error(`FixAction("bogus").Valid() = true`)
+		if ChangeAction("bogus").Valid() {
+			t.Error(`ChangeAction("bogus").Valid() = true`)
 		}
 	})
 
@@ -75,14 +75,14 @@ func TestEnumsValid(t *testing.T) {
 		}
 	})
 
-	t.Run("SuggestionSource", func(t *testing.T) {
-		for _, e := range []SuggestionSource{SuggestionSourceAlias, SuggestionSourceParse, SuggestionSourcePreset} {
+	t.Run("ConceptSuggestionSource", func(t *testing.T) {
+		for _, e := range []ConceptSuggestionSource{ConceptSuggestionSourceAlias, ConceptSuggestionSourceParse} {
 			if !e.Valid() {
 				t.Errorf("%q.Valid() = false", e)
 			}
 		}
-		if SuggestionSource("bogus").Valid() {
-			t.Error(`SuggestionSource("bogus").Valid() = true`)
+		if ConceptSuggestionSource("bogus").Valid() {
+			t.Error(`ConceptSuggestionSource("bogus").Valid() = true`)
 		}
 	})
 

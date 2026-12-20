@@ -21,18 +21,6 @@ import (
 	"github.com/ezclassify/sdk-go/internal/api"
 )
 
-// PingResult carries the live version information returned by [Client.Ping].
-type PingResult struct {
-	// EngineVersion is the engine version currently running on the rest-api.
-	EngineVersion string
-	// EngineSHA is the git commit SHA of the deployed rest-api build
-	// (empty string when unavailable).
-	EngineSHA string
-	// GitTag is the git tag of the deployed rest-api build
-	// (empty string when unavailable).
-	GitTag string
-}
-
 // RestClientCredentials carries caller identity and Context authorization.
 // AccessToken is sent as a bearer token on every REST request. ContextToken is
 // sent only to /v1/ctx and its descendants.
@@ -286,6 +274,9 @@ func New(baseURL string, opts ...Option) *Client {
 			return resp, err
 		}
 		recordResponseStatus(resp.Request.Context(), resp.StatusCode)
+		if id := resp.Header.Get("X-Request-Id"); id != "" && config.onRequestID != nil && credentialOrigin(resp.Request.URL) {
+			config.onRequestID(resp.Request.Context(), id)
+		}
 		if resp.Body == nil {
 			return resp, nil
 		}
@@ -337,7 +328,7 @@ func (c *Client) EngineSpecVersion() string {
 // ListContexts returns the ids of the Contexts the caller may use on this
 // deployment. A non-2xx response is an *[APIError]; a 2xx body that lacks a
 // member the contract requires is a *[MalformedResponseError].
-func (c *Client) ListContexts(ctx context.Context) (*ContextListResponse, error) {
+func (c *Client) ListContexts(ctx context.Context) (*ContextList, error) {
 	ctx, status := withResponseStatus(ctx)
 	resp, err := c.wire.CtxListWithResponse(ctx, nil)
 	if err != nil {
@@ -348,7 +339,7 @@ func (c *Client) ListContexts(ctx context.Context) (*ContextListResponse, error)
 
 // ListContextVersions returns the published versions of a Context, newest
 // first as ordered by the server. Errors follow [Client.ListContexts].
-func (c *Client) ListContextVersions(ctx context.Context, contextID string) (*ContextVersionsResponse, error) {
+func (c *Client) ListContextVersions(ctx context.Context, contextID string) (*ContextVersions, error) {
 	ctx, status := withResponseStatus(ctx)
 	resp, err := c.wire.CtxVersionsWithResponse(ctx, contextID, nil)
 	if err != nil {
@@ -363,7 +354,7 @@ func (c *Client) ListContextVersions(ctx context.Context, contextID string) (*Co
 const maxHealthErrorBody = 64 << 10
 
 // Ping calls GET /v1/health on the connected rest-api and returns a
-// [PingResult] containing the live engine version, git SHA, and git tag.
+// [Health] containing the engine, OpenAPI and wire interface versions.
 //
 // A non-2xx response is returned as an *[APIError], matching the error
 // taxonomy of every other operation, with the body capped at 64 KiB. A
@@ -373,16 +364,16 @@ const maxHealthErrorBody = 64 << 10
 //
 // On the first call, if the rest-api major.minor version differs from
 // [EngineSpecVersion], a warning is logged via the standard [log] package.
-func (c *Client) Ping(ctx context.Context) (PingResult, error) {
+func (c *Client) Ping(ctx context.Context) (Health, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/v1/health", nil)
 	if err != nil {
-		return PingResult{}, fmt.Errorf("ezclassify: building health request: %w", err)
+		return Health{}, fmt.Errorf("ezclassify: building health request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return PingResult{}, fmt.Errorf("ezclassify: health request: %w", err)
+		return Health{}, fmt.Errorf("ezclassify: health request: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -390,25 +381,19 @@ func (c *Client) Ping(ctx context.Context) (PingResult, error) {
 		// A read failure here only truncates the diagnostic body; the call is
 		// already failing with the HTTP status, so the partial body is kept.
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxHealthErrorBody))
-		return PingResult{}, classifyAPIError(newAPIError("health", resp.StatusCode, resp.Header, body))
+		return Health{}, classifyAPIError(newAPIError("health", resp.StatusCode, resp.Header, body))
 	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return PingResult{}, fmt.Errorf("ezclassify: health response: %w", err)
+		return Health{}, fmt.Errorf("ezclassify: health response: %w", err)
 	}
-	var payload api.HealthResponse
-	if json.Unmarshal(body, &payload) != nil {
-		return PingResult{}, &MalformedResponseError{Op: "health", StatusCode: resp.StatusCode}
+	var result Health
+	if json.Unmarshal(body, &result) != nil {
+		return Health{}, &MalformedResponseError{Op: "health", StatusCode: resp.StatusCode}
 	}
-	if err := requireMembers[api.HealthResponse]("health", resp.StatusCode, body); err != nil {
-		return PingResult{}, err
-	}
-
-	result := PingResult{
-		EngineVersion: payload.EngineVersion,
-		EngineSHA:     payload.EngineSHA,
-		GitTag:        payload.GitTag,
+	if err := requireMembers[Health]("health", resp.StatusCode, body); err != nil {
+		return Health{}, err
 	}
 
 	c.versionWarnOnce.Do(func() {
@@ -429,9 +414,9 @@ func (c *Client) Ping(ctx context.Context) (PingResult, error) {
 }
 
 func newAPIError(op string, statusCode int, header http.Header, body []byte) *APIError {
-	apiErr := &APIError{Op: op, StatusCode: statusCode, Body: body}
+	apiErr := &APIError{Op: op, StatusCode: statusCode, Body: body, RequestID: header.Get("X-Request-Id")}
 	var response ErrorResponse
-	if err := json.Unmarshal(body, &response); err == nil && response.Error != "" {
+	if err := json.Unmarshal(body, &response); err == nil && response.Message != "" && response.Code != "" {
 		apiErr.Response = &response
 	}
 	switch statusCode {
@@ -454,11 +439,11 @@ func retryAfter(header http.Header, body []byte) time.Duration {
 	if seconds, err := strconv.ParseInt(strings.TrimSpace(header.Get("Retry-After")), 10, 64); err == nil {
 		return secondsToDuration(float64(seconds))
 	}
-	var limit api.RateLimitError
-	if body == nil || json.Unmarshal(body, &limit) != nil {
+	var limit ErrorResponse
+	if body == nil || json.Unmarshal(body, &limit) != nil || limit.RetryAfter == nil {
 		return 0
 	}
-	return secondsToDuration(float64(limit.RetryAfter))
+	return secondsToDuration(float64(*limit.RetryAfter))
 }
 
 func secondsToDuration(seconds float64) time.Duration {

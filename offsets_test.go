@@ -52,3 +52,15 @@ func TestUTF8OffsetsRejectInvalidInput(t *testing.T) {
 		})
 	}
 }
+
+func TestUTF8Slice(t *testing.T) {
+	text := "é🙂e\u0301!"
+	if got, err := ezclassify.UTF8Slice(text, ezclassify.TextSpan{Start: 2, End: 9}); err != nil || got != "🙂e\u0301" {
+		t.Fatalf("slice = %q, %v", got, err)
+	}
+	for _, span := range []ezclassify.TextSpan{{Start: 1, End: 2}, {Start: 2, End: 5}, {Start: -1, End: 0}, {Start: 3, End: 2}, {Start: 0, End: 12}} {
+		if _, err := ezclassify.UTF8Slice(text, span); err == nil {
+			t.Errorf("accepted invalid span %+v", span)
+		}
+	}
+}

@@ -30,10 +30,10 @@ func rateLimitExample(t *testing.T) (body string, seconds int) {
 	}
 	example, _ := lookup(doc, "components", "responses", "TooManyRequests", "content", "application/json", "example").(map[string]any)
 	wait, ok := example["retryAfter"].(float64)
-	if !ok || example["error"] != "Too Many Requests" {
+	if !ok || example["message"] != "Too Many Requests" {
 		t.Fatalf("the contract's 429 example is %v", example)
 	}
-	return fmt.Sprintf(`{"error":%q,"retryAfter":%d}`, example["error"], int(wait)), int(wait)
+	return fmt.Sprintf(`{"code":"RATE_LIMITED","message":%q,"retryAfter":%d}`, example["message"], int(wait)), int(wait)
 }
 
 func rateLimited(header, body string, status int) http.Handler {
@@ -94,7 +94,7 @@ func TestEveryOperationSurfacesRetryAfterFrom429(t *testing.T) {
 			if apiErr.StatusCode != http.StatusTooManyRequests || got != want {
 				t.Fatalf("status %d, RetryAfter %v; want 429, %v", apiErr.StatusCode, got, want)
 			}
-			if apiErr.Response == nil || apiErr.Response.Error != "Too Many Requests" {
+			if apiErr.Response == nil || apiErr.Response.Message != "Too Many Requests" {
 				t.Fatalf("Response = %+v, want the decoded 429 body", apiErr.Response)
 			}
 		})
@@ -114,12 +114,12 @@ func TestRetryAfterPrefersTheHeaderAndFallsBackToTheBody(t *testing.T) {
 		name, header, body string
 		want               time.Duration
 	}{
-		{"header wins over the body", "3", `{"error":"Too Many Requests","retryAfter":9}`, 3 * time.Second},
-		{"body answers when the header is absent", "", `{"error":"Too Many Requests","retryAfter":9}`, 9 * time.Second},
-		{"fractional body seconds", "", `{"error":"Too Many Requests","retryAfter":1.5}`, 1500 * time.Millisecond},
-		{"neither source states a wait", "", `{"error":"Too Many Requests"}`, 0},
-		{"a negative wait reads as zero", "-5", `{"error":"Too Many Requests"}`, 0},
-		{"an enormous wait saturates instead of wrapping", "9000000000000000000", `{"error":"Too Many Requests"}`, time.Duration(math.MaxInt64)},
+		{"header wins over the body", "3", `{"code":"RATE_LIMITED","message":"Too Many Requests","retryAfter":9}`, 3 * time.Second},
+		{"body answers when the header is absent", "", `{"code":"RATE_LIMITED","message":"Too Many Requests","retryAfter":9}`, 9 * time.Second},
+		{"a positive wait", "", `{"code":"RATE_LIMITED","message":"Too Many Requests","retryAfter":15}`, 15 * time.Second},
+		{"neither source states a wait", "", `{"code":"RATE_LIMITED","message":"Too Many Requests"}`, 0},
+		{"a negative wait reads as zero", "-5", `{"code":"RATE_LIMITED","message":"Too Many Requests"}`, 0},
+		{"an enormous wait saturates instead of wrapping", "9000000000000000000", `{"code":"RATE_LIMITED","message":"Too Many Requests"}`, time.Duration(math.MaxInt64)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(rateLimited(tc.header, tc.body, http.StatusTooManyRequests))
@@ -140,7 +140,7 @@ func TestPingReadsRetryAfterFromAnIntermediarys429(t *testing.T) {
 		name, header, body string
 		want               time.Duration
 	}{
-		{"a date in the header falls back to the body", "Wed, 21 Oct 2015 07:28:00 GMT", `{"error":"Too Many Requests","retryAfter":4}`, 4 * time.Second},
+		{"a date in the header falls back to the body", "Wed, 21 Oct 2015 07:28:00 GMT", `{"code":"RATE_LIMITED","message":"Too Many Requests","retryAfter":4}`, 4 * time.Second},
 		{"a body that is not JSON states no wait", "", `slow down`, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -158,7 +158,7 @@ func TestPingReadsRetryAfterFromAnIntermediarys429(t *testing.T) {
 // describes the 429 and the 503 the contract declares and nothing else.
 func TestRetryAfterIsZeroOffA429And503(t *testing.T) {
 	for _, status := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
-		srv := httptest.NewServer(rateLimited("30", `{"error":"x","retryAfter":30}`, status))
+		srv := httptest.NewServer(rateLimited("30", `{"message":"x","retryAfter":30}`, status))
 		_, err := ezclassify.New(srv.URL).ListContexts(context.Background())
 		srv.Close()
 		if apiErr, got := retryAfterOf(t, err); got != 0 || apiErr.StatusCode != status {
@@ -174,7 +174,7 @@ func TestBusyRetryAfterComesFromTheHeader(t *testing.T) {
 		header string
 		want   time.Duration
 	}{{"7", 7 * time.Second}, {"", 0}} {
-		srv := httptest.NewServer(rateLimited(tc.header, `{"error":"The service is busy; retry shortly.","retryAfter":30}`, http.StatusServiceUnavailable))
+		srv := httptest.NewServer(rateLimited(tc.header, `{"code":"UNAVAILABLE","message":"The service is busy; retry shortly.","retryAfter":30}`, http.StatusServiceUnavailable))
 		_, err := ezclassify.New(srv.URL).ListContexts(context.Background())
 		srv.Close()
 		var unavailable *ezclassify.UnavailableError
@@ -196,12 +196,12 @@ func TestRateLimitedAnswerIsNotCached(t *testing.T) {
 		mu.Lock()
 		hits++
 		mu.Unlock()
-		rateLimited("1", `{"error":"Too Many Requests","retryAfter":1}`, http.StatusTooManyRequests).ServeHTTP(w, r)
+		rateLimited("1", `{"code":"RATE_LIMITED","message":"Too Many Requests","retryAfter":1}`, http.StatusTooManyRequests).ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, requestCaseContext, requestCaseVersion)
 	for range 2 {
-		if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err == nil {
+		if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err == nil {
 			t.Fatal("expected a rate-limit error")
 		}
 	}

@@ -10,180 +10,239 @@ import "github.com/ezclassify/sdk-go/internal/api"
 // one import path.
 
 type (
-	Assertion           = api.Assertion
-	AssertionConfidence = api.AssertionConfidence
-	ValidationError     = api.ValidationError
-	TraceEntry          = api.TraceEntry
-	ExplanationTrace    = api.ExplanationTrace
-	Notice              = api.Notice
-	Suggestion          = api.Suggestion
-	Fix                 = api.Fix
-	Change              = api.Change
-	FixConceptReference = api.FixConceptReference
-
-	ValidateResult              = api.ValidateResult
-	ProcessResult               = api.ProcessResult
-	RecognitionResult           = api.RecognitionResult
-	RecognitionWithCorrections  = api.RecognitionWithCorrections
-	RecognitionCorrection       = api.RecognitionCorrection
-	RecognitionCorrectionReason = api.RecognitionCorrectionReason
-	RecognitionLimit            = api.RecognitionLimit
-	RecognitionStatus           = api.RecognitionStatus
-	RenderAssessment            = api.RenderAssessment
-	RenderFieldConflict         = api.RenderFieldConflict
-	RenderPreservation          = api.RenderPreservation
-	RenderResponse              = api.RenderResponse
-	RenderResult                = api.RenderResult
-	RenderResultsByFormat       = api.RenderResultsByFormat
-
-	// UnrepresentableValue is one entry of RenderAssessment.Unrepresentable:
-	// a fact the format has no way to write, or an output refused whole.
-	// AsUnrepresentableOutput and AsUnrepresentableFact both decode any entry
-	// without an error, so read it as an output first and check Output, which
-	// only a refused output carries; otherwise it is a fact, and ConceptID
-	// names it. The From and Merge methods build values and have no use on a
-	// response.
-	UnrepresentableValue        = api.UnrepresentableValue
-	UnrepresentableFact         = api.UnrepresentableFact
-	UnrepresentableFactReason   = api.UnrepresentableFactReason
-	UnrepresentableOutput       = api.UnrepresentableOutput
-	UnrepresentableOutputReason = api.UnrepresentableOutputReason
-	AggregateExplanation        = api.AggregateExplanation
-	AggregateResult             = api.AggregateResult
-	SuggestResult               = api.SuggestResult
-	SuggestResultsByCategory    = api.SuggestResultsByCategory
-	DiffResult                  = api.DiffResult
-	ScanMatch                   = api.ScanResult
-	ScanResponseBody            = api.ScanResponseBody
-	ScanLimits                  = api.ScanLimits
-	ScanStatus                  = api.ScanStatus
-	ScanDocumentMarkings        = api.ScanDocumentMarkings
-	ScanUnmarkedSpan            = api.ScanUnmarkedSpan
-	UnreadMark                  = api.UnreadMark
-
-	GuideScanResult     = api.GuideScanResult
-	EvaluationResult    = api.EvaluationResult
-	GuideBreakdownEntry = api.GuideBreakdownEntry
-
-	AccessDecision                = api.AccessDecision
-	AccessComparisonResult        = api.AccessComparisonResult
-	AccessOperand                 = api.AccessOperand
-	AccessOperandSource           = api.AccessOperandSource
-	AccessRuleResult              = api.AccessRuleResult
-	AccessRuleDescription         = api.AccessRuleDescription
-	AccessRequirementsDescription = api.AccessRequirementsDescription
-
-	ArtifactReference           = api.ArtifactReference
-	ArtifactKind                = api.ArtifactKind
-	AssertionReference          = api.AssertionReference
-	AssertionSupport            = api.AssertionSupport
-	AssessmentLimitation        = api.AssessmentLimitation
-	ContentEvidenceSpan         = api.ContentEvidenceSpan
-	ContextResolution           = api.ContextResolution
-	DocumentDecisionResult      = api.DocumentDecisionResult
-	DocumentGuideAssessment     = api.DocumentGuideAssessment
-	DocumentPassage             = api.DocumentPassage
-	DocumentResponseCounts      = api.DocumentResponseCounts
-	DocumentResponseProfile     = api.DocumentResponseProfile
-	DocumentResponseProjection  = api.DocumentResponseProjection
-	DocumentUnmarkedSpan        = api.DocumentUnmarkedSpan
-	DocumentMarkingRequirements = api.DocumentMarkingRequirements
-	DocumentWholeOccurrence     = api.DocumentWholeOccurrence
-	DocumentWholeSurface        = api.DocumentWholeSurface
-	GuideActor                  = api.GuideActor
-	GuideBasis                  = api.GuideBasis
-	GuideCompilationStatus      = api.GuideCompilationStatus
-	GuideComputedRule           = api.GuideComputedRule
-	GuideCompiledDetail         = api.GuideCompiledDetail
-	GuideCompiledResult         = api.GuideCompiledResult
-	GuideContentEvaluation      = api.GuideContentEvaluation
-	GuideDecisionRecord         = api.GuideDecisionRecord
-	GuideDecisionResult         = api.GuideDecisionResult
-	GuideDeterminationInput     = api.GuideDeterminationInput
-	GuideDuration               = api.GuideDuration
-	GuideFactReference          = api.GuideFactReference
-	GuideFactKind               = api.GuideFactKind
-	GuideFindingDetermination   = api.GuideFindingDetermination
-	GuideFindingDecision        = api.GuideFindingDecision
-	ManualGuideSelectionInput   = api.ManualGuideSelectionInput
-	DecisionProposalOrigin      = api.DecisionProposalOrigin
-	GuideNomination             = api.GuideNomination
-	GuideScopeCoverage          = api.GuideScopeCoverage
-	GuideSummary                = api.GuideSummary
-	GuideUnitEvaluation         = api.GuideUnitEvaluation
-	RenderedSurface             = api.RenderedSurface
-	RuleReference               = api.RuleReference
-	ErrorResponse               = api.ErrorResponse
-	CategoryPositionOverrides   = api.CategoryPositionOverrides
-
-	CoverageReport      = api.CheckCoverageResult
-	ConceptDescription  = api.ConceptDescription
-	DocumentAuditReport = api.DocumentAuditReport
-	SchemeView          = api.SchemeViewResponse
-	GuideView           = api.GuideViewResponse
-	SchemeSummary       = api.SchemeSummary
-	CategoryView        = api.CategoryView
-	ConceptView         = api.ConceptView
-	FormatView          = api.FormatView
-	LabelPresetView     = api.LabelPresetView
-	SchemeScope         = api.SchemeScope
-	AccessRulesResponse = api.CtxAccessRulesResponseBody
-	// CrosswalkInventory is the answer of [CtxCrosswalk.Describe]: every
-	// crosswalk the Context holds, in declaration order.
-	CrosswalkInventory = api.CtxCrosswalkDescribeResponseBody
-	ApplyPresetRequest = api.ApplyPresetRequest
-	ProcessingContext  = api.ProcessingContext
-
-	Warning = api.Warning
-
-	ContextAccessDecisionResult             = api.ContextAccessDecisionResult
-	ContextAccessRequirementsResult         = api.ContextAccessRequirementsResult
-	ContextCrosswalkTranslationResult       = api.ContextCrosswalkTranslationResult
-	ContextCrosswalkDescriptor              = api.ContextCrosswalkDescriptor
-	ContextDocumentAuditResult              = api.ContextDocumentAuditResult
-	ContextDocumentDecisionResult           = api.ContextDocumentDecisionResult
-	ContextGuideEvaluationResult            = api.ContextGuideEvaluationResult
-	ContextGuideScanResult                  = api.ContextGuideScanResult
-	ContextGuideViewResult                  = api.ContextGuideViewResult
-	ContextSchemeAggregateResult            = api.ContextSchemeAggregateResult
-	ContextSchemeConceptDescriptionResult   = api.ContextSchemeConceptDescriptionResult
-	ContextSchemeCoverageResult             = api.ContextSchemeCoverageResult
-	ContextSchemeDiffResult                 = api.ContextSchemeDiffResult
-	ContextSchemeExplainResult              = api.ContextSchemeExplainResult
-	ContextSchemeNoticesResult              = api.ContextSchemeNoticesResult
-	ContextSchemeProcessResult              = api.ContextSchemeProcessResult
-	ContextSchemeRenderResult               = api.ContextSchemeRenderResult
-	ContextSchemeScanResult                 = api.ContextSchemeScanResult
-	ContextSchemeSuggestResult              = api.ContextSchemeSuggestResult
-	ContextSchemeSuggestForCategoriesResult = api.ContextSchemeSuggestForCategoriesResult
-	ContextSchemeValidateResult             = api.ContextSchemeValidateResult
-	ContextSchemeViewResult                 = api.ContextSchemeViewResult
+	AccessDecision                           = api.AccessDecision
+	AccessRequirementsDescription            = api.AccessRequirementsDescription
+	AccessRuleDescription                    = api.AccessRuleDescription
+	AccessRuleResult                         = api.AccessRuleResult
+	AccessRuleResultOutcome                  = api.AccessRuleResultOutcome
+	AccessRules                              = api.AccessRules
+	AggregateExplanation                     = api.AggregateExplanation
+	AggregateResult                          = api.AggregateResult
+	ArtifactKind                             = api.ArtifactKind
+	ArtifactReference                        = api.ArtifactReference
+	Assertion                                = api.Assertion
+	AssertionConfidence                      = api.AssertionConfidence
+	AssertionReference                       = api.AssertionReference
+	AssertionSupport                         = api.AssertionSupport
+	AssessmentLimitation                     = api.AssessmentLimitation
+	CalendarDateSpelling                     = api.CalendarDateSpelling
+	CalendarDateValueEncoding                = api.CalendarDateValueEncoding
+	CalendarDateViewSpellings                = api.CalendarDateViewSpellings
+	CategoryEachAffixMap                     = api.CategoryEachAffixMap
+	CategoryLeadingSeparatorMap              = api.CategoryLeadingSeparatorMap
+	CategoryPositionOverrides                = api.CategoryPositionOverrides
+	CategorySeparatorMap                     = api.CategorySeparatorMap
+	CategoryTierMap                          = api.CategoryTierMap
+	CategoryView                             = api.CategoryView
+	CategoryViewMap                          = api.CategoryViewMap
+	Change                                   = api.Change
+	ChangeAction                             = api.ChangeAction
+	CheckCoverageResult                      = api.CheckCoverageResult
+	CompositeEncodingField                   = api.CompositeEncodingField
+	CompositeEncodingFieldType               = api.CompositeEncodingFieldType
+	CompositeValueEncoding                   = api.CompositeValueEncoding
+	ConceptColor                             = api.ConceptColor
+	ConceptDescription                       = api.ConceptDescription
+	ConceptModernization                     = api.ConceptModernization
+	ConceptNotice                            = api.ConceptNotice
+	ConceptNoticeType                        = api.ConceptNoticeType
+	ConceptSuggestion                        = api.ConceptSuggestion
+	ConceptSuggestionSource                  = api.ConceptSuggestionSource
+	ConceptView                              = api.ConceptView
+	ConditionResult                          = api.ConditionResult
+	ConditionResultOutcome                   = api.ConditionResultOutcome
+	ContentEvidenceSpan                      = api.ContentEvidenceSpan
+	ContextAccessCheckRequest                = api.ContextAccessCheckRequest
+	ContextAccessDecisionResult              = api.ContextAccessDecisionResult
+	ContextAccessDescribeRequirementsRequest = api.ContextAccessDescribeRequirementsRequest
+	ContextAccessRequirementsResult          = api.ContextAccessRequirementsResult
+	ContextComponentDescriptor               = api.ContextComponentDescriptor
+	ContextCrosswalkCandidate                = api.ContextCrosswalkCandidate
+	ContextCrosswalkDescriptor               = api.ContextCrosswalkDescriptor
+	ContextCrosswalkSelection                = api.ContextCrosswalkSelection
+	ContextCrosswalkTranslateRequest         = api.ContextCrosswalkTranslateRequest
+	ContextCrosswalkTranslationResult        = api.ContextCrosswalkTranslationResult
+	ContextDescription                       = api.ContextDescription
+	ContextDocumentAuditRequest              = api.ContextDocumentAuditRequest
+	ContextDocumentAuditResult               = api.ContextDocumentAuditResult
+	ContextDocumentDecisionRequest           = api.ContextDocumentDecisionRequest
+	ContextDocumentDecisionResult            = api.ContextDocumentDecisionResult
+	ContextGuideEvaluateRequest              = api.ContextGuideEvaluateRequest
+	ContextGuideEvaluationResult             = api.ContextGuideEvaluationResult
+	ContextGuideScanRequest                  = api.ContextGuideScanRequest
+	ContextGuideScanResult                   = api.ContextGuideScanResult
+	ContextGuideViewResult                   = api.ContextGuideViewResult
+	ContextList                              = api.ContextList
+	ContextResolution                        = api.ContextResolution
+	ContextSchemeAggregateRequest            = api.ContextSchemeAggregateRequest
+	ContextSchemeAggregateResult             = api.ContextSchemeAggregateResult
+	ContextSchemeApplyPresetRequest          = api.ContextSchemeApplyPresetRequest
+	ContextSchemeCheckCoverageRequest        = api.ContextSchemeCheckCoverageRequest
+	ContextSchemeConceptDescriptionResult    = api.ContextSchemeConceptDescriptionResult
+	ContextSchemeCoverageResult              = api.ContextSchemeCoverageResult
+	ContextSchemeDescriptor                  = api.ContextSchemeDescriptor
+	ContextSchemeDiffRequest                 = api.ContextSchemeDiffRequest
+	ContextSchemeDiffResult                  = api.ContextSchemeDiffResult
+	ContextSchemeExplainRequest              = api.ContextSchemeExplainRequest
+	ContextSchemeExplainResult               = api.ContextSchemeExplainResult
+	ContextSchemeNoticesRequest              = api.ContextSchemeNoticesRequest
+	ContextSchemeNoticesResult               = api.ContextSchemeNoticesResult
+	ContextSchemeProcessRequest              = api.ContextSchemeProcessRequest
+	ContextSchemeProcessResult               = api.ContextSchemeProcessResult
+	ContextSchemeRenderRequest               = api.ContextSchemeRenderRequest
+	ContextSchemeRenderResult                = api.ContextSchemeRenderResult
+	ContextSchemeRole                        = api.ContextSchemeRole
+	ContextSchemeScanRequest                 = api.ContextSchemeScanRequest
+	ContextSchemeScanResult                  = api.ContextSchemeScanResult
+	ContextSchemeSuggestForCategoriesRequest = api.ContextSchemeSuggestForCategoriesRequest
+	ContextSchemeSuggestForCategoriesResult  = api.ContextSchemeSuggestForCategoriesResult
+	ContextSchemeSuggestRequest              = api.ContextSchemeSuggestRequest
+	ContextSchemeSuggestResult               = api.ContextSchemeSuggestResult
+	ContextSchemeValidateRequest             = api.ContextSchemeValidateRequest
+	ContextSchemeValidateResult              = api.ContextSchemeValidateResult
+	ContextSchemeViewResult                  = api.ContextSchemeViewResult
+	ContextVersions                          = api.ContextVersions
+	CrosswalkCompletedTranslationResult      = api.CrosswalkCompletedTranslationResult
+	CrosswalkCompletedTranslationStatus      = api.CrosswalkCompletedTranslationStatus
+	CrosswalkDescription                     = api.CrosswalkDescription
+	CrosswalkDisposition                     = api.CrosswalkDisposition
+	CrosswalkForbidMatch                     = api.CrosswalkForbidMatch
+	CrosswalkForbiddenTranslationResult      = api.CrosswalkForbiddenTranslationResult
+	CrosswalkMapping                         = api.CrosswalkMapping
+	CrosswalkMappingForbidMatch              = api.CrosswalkMappingForbidMatch
+	CrosswalkOutcome                         = api.CrosswalkOutcome
+	CrosswalkSelectionForbidMatch            = api.CrosswalkSelectionForbidMatch
+	CrosswalkSelectionOutcome                = api.CrosswalkSelectionOutcome
+	CrosswalkSelectionStrategy               = api.CrosswalkSelectionStrategy
+	CrosswalkTranslationResult               = api.CrosswalkTranslationResult
+	DecisionProposalOrigin                   = api.DecisionProposalOrigin
+	DiffResult                               = api.DiffResult
+	DisplayedAssertion                       = api.DisplayedAssertion
+	DocumentAuditReport                      = api.DocumentAuditReport
+	DocumentDecisionResult                   = api.DocumentDecisionResult
+	DocumentGuideAssessment                  = api.DocumentGuideAssessment
+	DocumentMarkingRequirements              = api.DocumentMarkingRequirements
+	DocumentOverallVerdict                   = api.DocumentOverallVerdict
+	DocumentPartAssessment                   = api.DocumentPartAssessment
+	DocumentPassage                          = api.DocumentPassage
+	DocumentResponseCounts                   = api.DocumentResponseCounts
+	DocumentResponseProfile                  = api.DocumentResponseProfile
+	DocumentResponseProjection               = api.DocumentResponseProjection
+	DocumentUnmarkedSpan                     = api.DocumentUnmarkedSpan
+	DocumentWholeOccurrence                  = api.DocumentWholeOccurrence
+	DocumentWholeSurface                     = api.DocumentWholeSurface
+	EachAffix                                = api.EachAffix
+	EmbeddedMarkingStyle                     = api.EmbeddedMarkingStyle
+	EmbeddedMarkingStyleAutoInsert           = api.EmbeddedMarkingStyleAutoInsert
+	ErrorDetail                              = api.ErrorDetail
+	ErrorResponse                            = api.ErrorResponse
+	EvaluationResult                         = api.EvaluationResult
+	ExplanationTrace                         = api.ExplanationTrace
+	Fix                                      = api.Fix
+	FormatHeaderAssociation                  = api.FormatHeaderAssociation
+	FormatHeaderPosition                     = api.FormatHeaderPosition
+	FormatSyntax                             = api.FormatSyntax
+	FormatSyntaxType                         = api.FormatSyntaxType
+	FormatView                               = api.FormatView
+	GuideActor                               = api.GuideActor
+	GuideBasis                               = api.GuideBasis
+	GuideBreakdownEntry                      = api.GuideBreakdownEntry
+	GuideCompilationStatus                   = api.GuideCompilationStatus
+	GuideCompiledDetail                      = api.GuideCompiledDetail
+	GuideCompiledResult                      = api.GuideCompiledResult
+	GuideComputedRule                        = api.GuideComputedRule
+	GuideContentEvaluation                   = api.GuideContentEvaluation
+	GuideDecisionRecord                      = api.GuideDecisionRecord
+	GuideDecisionResult                      = api.GuideDecisionResult
+	GuideDeterminationInput                  = api.GuideDeterminationInput
+	GuideDuration                            = api.GuideDuration
+	GuideFactKind                            = api.GuideFactKind
+	GuideFactReference                       = api.GuideFactReference
+	GuideFindingDecision                     = api.GuideFindingDecision
+	GuideFindingDetermination                = api.GuideFindingDetermination
+	GuideNomination                          = api.GuideNomination
+	GuideRule                                = api.GuideRule
+	GuideRuleLink                            = api.GuideRuleLink
+	GuideRuleOutcome                         = api.GuideRuleOutcome
+	GuideRuleView                            = api.GuideRuleView
+	GuideScanResult                          = api.GuideScanResult
+	GuideScanSpan                            = api.GuideScanSpan
+	GuideSelection                           = api.GuideSelection
+	GuideStructuralView                      = api.GuideStructuralView
+	GuideSummary                             = api.GuideSummary
+	GuideTargetResult                        = api.GuideTargetResult
+	GuideUnitCoverage                        = api.GuideUnitCoverage
+	GuideUnitEvaluation                      = api.GuideUnitEvaluation
+	Health                                   = api.Health
+	InputSpan                                = api.InputSpan
+	LabelPresetView                          = api.LabelPresetView
+	ManualGuideSelection                     = api.ManualGuideSelection
+	ManualGuideSelectionInput                = api.ManualGuideSelectionInput
+	MarkingDocument                          = api.MarkingDocument
+	MarkingInput                             = api.MarkingInput
+	MarkingValidation                        = api.MarkingValidation
+	Notice                                   = api.Notice
+	NoticeViewValues                         = api.NoticeViewValues
+	PresetSuggestion                         = api.PresetSuggestion
+	ProcessResult                            = api.ProcessResult
+	ProcessingRole                           = api.ProcessingRole
+	Readiness                                = api.Readiness
+	ReadinessWarning                         = api.ReadinessWarning
+	ReadyStatus                              = api.ReadyStatus
+	RecognitionCorrection                    = api.RecognitionCorrection
+	RecognitionCorrectionReason              = api.RecognitionCorrectionReason
+	RecognitionLimit                         = api.RecognitionLimit
+	RecognitionResult                        = api.RecognitionResult
+	RecognitionStatus                        = api.RecognitionStatus
+	RecognitionWithCorrections               = api.RecognitionWithCorrections
+	ReferenceSurfaceLabel                    = api.ReferenceSurfaceLabel
+	RenderAssessment                         = api.RenderAssessment
+	RenderFieldConflict                      = api.RenderFieldConflict
+	RenderFormatMode                         = api.RenderFormatMode
+	RenderPreservation                       = api.RenderPreservation
+	RenderResult                             = api.RenderResult
+	RenderResultsByFormat                    = api.RenderResultsByFormat
+	RenderedSurface                          = api.RenderedSurface
+	RuleReference                            = api.RuleReference
+	ScanDocumentMarkings                     = api.ScanDocumentMarkings
+	ScanLimits                               = api.ScanLimits
+	ScanOutcome                              = api.ScanOutcome
+	ScanResult                               = api.ScanResult
+	ScanStatus                               = api.ScanStatus
+	SchemeScope                              = api.SchemeScope
+	SchemeScopes                             = api.SchemeScopes
+	SchemeStructuralView                     = api.SchemeStructuralView
+	SchemeSummary                            = api.SchemeSummary
+	SortType                                 = api.SortType
+	SuggestResult                            = api.SuggestResult
+	SuggestResultsByCategory                 = api.SuggestResultsByCategory
+	Suggestion                               = api.Suggestion
+	SuggestionRequirement                    = api.SuggestionRequirement
+	Term                                     = api.Term
+	TextSpan                                 = api.TextSpan
+	TextValueEncoding                        = api.TextValueEncoding
+	TierComposition                          = api.TierComposition
+	TraceEntry                               = api.TraceEntry
+	TraceInference                           = api.TraceInference
+	TraceRepair                              = api.TraceRepair
+	TraceValidationIssue                     = api.TraceValidationIssue
+	UnreadMark                               = api.UnreadMark
+	UnrepresentableFact                      = api.UnrepresentableFact
+	UnrepresentableFactReason                = api.UnrepresentableFactReason
+	UnrepresentableOutput                    = api.UnrepresentableOutput
+	UnrepresentableOutputReason              = api.UnrepresentableOutputReason
+	UnrepresentableValue                     = api.UnrepresentableValue
+	ValidateResult                           = api.ValidateResult
+	ValidationError                          = api.ValidationError
+	ValueEncoding                            = api.ValueEncoding
+	Vocabulary                               = api.Vocabulary
+	Warning                                  = api.Warning
+	WarningKind                              = api.WarningKind
 )
 
-// Context discovery responses.
-type (
-	ContextListResponse     = api.CtxListResponseBody
-	ContextVersionsResponse = api.CtxVersionsResponseBody
-	ContextDescription      = api.CtxDescribeResponseBody
-)
-
-// Wire enums. The spec locks the declared value sets at 1.0, and a response
-// may still carry a value a newer server added: it decodes as its wire string
-// and Valid() reports false, while a request must carry a declared value. The
-// generated types and their constants are re-exported here so callers write
-// ezclassify.AssertionConfidenceCertain instead of a raw string, and get the
-// Valid() membership check without importing internal/api.
-type (
-	ConceptNoticeType      = api.ConceptNoticeType
-	ProcessingRole         = api.ProcessingRole
-	WarningKind            = api.WarningKind
-	DocumentOverallVerdict = api.DocumentOverallVerdict
-	FixAction              = api.FixAction
-)
-
+// Wire enum constants. Valid reports whether the contract declares a token.
+// An unrecognized response token keeps its original spelling.
 const (
-	// The generator drops the type-name prefix on these members because no
-	// other enum claims their names; the exported names keep it.
 	AssertionConfidenceCertain  = api.Certain
 	AssertionConfidenceInferred = api.Inferred
 	AssertionConfidenceRepaired = api.Repaired
@@ -191,9 +250,6 @@ const (
 	ConceptNoticeTypeAdmonition = api.ConceptNoticeTypeAdmonition
 	ConceptNoticeTypeWarning    = api.ConceptNoticeTypeWarning
 
-	// The generator drops the type-name prefix on these two members because
-	// no other enum in the spec claims "part" or "whole". The exported names
-	// here keep the prefix, the way WarningKind does below.
 	ProcessingRolePart  = api.Part
 	ProcessingRoleWhole = api.Whole
 
@@ -202,9 +258,7 @@ const (
 	WarningKindRule        = api.WarningKindRule
 
 	// Every OverallVerdict value describes the text the audit scanned: under a
-	// scan-incomplete limitation the rest of the document was not scanned. The
-	// generator drops the type-name prefix on these members because no other
-	// enum in the spec claims their values.
+	// scan-incomplete limitation the rest of the document was not scanned.
 
 	// OverallVerdictPass: markings are present, every one is valid as written,
 	// the whole covers its parts, and nothing the scheme requires is missing.
@@ -258,19 +312,13 @@ const (
 	UnrepresentableOutputReasonAmbiguousRepresentation = api.AmbiguousRepresentation
 	UnrepresentableOutputReasonUnresolvedContext       = api.UnresolvedContext
 
-	AccessOperandSourceAssertion = api.AccessOperandSourceAssertion
-	AccessOperandSourceContext   = api.AccessOperandSourceContext
-	AccessOperandSourceLiteral   = api.AccessOperandSourceLiteral
-	AccessOperandSourceSubject   = api.AccessOperandSourceSubject
+	ArtifactKindAccess    = api.Access
+	ArtifactKindContext   = api.Context
+	ArtifactKindGuide     = api.Guide
+	ArtifactKindLayer     = api.Layer
+	ArtifactKindCrosswalk = api.Crosswalk
+	ArtifactKindScheme    = api.Scheme
 
-	ArtifactKindAccess  = api.ArtifactKindAccess
-	ArtifactKindContext = api.ArtifactKindContext
-	ArtifactKindGuide   = api.ArtifactKindGuide
-	ArtifactKindLayer   = api.ArtifactKindLayer
-	ArtifactKindScheme  = api.ArtifactKindScheme
-
-	// The generator drops the type-name prefix on these members because no
-	// other enum claims their names; the exported names keep it.
 	GuideCompilationStatusDeterminedInsufficient = api.DeterminedInsufficient
 	GuideCompilationStatusDeterminedSufficient   = api.DeterminedSufficient
 	GuideCompilationStatusNoFindings             = api.NoFindings
@@ -284,47 +332,67 @@ const (
 	GuideFindingDecisionAccepted = api.Accepted
 	GuideFindingDecisionRejected = api.Rejected
 
-	// The generator drops the type-name prefix on the members of this enum
-	// because no other enum claims their names. The exported names put it
-	// back so a caller can tell which field each one belongs to.
 	DecisionProposalOriginAgentDrafted    = api.AgentDrafted
 	DecisionProposalOriginAnalystAuthored = api.AnalystAuthored
 	DecisionProposalOriginHostImported    = api.HostImported
 
-	// The generator drops the type-name prefix on these four members because
-	// no other enum claims "add", "remove", "replace", or "reorder". The
-	// exported names put it back so a caller can tell which field each one
-	// belongs to.
-	FixActionAdd     = api.Add
-	FixActionRemove  = api.Remove
-	FixActionReplace = api.Replace
-	FixActionReorder = api.Reorder
-)
+	ChangeActionAdd     = api.Add
+	ChangeActionRemove  = api.Remove
+	ChangeActionReplace = api.Replace
+	ChangeActionReorder = api.Reorder
 
-// Composed-context request bodies.
-type (
-	CtxSchemeProcessRequest              = api.CtxSchemeProcessJSONRequestBody
-	CtxSchemeValidateRequest             = api.CtxSchemeValidateJSONRequestBody
-	CtxSchemeScanRequest                 = api.CtxSchemeScanJSONRequestBody
-	CtxSchemeAggregateRequest            = api.CtxSchemeAggregateJSONRequestBody
-	CtxSchemeRenderRequest               = api.CtxSchemeRenderJSONRequestBody
-	CtxSchemeCheckCoverageRequest        = api.CtxSchemeCheckCoverageJSONRequestBody
-	CtxSchemeExplainRequest              = api.CtxSchemeExplainJSONRequestBody
-	CtxSchemeSuggestRequest              = api.CtxSchemeSuggestJSONRequestBody
-	CtxSchemeSuggestForCategoriesRequest = api.CtxSchemeSuggestForCategoriesJSONRequestBody
-	CtxSchemeDiffRequest                 = api.CtxSchemeDiffJSONRequestBody
-	CtxSchemeNoticesRequest              = api.CtxSchemeNoticesJSONRequestBody
-	CtxDocumentAuditRequest              = api.CtxDocumentAuditJSONRequestBody
-	CtxDocumentDecisionRequest           = api.CtxDocumentDecisionJSONRequestBody
-	CtxGuideScanRequest                  = api.CtxGuideScanJSONRequestBody
-	CtxGuideEvaluateRequest              = api.CtxGuideEvaluateJSONRequestBody
-	GuideRuleSelection                   = api.GuideRuleSelection
-	CtxAccessCheckRequest                = api.CtxAccessCheckJSONRequestBody
-	CtxAccessDescribeRequirementsRequest = api.CtxAccessDescribeRequirementsJSONRequestBody
-	CtxCrosswalkTranslateRequest         = api.CtxCrosswalkTranslateJSONRequestBody
-)
+	AccessRuleResultOutcomeDenied        = api.Denied
+	AccessRuleResultOutcomeGranted       = api.Granted
+	AccessRuleResultOutcomeNotApplicable = api.NotApplicable
 
-// Query-parameter structs required by Context operations.
-type (
-	CtxSchemeDescribeConceptParams = api.CtxSchemeDescribeConceptParams
+	ConceptSuggestionSourceAlias = api.ConceptSuggestionSourceAlias
+	ConceptSuggestionSourceParse = api.ConceptSuggestionSourceParse
+
+	ConditionResultOutcomeFails     = api.Fails
+	ConditionResultOutcomeHolds     = api.Holds
+	ConditionResultOutcomeUnsettled = api.Unsettled
+
+	CalendarDateSpellingCompact = api.YYYYMMDD
+	CalendarDateSpellingDashed  = api.YYYYMMDD1
+
+	CompositeEncodingFieldTypeConcept = api.Concept
+	CompositeEncodingFieldTypeText    = api.Text
+
+	ContextSchemeRoleAdditional      = api.Additional
+	ContextSchemeRoleCrosswalkSource = api.CrosswalkSource
+	ContextSchemeRoleCrosswalkTarget = api.CrosswalkTarget
+	ContextSchemeRolePrimary         = api.Primary
+
+	CrosswalkCompletedTranslationStatusComplete      = api.CrosswalkCompletedTranslationStatusComplete
+	CrosswalkCompletedTranslationStatusInvalidSource = api.CrosswalkCompletedTranslationStatusInvalidSource
+	CrosswalkCompletedTranslationStatusPartial       = api.CrosswalkCompletedTranslationStatusPartial
+
+	CrosswalkDispositionCarry  = api.Carry
+	CrosswalkDispositionForbid = api.Forbid
+	CrosswalkDispositionOmit   = api.Omit
+	CrosswalkDispositionReview = api.Review
+
+	CrosswalkSelectionStrategyFirstMatch  = api.FirstMatch
+	CrosswalkSelectionStrategyMostMatches = api.MostMatches
+
+	FormatHeaderPositionPrefix = api.Prefix
+	FormatHeaderPositionSuffix = api.Suffix
+
+	ReadinessWarningApplicationAllowanceExceeded = api.ApplicationAllowanceExceeded
+	ReadinessWarningAuditDegraded                = api.AuditDegraded
+	ReadinessWarningContentRefused               = api.ContentRefused
+	ReadinessWarningDesiredStateStale            = api.DesiredStateStale
+	ReadinessWarningGenerationRefused            = api.GenerationRefused
+
+	ReadyStatusReady    = api.Ready
+	ReadyStatusStarting = api.Starting
+
+	RenderFormatModeBlock  = api.Block
+	RenderFormatModeInline = api.Inline
+
+	ScanStatusComplete      = api.ScanStatusComplete
+	ScanStatusResourceLimit = api.ScanStatusResourceLimit
+
+	SortTypeAlphabetical = api.Alphabetical
+	SortTypePosition     = api.Position
 )

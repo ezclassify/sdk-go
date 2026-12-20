@@ -41,7 +41,7 @@ var publicCalls = map[string]func(context.Context, *ezclassify.Client) error{
 		return err
 	},
 	"Document.Decide (recorded)": func(ctx context.Context, c *ezclassify.Client) error {
-		_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+		_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Document.Decide(ctx, ezclassify.ContextDocumentDecisionRequest{
 			Text:          "text",
 			Actor:         ezclassify.GuideActor{ID: "reviewer-1", Name: "A. Reviewer"},
 			Determination: ezclassify.GuideFindingDetermination{FindingID: "f", Decision: ezclassify.GuideFindingDecisionAccepted},
@@ -49,7 +49,7 @@ var publicCalls = map[string]func(context.Context, *ezclassify.Client) error{
 		return err
 	},
 	"Scheme.Process (cached)": func(ctx context.Context, c *ezclassify.Client) error {
-		_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+		_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 		return err
 	},
 }
@@ -261,7 +261,7 @@ func TestARetrySharesTheBudget(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","engineSha":"sha","gitTag":"tag","openapiVersion":"1.0.0","abiVersion":"v1"}`)
+		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","openapiVersion":"1.0.0","abiVersion":"v1"}`)
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
 
@@ -303,7 +303,7 @@ func TestARedirectSharesTheBudget(t *testing.T) {
 		case <-time.After(budget * 3 / 4):
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","engineSha":"sha","gitTag":"tag","openapiVersion":"1.0.0","abiVersion":"v1"}`)
+		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","openapiVersion":"1.0.0","abiVersion":"v1"}`)
 	}))
 	t.Cleanup(target.Close)
 	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -337,7 +337,7 @@ func requestGoroutines() []string {
 func TestNothingOutlivesAFinishedCall(t *testing.T) {
 	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","engineSha":"sha","gitTag":"tag","openapiVersion":"1.0.0","abiVersion":"v1"}`)
+		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","openapiVersion":"1.0.0","abiVersion":"v1"}`)
 	}))
 	t.Cleanup(ok.Close)
 	release := make(chan struct{})

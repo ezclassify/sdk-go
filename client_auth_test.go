@@ -23,7 +23,7 @@ func TestRestClientCredentialsAreScopedByRoute(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/v1/health":
-			_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","engineSha":"sha","gitTag":"tag","openapiVersion":"1.0.0","abiVersion":"v1"}`)
+			_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","openapiVersion":"1.0.0","abiVersion":"v1"}`)
 		case "/v1/ctx":
 			_, _ = io.WriteString(w, `{"contexts":[]}`)
 		case "/v1/ctx/example":

@@ -18,9 +18,9 @@ func TestAPIErrorMessage(t *testing.T) {
 	err := &ezclassify.APIError{
 		Op:         "scheme.process",
 		StatusCode: 500,
-		Body:       []byte(`{"error":"boom"}`),
+		Body:       []byte(`{"message":"boom"}`),
 	}
-	want := `ezclassify: scheme.process: rest-api returned 500: {"error":"boom"}`
+	want := `ezclassify: scheme.process: rest-api returned 500: {"message":"boom"}`
 	if got := err.Error(); got != want {
 		t.Errorf("Error() = %q, want %q", got, want)
 	}
@@ -37,12 +37,12 @@ func TestCtxOpsNon2xxReturnsAPIError(t *testing.T) {
 	}
 	for _, status := range statuses {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
-			body := fmt.Sprintf(`{"error":"simulated-%d"}`, status)
+			body := fmt.Sprintf(`{"message":"simulated-%d"}`, status)
 			srv := httptest.NewServer(stubStatus(status, body))
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "some-ctx", "1.0.0")
 
-			_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 			if err == nil {
 				t.Fatalf("status %d: expected error, got nil", status)
 			}
@@ -68,12 +68,12 @@ func TestCtxOpsNon2xxReturnsAPIError(t *testing.T) {
 // status and raw body. One errors.As check for *APIError therefore covers
 // every non-2xx response.
 func TestContextNotFoundWrapsAPIError(t *testing.T) {
-	const body = `{"error":"context not found"}`
+	const body = `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`
 	srv := httptest.NewServer(stubStatus(http.StatusNotFound, body))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "missing-ctx", "1.0.0")
 
-	_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
@@ -108,12 +108,12 @@ func TestContextNotFoundWrapsAPIError(t *testing.T) {
 // scheme selector stays an APIError carrying its code: the Context exists, so
 // a host that drops or re-resolves a missing Context must not act on it.
 func TestUnknownSchemeSelectorIsNotContextNotFound(t *testing.T) {
-	body := `{"error":"Scheme not found in context: other","code":"scheme_not_found"}`
+	body := `{"message":"Scheme not found in context: other","code":"NOT_FOUND","detail":{"resource":{"kind":"scheme","id":"other"}}}`
 	srv := httptest.NewServer(stubStatus(http.StatusNotFound, body))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "held-ctx", "1.0.0")
 
-	_, err := cx.Schemes.Get("other").Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "X"})
+	_, err := cx.Schemes.Get("other").Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("X")})
 	var notFound *ezclassify.ContextNotFoundError
 	if errors.As(err, &notFound) {
 		t.Fatalf("got ContextNotFoundError for a scheme the Context does not hold: %v", err)
@@ -122,15 +122,15 @@ func TestUnknownSchemeSelectorIsNotContextNotFound(t *testing.T) {
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("got %T(%v), want *APIError", err, err)
 	}
-	if apiErr.StatusCode != http.StatusNotFound || apiErr.Response == nil || apiErr.Response.Code == nil || *apiErr.Response.Code != "scheme_not_found" {
-		t.Fatalf("APIError = %+v, want a 404 with code scheme_not_found", apiErr)
+	if apiErr.StatusCode != http.StatusNotFound || apiErr.Response == nil || apiErr.Response.Code != "NOT_FOUND" {
+		t.Fatalf("APIError = %+v, want a 404 with code NOT_FOUND", apiErr)
 	}
 }
 
 // TestResolveNotFoundWrapsAPIError pins that Resolve's 404 path carries the
 // same wrapped APIError, with Resolve's own op string.
 func TestResolveNotFoundWrapsAPIError(t *testing.T) {
-	srv := httptest.NewServer(stubStatus(http.StatusNotFound, `{"error":"nope"}`))
+	srv := httptest.NewServer(stubStatus(http.StatusNotFound, `{"message":"nope"}`))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "missing-ctx", "1.0.0")
 
@@ -175,43 +175,43 @@ func TestRefusalsMapToTypedErrors(t *testing.T) {
 		body   string
 		check  func(t *testing.T, err error)
 	}{
-		{"work limit names the limit", http.StatusRequestEntityTooLarge, `{"error":"limit","code":"WORK_LIMIT","detail":"workLimit: sweep"}`, func(t *testing.T, err error) {
+		{"work limit names the limit", http.StatusRequestEntityTooLarge, `{"message":"limit","code":"WORK_LIMIT","detail":{"limit":"sweep"}}`, func(t *testing.T, err error) {
 			var typed *ezclassify.WorkLimitError
 			if !errors.As(err, &typed) || typed.Limit != "sweep" {
 				t.Fatalf("got %T %v, want *WorkLimitError with limit sweep", err, err)
 			}
 		}},
-		{"work limit without a detail names none", http.StatusRequestEntityTooLarge, `{"error":"limit","code":"WORK_LIMIT"}`, func(t *testing.T, err error) {
+		{"work limit without a detail names none", http.StatusRequestEntityTooLarge, `{"message":"limit","code":"WORK_LIMIT"}`, func(t *testing.T, err error) {
 			var typed *ezclassify.WorkLimitError
 			if !errors.As(err, &typed) || typed.Limit != "" {
 				t.Fatalf("got %T %v, want *WorkLimitError with no limit", err, err)
 			}
 		}},
-		{"body limit", http.StatusRequestEntityTooLarge, `{"error":"too large","code":"BODY_LIMIT"}`, func(t *testing.T, err error) {
+		{"body limit", http.StatusRequestEntityTooLarge, `{"message":"too large","code":"BODY_LIMIT"}`, func(t *testing.T, err error) {
 			var typed *ezclassify.BodyLimitError
 			if !errors.As(err, &typed) {
 				t.Fatalf("got %T %v, want *BodyLimitError", err, err)
 			}
 		}},
-		{"invalid input carries the server detail", http.StatusBadRequest, `{"error":"invalid_input","code":"INVALID_INPUT","detail":"outputFormat: nope"}`, func(t *testing.T, err error) {
+		{"invalid input carries the server detail", http.StatusBadRequest, `{"message":"invalid_input","code":"INVALID_INPUT","detail":{"field":"/outputFormat"}}`, func(t *testing.T, err error) {
 			var typed *ezclassify.InvalidInputError
-			if !errors.As(err, &typed) || typed.Detail != "outputFormat: nope" || typed.APIError == nil || typed.Op != "scheme.process" {
+			if !errors.As(err, &typed) || typed.Detail == nil || typed.Detail.Field == nil || *typed.Detail.Field != "/outputFormat" || typed.APIError == nil || typed.Op != "scheme.process" {
 				t.Fatalf("got %T %+v, want *InvalidInputError with the server's detail", err, err)
 			}
 		}},
-		{"a 400 without the code stays an APIError", http.StatusBadRequest, `{"error":"bad"}`, func(t *testing.T, err error) {
+		{"an unknown 400 code stays an APIError", http.StatusBadRequest, `{"code":"OTHER","message":"bad"}`, func(t *testing.T, err error) {
 			var typed *ezclassify.InvalidInputError
 			if errors.As(err, &typed) {
 				t.Fatalf("a 400 with no code became %T", err)
 			}
 		}},
-		{"busy", http.StatusServiceUnavailable, `{"error":"The service is busy; retry shortly."}`, func(t *testing.T, err error) {
+		{"busy", http.StatusServiceUnavailable, `{"code":"UNAVAILABLE","message":"The service is busy; retry shortly."}`, func(t *testing.T, err error) {
 			var typed *ezclassify.UnavailableError
 			if !errors.As(err, &typed) {
 				t.Fatalf("got %T %v, want *UnavailableError", err, err)
 			}
 		}},
-		{"server deadline", http.StatusGatewayTimeout, `{"error":"Request timed out"}`, func(t *testing.T, err error) {
+		{"server deadline", http.StatusGatewayTimeout, `{"code":"TIMEOUT","message":"Request timed out"}`, func(t *testing.T, err error) {
 			var typed *ezclassify.ServerTimeoutError
 			if !errors.As(err, &typed) || errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("got %T %v, want *ServerTimeoutError distinct from the caller's deadline", err, err)
@@ -223,7 +223,7 @@ func TestRefusalsMapToTypedErrors(t *testing.T) {
 			srv := httptest.NewServer(stubStatus(tc.status, tc.body))
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "ctx-id", "1.0.0")
-			_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 			tc.check(t, err)
 			var apiErr *ezclassify.APIError
 			if !errors.As(err, &apiErr) || apiErr.StatusCode != tc.status {

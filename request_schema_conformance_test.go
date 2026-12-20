@@ -365,6 +365,26 @@ func (v *schemaValidator) check(value, schema any, at string, violations *[]stri
 					*violations = append(*violations, fmt.Sprintf("%s: %s does not match %s", at, show(value), show(argument)))
 				}
 			}
+		case "minProperties", "maxProperties":
+			if body, ok := value.(map[string]any); ok {
+				bound := int(argument.(float64))
+				if keyword == "minProperties" && len(body) < bound || keyword == "maxProperties" && len(body) > bound {
+					*violations = append(*violations, fmt.Sprintf("%s: %s %v", at, keyword, bound))
+				}
+			}
+		case "not":
+			if v.passes(value, argument, at) {
+				*violations = append(*violations, at+": prohibited combination")
+			}
+		case "dependentRequired":
+			if body, ok := value.(map[string]any); ok {
+				dependencies := argument.(map[string]any)
+				for _, name := range sortedKeys(dependencies) {
+					if _, present := body[name]; present {
+						v.check(body, map[string]any{"required": dependencies[name]}, at, violations)
+					}
+				}
+			}
 		case "required":
 			if body, ok := value.(map[string]any); ok {
 				names, _ := argument.([]any)
@@ -504,16 +524,10 @@ var (
 		ManualSelections: []ezclassify.ManualGuideSelectionInput{},
 	}
 
-	// casePartOf marks the input as a portion of a whole marking. PartOf is an
-	// inline object in the contract, so the generator gives it no type name
-	// and a caller spells the struct out.
-	casePartOf = ezclassify.ProcessingContext{
-		Role: ptr(ezclassify.ProcessingRolePart),
-		PartOf: &struct {
-			Assertions *[]ezclassify.Assertion `json:"assertions,omitempty"`
-			Rendered   string                  `json:"rendered"`
-		}{Rendered: "H//A"},
-	}
+	caseWhole             = &ezclassify.MarkingInput{Marking: ptr("H//A"), Assertions: &[]ezclassify.Assertion{caseLevel}}
+	caseAggregateDocument = &struct {
+		Whole *ezclassify.MarkingInput `json:"whole,omitempty"`
+	}{Whole: caseWhole}
 )
 
 // requestCase drives one client call that sends a body.
@@ -529,14 +543,13 @@ type requestCase struct {
 // halves of aggregate, get their own case.
 var requestCases = []requestCase{
 	{"scheme.process", "scheme/process", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Process(ctx, ezclassify.CtxSchemeProcessRequest{
-			Input:              "H//A",
-			InputFormat:        ptr("marking/portion"),
-			OutputFormat:       ptr("marking/banner"),
-			Surface:            ptr("portion"),
-			Assertions:         &[]ezclassify.Assertion{caseLevel},
-			Context:            &casePartOf,
-			Parts:              &[]string{"H//A/PART"},
+		_, err := cx.Schemes.Get("acme").Process(ctx, ezclassify.ContextSchemeProcessRequest{
+			Marking:      new("H//A"),
+			InputFormat:  ptr("marking/portion"),
+			OutputFormat: ptr("marking/banner"),
+			Scope:        ptr("portion"),
+			Assertions:   &[]ezclassify.Assertion{caseLevel},
+			Role:         ptr(ezclassify.ProcessingRolePart), Document: &ezclassify.MarkingDocument{Whole: caseWhole, Parts: &[]string{"H//A/PART"}},
 			Outputs:            &[]string{"marking/portion", "marking/banner"},
 			EvaluateConditions: &[]string{"when-restricted"},
 			SuggestFor:         &[]string{"level", "audience"},
@@ -544,100 +557,97 @@ var requestCases = []requestCase{
 		return err
 	}},
 	{"scheme.explain", "scheme/explain", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Explain(ctx, ezclassify.CtxSchemeExplainRequest{
-			Input:        "H//A",
+		_, err := cx.Schemes.Get("acme").Explain(ctx, ezclassify.ContextSchemeExplainRequest{
+			Marking:      new("H//A"),
 			InputFormat:  ptr("marking/portion"),
 			OutputFormat: ptr("marking/banner"),
-			Surface:      ptr("portion"),
+			Scope:        ptr("portion"),
 			Assertions:   &[]ezclassify.Assertion{caseLevel},
-			Context:      &casePartOf,
-			Parts:        &[]string{"H//A/PART"},
+			Role:         ptr(ezclassify.ProcessingRolePart), Document: &ezclassify.MarkingDocument{Whole: caseWhole, Parts: &[]string{"H//A/PART"}},
 		})
 		return err
 	}},
 	// The server takes the marking as text or as facts, never both, so each
 	// gets a case.
 	{"scheme.validate-text", "scheme/validate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Validate(ctx, ezclassify.CtxSchemeValidateRequest{
-			Input:        ptr("H//A"),
+		_, err := cx.Schemes.Get("acme").Validate(ctx, ezclassify.ContextSchemeValidateRequest{
+			Marking:      ptr("H//A"),
 			InputFormat:  ptr("marking/portion"),
 			OutputFormat: ptr("marking/banner"),
-			Surface:      ptr("portion"),
-			Context:      &casePartOf,
-			Parts:        &[]string{"H//A/PART"},
+			Scope:        ptr("portion"),
+			Role:         ptr(ezclassify.ProcessingRolePart), Document: &ezclassify.MarkingDocument{Whole: caseWhole, Parts: &[]string{"H//A/PART"}},
 		})
 		return err
 	}},
 	{"scheme.validate-assertions", "scheme/validate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Validate(ctx, ezclassify.CtxSchemeValidateRequest{
+		_, err := cx.Schemes.Get("acme").Validate(ctx, ezclassify.ContextSchemeValidateRequest{
 			Assertions:   &[]ezclassify.Assertion{caseLevel},
 			OutputFormat: ptr("marking/banner"),
-			Surface:      ptr("portion"),
-			Context:      &casePartOf,
-			Parts:        &[]string{"H//A/PART"},
+			Scope:        ptr("portion"),
+			Role:         ptr(ezclassify.ProcessingRolePart), Document: &ezclassify.MarkingDocument{Whole: caseWhole, Parts: &[]string{"H//A/PART"}},
 		})
 		return err
 	}},
 	{"scheme.suggest", "scheme/suggest", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Suggest(ctx, ezclassify.CtxSchemeSuggestRequest{
-			Input:        ptr("H//"),
+		_, err := cx.Schemes.Get("acme").Suggest(ctx, ezclassify.ContextSchemeSuggestRequest{
+			Marking:      ptr("H//"),
 			InputFormat:  ptr("portion"),
 			OutputFormat: ptr("banner"),
-			Surface:      ptr("portion"),
+			Scope:        ptr("portion"),
 			Filter:       ptr("hi"),
 			IncludeGated: ptr(true),
 		})
 		return err
 	}},
 	{"scheme.suggest-facts", "scheme/suggest", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Suggest(ctx, ezclassify.CtxSchemeSuggestRequest{
+		_, err := cx.Schemes.Get("acme").Suggest(ctx, ezclassify.ContextSchemeSuggestRequest{
 			Assertions:   &[]ezclassify.Assertion{caseLevel},
 			OutputFormat: ptr("banner"),
-			Surface:      ptr("portion"),
+			Scope:        ptr("portion"),
 			Filter:       ptr("hi"),
 			IncludeGated: ptr(true),
 		})
 		return err
 	}},
 	{"scheme.suggest-for-categories", "scheme/suggest-for-categories", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").SuggestForCategories(ctx, ezclassify.CtxSchemeSuggestForCategoriesRequest{
+		_, err := cx.Schemes.Get("acme").SuggestForCategories(ctx, ezclassify.ContextSchemeSuggestForCategoriesRequest{
 			Assertions:   []ezclassify.Assertion{caseLevel},
-			CategoryIds:  []string{"level", "audience"},
+			CategoryIDs:  []string{"level", "audience"},
 			OutputFormat: ptr("banner"),
-			Surface:      ptr("portion"),
+			Scope:        ptr("portion"),
 		})
 		return err
 	}},
 	{"scheme.aggregate", "scheme/aggregate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{
-			Inputs:       &[]string{"H", "L"},
+		_, err := cx.Schemes.Get("acme").Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{
+			Markings:     &[]string{"H", "L"},
 			InputFormat:  ptr("portion"),
 			OutputFormat: ptr("banner"),
-			Surface:      ptr("portion"),
-			Context:      &casePartOf,
+			Scope:        ptr("portion"),
+			Role:         ptr(ezclassify.ProcessingRolePart), Document: caseAggregateDocument,
 		})
 		return err
 	}},
 	{"scheme.aggregate-assertions", "scheme/aggregate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{
+		_, err := cx.Schemes.Get("acme").Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{
 			AssertionSets: &[][]ezclassify.Assertion{{caseLevel}},
 			OutputFormat:  ptr("banner"),
-			Surface:       ptr("portion"),
-			Context:       &casePartOf,
+			Scope:         ptr("portion"),
+			Role:          ptr(ezclassify.ProcessingRolePart), Document: caseAggregateDocument,
 		})
 		return err
 	}},
 	{"scheme.scan", "scheme/scan", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Scan(ctx, ezclassify.CtxSchemeScanRequest{
+		_, err := cx.Schemes.Get("acme").Scan(ctx, ezclassify.ContextSchemeScanRequest{
 			Text:         "text H text",
 			InputFormat:  ptr("portion"),
 			OutputFormat: ptr("banner"),
-			Document:     &ezclassify.ScanDocumentMarkings{Whole: ptr("H"), Parts: &[]string{"(H)"}},
+			Document:     &ezclassify.ScanDocumentMarkings{Whole: caseWhole, Parts: &[]string{"(H)"}},
 		})
 		return err
 	}},
 	{"scheme.render", "scheme/render", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Render(ctx, ezclassify.CtxSchemeRenderRequest{
+		_, err := cx.Schemes.Get("acme").Render(ctx, ezclassify.ContextSchemeRenderRequest{
 			Assertions:   []ezclassify.Assertion{caseLevel},
 			OutputFormat: ptr("banner"),
 			Preservation: ptr(ezclassify.RenderPreservationFull),
@@ -645,49 +655,49 @@ var requestCases = []requestCase{
 		return err
 	}},
 	{"scheme.check-coverage", "scheme/check-coverage", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").CheckCoverage(ctx, ezclassify.CtxSchemeCheckCoverageRequest{
-			Children:     []string{"L"},
-			Parent:       "H",
+		_, err := cx.Schemes.Get("acme").CheckCoverage(ctx, ezclassify.ContextSchemeCheckCoverageRequest{
+			Parts:        []string{"L"},
+			Whole:        "H",
 			InputFormat:  ptr("portion"),
 			OutputFormat: ptr("banner"),
 		})
 		return err
 	}},
 	{"scheme.diff", "scheme/diff", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Diff(ctx, ezclassify.CtxSchemeDiffRequest{A: "H", B: "L", InputFormat: ptr("portion")})
+		_, err := cx.Schemes.Get("acme").Diff(ctx, ezclassify.ContextSchemeDiffRequest{A: "H", B: "L", InputFormat: ptr("portion")})
 		return err
 	}},
 	{"scheme.notices", "scheme/notices", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").Notices(ctx, ezclassify.CtxSchemeNoticesRequest{Assertions: []ezclassify.Assertion{caseLevel}})
+		_, err := cx.Schemes.Get("acme").Notices(ctx, ezclassify.ContextSchemeNoticesRequest{Assertions: []ezclassify.Assertion{caseLevel}})
 		return err
 	}},
 	{"scheme.apply-preset", "scheme/apply-preset", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Schemes.Get("acme").ApplyPreset(ctx, ezclassify.ApplyPresetRequest{PresetID: "default-label", OutputFormat: ptr("banner")})
+		_, err := cx.Schemes.Get("acme").ApplyPreset(ctx, ezclassify.ContextSchemeApplyPresetRequest{PresetID: "default-label", OutputFormat: ptr("banner")})
 		return err
 	}},
 	{"guide.scan", "guide/scan", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Guide.Scan(ctx, ezclassify.CtxGuideScanRequest{Text: "secret text", GuideID: ptr("g1")})
+		_, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{Text: "secret text", GuideID: ptr("g1")})
 		return err
 	}},
 	{"guide.evaluate", "guide/evaluate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Guide.Evaluate(ctx, ezclassify.CtxGuideEvaluateRequest{GuideID: ptr("g1"), SelectedRuleIds: &[]string{"r1"}})
+		_, err := cx.Guide.Evaluate(ctx, ezclassify.ContextGuideEvaluateRequest{Selections: []ezclassify.GuideSelection{{GuideID: "g1", RuleIDs: []string{"r1"}}}})
 		return err
 	}},
 	{"guide.evaluateMany", "guide/evaluate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Guide.Evaluate(ctx, ezclassify.CtxGuideEvaluateRequest{Selections: &[]ezclassify.GuideRuleSelection{{GuideID: "g1", RuleID: "r1"}}})
+		_, err := cx.Guide.Evaluate(ctx, ezclassify.ContextGuideEvaluateRequest{Selections: []ezclassify.GuideSelection{{GuideID: "g1", RuleIDs: []string{"r1"}}, {GuideID: "g2", RuleIDs: []string{}}}})
 		return err
 	}},
 	{"access.check", "access/check", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{
+		_, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
 			Marking:        ptr("H"),
 			Assertions:     &[]ezclassify.Assertion{caseLevel},
 			UserAttributes: map[string]any{"clearance": "high"},
-			Context:        &map[string]any{"orgs": []string{"org-1"}},
+			Environment:    &map[string]any{"orgs": []string{"org-1"}},
 		})
 		return err
 	}},
 	{"access.describe-requirements", "access/describe-requirements", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Access.DescribeRequirements(ctx, ezclassify.CtxAccessDescribeRequirementsRequest{
+		_, err := cx.Access.DescribeRequirements(ctx, ezclassify.ContextAccessDescribeRequirementsRequest{
 			Marking:    ptr("H"),
 			Assertions: &[]ezclassify.Assertion{caseLevel},
 		})
@@ -695,18 +705,18 @@ var requestCases = []requestCase{
 	}},
 	// The server takes exactly one crosswalk source, so each gets a case.
 	{"crosswalk.translate-marking", "crosswalk/translate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Crosswalk.Translate(ctx, ezclassify.CtxCrosswalkTranslateRequest{CrosswalkID: "cw-1", Marking: ptr("H")})
+		_, err := cx.Crosswalk.Translate(ctx, ezclassify.ContextCrosswalkTranslateRequest{CrosswalkID: "cw-1", Marking: ptr("H")})
 		return err
 	}},
 	{"crosswalk.translate-assertions", "crosswalk/translate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Crosswalk.Translate(ctx, ezclassify.CtxCrosswalkTranslateRequest{
+		_, err := cx.Crosswalk.Translate(ctx, ezclassify.ContextCrosswalkTranslateRequest{
 			CrosswalkID: "cw-1",
 			Assertions:  &[]ezclassify.Assertion{caseLevel},
 		})
 		return err
 	}},
 	{"document.audit", "document/audit", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{
+		_, err := cx.Document.Audit(ctx, ezclassify.ContextDocumentAuditRequest{
 			Text:                "document text",
 			DocumentDate:        ptr("2026-12-05"),
 			Actor:               &caseActor,
@@ -716,7 +726,7 @@ var requestCases = []requestCase{
 		return err
 	}},
 	{"document.decide", "document/decision", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+		_, err := cx.Document.Decide(ctx, ezclassify.ContextDocumentDecisionRequest{
 			Text:                "document text",
 			DocumentDate:        ptr("2026-12-05"),
 			Actor:               caseActor,
@@ -886,10 +896,10 @@ func TestUnsentFieldCheckNamesAFieldNoCaseSends(t *testing.T) {
 	for _, c := range requestCases {
 		if c.name == "scheme.scan" {
 			c.invoke = func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-				_, err := cx.Scheme.Scan(ctx, ezclassify.CtxSchemeScanRequest{
+				_, err := cx.Scheme.Scan(ctx, ezclassify.ContextSchemeScanRequest{
 					Text:        "text H text",
 					InputFormat: ptr("portion"),
-					Document:    &ezclassify.ScanDocumentMarkings{Whole: ptr("H"), Parts: &[]string{"(H)"}},
+					Document:    &ezclassify.ScanDocumentMarkings{Whole: caseWhole, Parts: &[]string{"(H)"}},
 				})
 				return err
 			}
@@ -933,15 +943,15 @@ func TestValidatorRejectsAnUndeclaredField(t *testing.T) {
 		body  map[string]any
 		field string
 	}{
-		{"scheme/process", map[string]any{"input": "H", "note": "kept"}, "note"},
-		{"scheme/validate", map[string]any{"input": "H", "note": "kept"}, "note"},
-		{"scheme/suggest", map[string]any{"input": "H", "note": "kept"}, "note"},
-		{"scheme/aggregate", map[string]any{"inputs": []any{"H"}, "note": "kept"}, "note"},
+		{"scheme/process", map[string]any{"marking": "H", "note": "kept"}, "note"},
+		{"scheme/validate", map[string]any{"marking": "H", "note": "kept"}, "note"},
+		{"scheme/suggest", map[string]any{"marking": "H", "note": "kept"}, "note"},
+		{"scheme/aggregate", map[string]any{"markings": []any{"H"}, "note": "kept"}, "note"},
 		{"scheme/aggregate", map[string]any{"assertionSets": []any{}, "note": "kept"}, "note"},
 		{"scheme/diff", map[string]any{"a": "H", "b": "L", "note": "kept"}, "note"},
-		{"scheme/explain", map[string]any{"input": "H", "outputs": []any{"marking/banner"}}, "outputs"},
-		{"scheme/explain", map[string]any{"input": "H", "suggestFor": []any{"level"}}, "suggestFor"},
-		{"scheme/suggest-for-categories", map[string]any{"assertions": []any{}, "categoryIds": []any{}, "input": "H"}, "input"},
+		{"scheme/explain", map[string]any{"marking": "H", "outputs": []any{"marking/banner"}}, "outputs"},
+		{"scheme/explain", map[string]any{"marking": "H", "suggestFor": []any{"level"}}, "suggestFor"},
+		{"scheme/suggest-for-categories", map[string]any{"assertions": []any{}, "categoryIds": []any{}, "marking": "H"}, "marking"},
 	}
 	for _, c := range cases {
 		violations, err := spec.validate("post", requestRoutePrefix+c.route, c.body)
@@ -956,12 +966,12 @@ func TestValidatorRejectsAnUndeclaredField(t *testing.T) {
 
 func TestValidatorRejectsAMissingRequiredFieldAndAWrongType(t *testing.T) {
 	spec := requestSpec(t)
-	missing, err := spec.validate("post", requestRoutePrefix+"scheme/process", map[string]any{"surface": "portion"})
+	missing, err := spec.validate("post", requestRoutePrefix+"scheme/process", map[string]any{"scope": "portion"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !containsMention(missing, "'input'") {
-		t.Errorf("a process body without input: want a violation naming 'input', got %q", missing)
+	if !containsMention(missing, "'assertions'") {
+		t.Errorf("a process body without marking or assertions must name the missing assertions, got %q", missing)
 	}
 
 	wrongType, err := spec.validate("post", requestRoutePrefix+"scheme/render", map[string]any{
@@ -983,10 +993,10 @@ func TestValidatorRejectsAMissingRequiredFieldAndAWrongType(t *testing.T) {
 func TestValidatorAcceptsACurrentBody(t *testing.T) {
 	spec := requestSpec(t)
 	violations, err := spec.validate("post", requestRoutePrefix+"scheme/process", map[string]any{
-		"input":        "H",
+		"marking":      "H",
 		"inputFormat":  "portion",
 		"outputFormat": "banner",
-		"surface":      "portion",
+		"scope":        "portion",
 	})
 	if err != nil {
 		t.Fatal(err)

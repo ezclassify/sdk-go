@@ -263,18 +263,18 @@ func replayThroughPublicContext(t *testing.T, key semanticContextKey, operation 
 	var err error
 	switch operation {
 	case "auditDocument", "cliDocument":
-		var request ezclassify.CtxDocumentAuditRequest
+		var request ezclassify.ContextDocumentAuditRequest
 		decodePayload(t, payload, &request)
 		if invalidUnicode {
 			request.Text = string([]byte{0xff})
 		}
 		value, err = cx.Document.Audit(context.Background(), request)
 	case "documentDecision":
-		var request ezclassify.CtxDocumentDecisionRequest
+		var request ezclassify.ContextDocumentDecisionRequest
 		decodePayload(t, payload, &request)
 		value, err = cx.Document.Decide(context.Background(), request)
 	case "documentAccessRequirements":
-		var request ezclassify.CtxAccessDescribeRequirementsRequest
+		var request ezclassify.ContextAccessDescribeRequirementsRequest
 		decodePayload(t, payload, &request)
 		value, err = cx.Access.DescribeRequirements(context.Background(), request)
 	default:
@@ -285,7 +285,11 @@ func replayThroughPublicContext(t *testing.T, key semanticContextKey, operation 
 	}
 
 	if canonicalError, isError := canonical["error"].(map[string]any); isError {
-		if !invalidUnicode {
+		if invalidUnicode {
+			if len(server.request()) != 0 {
+				t.Fatal("invalid Unicode reached the server")
+			}
+		} else {
 			assertCapturedPayload(t, payload, server.request())
 		}
 		return canonicalErrorFromPublicSurface(t, err, canonicalError, invalidUnicode)
@@ -371,13 +375,17 @@ func newSemanticContextServer(t *testing.T, key semanticContextKey, operation st
 			return
 		}
 		if errorObject, isError := canonical["error"].(map[string]any); isError {
-			code, detail, message := errorObject["code"].(string), errorObject["detail"].(string), errorObject["message"].(string)
 			status := http.StatusBadRequest
-			if code == "NO_ACCESS_POLICY" {
+			switch errorObject["code"] {
+			case "MISSING_COMPONENT":
 				status = http.StatusUnprocessableEntity
+			case "CONFLICT":
+				status = http.StatusConflict
 			}
 			w.WriteHeader(status)
-			_, _ = io.WriteString(w, fmt.Sprintf(`{"error":%q,"code":%q,"detail":%q}`, message, code, detail))
+			if err := json.NewEncoder(w).Encode(errorObject); err != nil {
+				t.Error(err)
+			}
 			return
 		}
 		raw, err := json.Marshal(canonical)
@@ -423,22 +431,20 @@ func canonicalErrorFromPublicSurface(t *testing.T, err error, canonical map[stri
 	t.Helper()
 	if invalidUnicode {
 		var input *ezclassify.InvalidInputError
-		if !errors.As(err, &input) || input.Detail != canonical["detail"] {
+		if !errors.As(err, &input) || !reflect.DeepEqual(marshalSemanticValue(t, input.Detail), canonical["detail"]) {
 			t.Fatalf("local invalid Unicode error = %T(%v), want InvalidInputError detail %v", err, err, canonical["detail"])
 		}
-		return map[string]any{"error": map[string]any{"code": "INVALID_INPUT", "detail": input.Detail, "message": canonical["message"]}}
+		return map[string]any{"error": map[string]any{"code": "INVALID_INPUT", "detail": marshalSemanticValue(t, input.Detail), "message": canonical["message"]}}
 	}
 	var apiErr *ezclassify.APIError
 	if !errors.As(err, &apiErr) || apiErr.Response == nil {
 		t.Fatalf("HTTP operation error = %T(%v), want APIError with ErrorResponse", err, err)
 	}
-	if apiErr.Response.Code == nil || apiErr.Response.Detail == nil {
-		t.Fatalf("APIError.Response lost code/detail: %+v", apiErr.Response)
+	decoded := marshalSemanticValue(t, apiErr.Response)
+	if !reflect.DeepEqual(decoded, canonical) {
+		t.Fatalf("APIError.Response = %+v, want %v", decoded, canonical)
 	}
-	if *apiErr.Response.Code != canonical["code"] || *apiErr.Response.Detail != canonical["detail"] || apiErr.Response.Error != canonical["message"] {
-		t.Fatalf("APIError.Response = %+v, want %v", apiErr.Response, canonical)
-	}
-	return map[string]any{"error": map[string]any{"code": *apiErr.Response.Code, "detail": *apiErr.Response.Detail, "message": apiErr.Response.Error}}
+	return map[string]any{"error": decoded}
 }
 
 // verifyDocumentSemanticMirror checks what the vendored spec bundle claims

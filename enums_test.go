@@ -45,10 +45,10 @@ func TestWireEnumConstantsCarryTheLockedWireValues(t *testing.T) {
 		{"DecisionProposalOriginAgentDrafted", string(DecisionProposalOriginAgentDrafted), "agent-drafted"},
 		{"DecisionProposalOriginAnalystAuthored", string(DecisionProposalOriginAnalystAuthored), "analyst-authored"},
 		{"DecisionProposalOriginHostImported", string(DecisionProposalOriginHostImported), "host-imported"},
-		{"FixActionAdd", string(FixActionAdd), "add"},
-		{"FixActionRemove", string(FixActionRemove), "remove"},
-		{"FixActionReplace", string(FixActionReplace), "replace"},
-		{"FixActionReorder", string(FixActionReorder), "reorder"},
+		{"ChangeActionAdd", string(ChangeActionAdd), "add"},
+		{"ChangeActionRemove", string(ChangeActionRemove), "remove"},
+		{"ChangeActionReplace", string(ChangeActionReplace), "replace"},
+		{"ChangeActionReorder", string(ChangeActionReorder), "reorder"},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
@@ -79,7 +79,7 @@ func TestWireEnumConstantsCarryTheLockedWireValues(t *testing.T) {
 	if !DecisionProposalOriginHostImported.Valid() || DecisionProposalOrigin("bogus").Valid() {
 		t.Error("DecisionProposalOrigin.Valid() must accept locked members and reject unknown values")
 	}
-	if !FixActionReplace.Valid() || FixAction("bogus").Valid() {
-		t.Error("FixAction.Valid() must accept locked members and reject unknown values")
+	if !ChangeActionReplace.Valid() || ChangeAction("bogus").Valid() {
+		t.Error("ChangeAction.Valid() must accept locked members and reject unknown values")
 	}
 }

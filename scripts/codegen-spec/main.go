@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -90,6 +91,11 @@ func normalizeSchemaTree(node *yaml.Node, path string) error {
 		}
 		for i := 0; i < len(children.Content); i += 2 {
 			key := children.Content[i].Value
+			if name == "properties" && field(children.Content[i+1], "x-go-name") == nil {
+				if goName := initialismName(key); goName != "" {
+					appendField(children.Content[i+1], "x-go-name", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: goName})
+				}
+			}
 			if err := normalizeSchemaTree(children.Content[i+1], path+"/"+name+"/"+key); err != nil {
 				return err
 			}
@@ -229,4 +235,19 @@ func removeField(node *yaml.Node, name string) {
 			return
 		}
 	}
+}
+
+// The generator recognizes singular ID. Preserve its spelling in plurals and
+// the public version identifiers without changing the corresponding JSON keys.
+func initialismName(fieldName string) string {
+	switch fieldName {
+	case "openapiVersion":
+		return "OpenAPIVersion"
+	case "abiVersion":
+		return "ABIVersion"
+	}
+	if prefix, found := strings.CutSuffix(fieldName, "Ids"); found && prefix != "" {
+		return strings.ToUpper(prefix[:1]) + prefix[1:] + "IDs"
+	}
+	return ""
 }

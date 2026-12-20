@@ -62,3 +62,21 @@ func errByteOffsetRange(byteOffset int) error {
 func errByteOffsetBoundary(byteOffset int) error {
 	return fmt.Errorf("ezclassify: byte offset %d is not a rune boundary", byteOffset)
 }
+
+// UTF8Slice returns the text enclosed by the half-open byte offsets in span.
+// Pass the exact string the span refers to. Invalid UTF-8, reversed spans,
+// and offsets outside the string or within a code point return an error.
+func UTF8Slice(text string, span TextSpan) (string, error) {
+	if !utf8.ValidString(text) {
+		return "", errInvalidUTF8()
+	}
+	if span.Start < 0 || span.End < span.Start || span.End > len(text) {
+		return "", fmt.Errorf("ezclassify: text span outside string")
+	}
+	for _, offset := range [...]int{span.Start, span.End} {
+		if offset < len(text) && !utf8.RuneStart(text[offset]) {
+			return "", fmt.Errorf("ezclassify: span offset %d is within a code point", offset)
+		}
+	}
+	return text[span.Start:span.End], nil
+}

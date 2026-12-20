@@ -68,3 +68,11 @@ func TestMissingRequiredMember(t *testing.T) {
 		})
 	}
 }
+
+func TestRequiredMembersFollowTheDeclaredSuggestionKind(t *testing.T) {
+	// All the members of a concept are present, but the server named a preset.
+	data := []byte(`{"kind":"preset","label":"H","name":"High","description":"High","group":"Level","categoryId":"level","conceptId":"H","order":1,"views":{},"selected":true}`)
+	if missing := missingRequiredMember(reflect.TypeFor[Suggestion](), data); missing != "/presetId" {
+		t.Fatalf("missing member = %q, want /presetId", missing)
+	}
+}

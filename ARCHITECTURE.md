@@ -43,8 +43,9 @@ package exposes aliases and small Go-native transport conveniences.
 ## Handwritten seams
 
 - The module root is the public `ezclassify` package, which is idiomatic for a
-  Go library. [`types.go`](types.go) re-exports selected [`internal/api/`](internal/api/) declarations as
-  type aliases; it does not copy wire structs. [`client.go`](client.go) embeds the generated
+  Go library. [`types.go`](types.go) re-exports the public [`internal/api/`](internal/api/) schema types as
+  aliases. The generated discriminator selects a concrete branch of each
+  tagged union for response validation. [`client.go`](client.go) embeds the generated
   response client and owns the `New` constructor, transport injection, the
   health call, and version compatibility warnings. [`options.go`](options.go) owns the
   functional options (credentials, timeout, HTTP client, response handling).
@@ -55,7 +56,7 @@ package exposes aliases and small Go-native transport conveniences.
   they do not evaluate those operations locally. [`api_errors.go`](api_errors.go) owns the
   typed errors a classified refusal maps to, such as a work-limit 413.
 - [`offsets.go`](offsets.go) owns checked conversion between Go rune indices and UTF-8 byte
-  offsets. [`spec_version.go`](spec_version.go) is a release-stamped compatibility constant.
+  offsets and slicing at validated byte boundaries. [`spec_version.go`](spec_version.go) is a release-stamped compatibility constant.
 - [`internal/conformancerunner/`](internal/conformancerunner/), [`internal/replayer/`](internal/replayer/), and
   [`internal/subsetmatch/`](internal/subsetmatch/) are test infrastructure for replaying canonical
   recordings and comparing expected payloads. They are not runtime engine

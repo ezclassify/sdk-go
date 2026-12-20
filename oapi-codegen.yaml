@@ -23,10 +23,6 @@ output-options:
   name-normalizer: ToCamelCaseWithInitialisms
   additional-initialisms:
     - SHA
-  # The OpenAPI spec defines schema types whose names already end in
-  # "Response" (e.g. NormalizeResponse, GuideViewResponse). The
-  # client generator's auto-generated per-operation HTTP-response wrappers
-  # would collide with those by default, so suffix the wrappers with HTTP
-  # to keep the wire DTOs untouched and the wrappers distinct.
+  # Keep operation wrappers distinct from the public payloads they carry.
   response-type-suffix: HTTP
 output: internal/api/api.gen.go

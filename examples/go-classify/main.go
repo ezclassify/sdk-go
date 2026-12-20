@@ -96,7 +96,7 @@ func main() {
 
 		// Scan the file. Each match carries what validate answers for it,
 		// facts and validity included, so no second call is needed.
-		scanResp, err := cx.Scheme.Scan(ctx, ezclassify.CtxSchemeScanRequest{Text: string(data)})
+		scanResp, err := cx.Scheme.Scan(ctx, ezclassify.ContextSchemeScanRequest{Text: string(data)})
 		if err != nil {
 			reports = append(reports, fileReport{Path: path, Error: fmt.Sprintf("scan: %v", err)})
 			continue
@@ -120,9 +120,9 @@ func main() {
 		validCount, invalidCount := 0, 0
 		var renderedMarkings []string
 		for _, m := range matches {
-			if m.Result.Valid {
+			if m.Validation.Valid {
 				validCount++
-				renderedMarkings = append(renderedMarkings, m.Result.Rendered)
+				renderedMarkings = append(renderedMarkings, m.Validation.Rendered)
 			} else {
 				invalidCount++
 			}
@@ -131,7 +131,7 @@ func main() {
 		// Aggregate all valid markings to determine the file's sensitivity level.
 		aggRendered := "(none)"
 		if len(renderedMarkings) > 0 {
-			aggResp, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: &renderedMarkings})
+			aggResp, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: &renderedMarkings})
 			if err != nil {
 				aggRendered = fmt.Sprintf("(error: %v)", err)
 			} else {

@@ -4,6 +4,7 @@
 package ezclassify
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -36,6 +37,7 @@ type clientConfig struct {
 	timeout              time.Duration
 	disableResponseCache bool
 	applicationID        string
+	onRequestID          func(context.Context, string)
 }
 
 func resolveOptions(opts []Option) clientConfig {
@@ -218,3 +220,11 @@ func (b *limitedBody) finishedOrOverLimit() error {
 }
 
 func (b *limitedBody) Close() error { return b.body.Close() }
+
+// WithRequestIDListener calls observe with the request context and X-Request-Id
+// for each response carrying that header. Cache hits receive no new id.
+// The callback runs before the body is read and must be safe for concurrent use.
+// Pass nil to disable the listener.
+func WithRequestIDListener(observe func(context.Context, string)) Option {
+	return func(config *clientConfig) { config.onRequestID = observe }
+}

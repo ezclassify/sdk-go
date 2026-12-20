@@ -80,7 +80,7 @@ func ctxServer(t *testing.T, resolved string, routes map[string]string) (*httpte
 			}
 		}
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"error":"no recording for `+r.URL.Path+`"}`)
+		_, _ = io.WriteString(w, `{"message":"no recording for `+r.URL.Path+`"}`)
 	}))
 	t.Cleanup(srv.Close)
 	getLast := func() recordedReq {
@@ -106,7 +106,7 @@ func TestConnectWithoutVersionOmitsTheSegment(t *testing.T) {
 	if cx.ID() != "acme-ctx" {
 		t.Fatalf("ID() = %q, want acme-ctx", cx.ID())
 	}
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err != nil {
 		t.Fatalf("Process: %v", err)
 	}
 	if got := last().path; got != "/v1/ctx/acme-ctx/scheme/process" {
@@ -123,7 +123,7 @@ func TestConnectLatestSendsTheSegment(t *testing.T) {
 		"/scheme/process": `{"valid":true,"rendered":"H","inputWasValid":true,"notices":[]}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "acme-ctx", "latest")
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err != nil {
 		t.Fatalf("Process: %v", err)
 	}
 	if got := last().path; got != "/v1/ctx/acme-ctx/latest/scheme/process" {
@@ -182,14 +182,14 @@ func TestSchemeOps(t *testing.T) {
 	ctx := context.Background()
 	const ver = "1.0.0"
 	srv, last := ctxServer(t, ver, map[string]string{
-		"/scheme/process":                `{"valid":true,"rendered":"H","renders":{"marking/banner":{"rendered":"H","assessment":{"emitted":[{"conceptId":"L_H","categoryId":"level","value":"A&B"}],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]}},"marking/portion":{"rendered":"(H)","assessment":{"emitted":[],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]}}},"recognition":{"status":"complete","inputFormat":"marking/banner","role":"whole","surface":"marking","unmatched":[],"corrections":[{"start":0,"end":1,"original":"h","replacement":"H","reason":"case"}]},"inputWasValid":true,"assertions":[{"conceptId":"L_H","categoryId":"level","confidence":"certain","source":"parse","value":"A&B"}],"notices":[{"conceptId":"H_CTRL","conceptName":"Handling Controlled","type":"warning","text":"controlled","required":true}],"suggestionsFor":{"level":{"suggestions":[{"conceptId":"L_H","label":"H","categoryId":"level"}],"warnings":[]}}}`,
-		"/scheme/validate":               `{"valid":false,"rendered":"H","inputWasValid":false,"errors":[{"constraintId":"_unmatched_token","message":"Could not read HGH. Did you mean HIGH?","didYouMean":["L_H"]}],"recognition":{"status":"partial","inputFormat":"marking/banner","role":"whole","surface":"marking","unmatched":[{"start":2,"end":5,"text":"HGH"}]},"notices":[]}`,
+		"/scheme/process":                `{"valid":true,"rendered":"H","renders":{"marking/banner":{"rendered":"H","assessment":{"emitted":[{"conceptId":"L_H","categoryId":"level","value":"A&B"}],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]}},"marking/portion":{"rendered":"(H)","assessment":{"emitted":[],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]}}},"recognition":{"status":"complete","inputFormat":"marking/banner","role":"whole","scope":"marking","unmatched":[],"corrections":[{"span":{"start":0,"end":1},"original":"h","replacement":"H","reason":"case"}]},"inputWasValid":true,"assertions":[{"conceptId":"L_H","categoryId":"level","confidence":"certain","source":"parse","value":"A&B"}],"notices":[{"conceptId":"H_CTRL","conceptName":"Handling Controlled","type":"warning","text":"controlled","required":true}],"suggestionsFor":{"level":{"suggestions":[{"kind":"concept","conceptId":"L_H","label":"H","categoryId":"level","name":"High","description":"High","order":1,"selected":false,"group":"Level","views":{}}],"warnings":[]}}}`,
+		"/scheme/validate":               `{"valid":false,"rendered":"H","inputWasValid":false,"errors":[{"id":"e1","kind":"unmatched-token","message":"Could not read HGH. Did you mean HIGH?","didYouMean":[{"categoryId":"level","conceptId":"L_H"}]}],"recognition":{"status":"partial","inputFormat":"marking/banner","role":"whole","scope":"marking","unmatched":[{"span":{"start":2,"end":5},"text":"HGH"}]},"notices":[]}`,
 		"/scheme/explain":                `{"input":"h","schemeId":"s","entries":[{"stage":"parse","action":"add","detail":"Read h as H.","conceptId":"L_H"}],"repairs":[],"validationErrors":[],"inferences":[],"finalAssertions":[],"rendered":"H"}`,
-		"/scheme/suggest":                `{"suggestions":[{"conceptId":"L_H","label":"H","categoryId":"level"}],"warnings":[]}`,
-		"/scheme/suggest-for-categories": `{"level":{"suggestions":[{"conceptId":"L_H","label":"H","categoryId":"level","selected":true}],"warnings":[]}}`,
+		"/scheme/suggest":                `{"suggestions":[{"kind":"concept","conceptId":"L_H","label":"H","categoryId":"level","name":"High","description":"High","order":1,"selected":false,"group":"Level","views":{}}],"warnings":[]}`,
+		"/scheme/suggest-for-categories": `{"level":{"suggestions":[{"kind":"concept","conceptId":"L_H","label":"H","categoryId":"level","name":"High","description":"High","order":1,"selected":true,"group":"Level","views":{}}],"warnings":[]}}`,
 		"/scheme/aggregate":              `{"valid":true,"rendered":"H","assertions":[],"notices":[{"conceptId":"H_CTRL","conceptName":"Handling Controlled","type":"warning","text":"controlled","required":true}]}`,
-		"/scheme/scan":                   `{"results":[{"marking":"H","start":5,"end":6,"type":"marking/banner","role":"whole","wrapped":false,"result":{"valid":true,"inputWasValid":true,"rendered":"H","recognition":{"status":"complete","inputFormat":"marking/banner","role":"whole","surface":"marking","unmatched":[]}}}],"limits":{"status":"complete","regionsFound":1}}`,
-		"/scheme/render":                 `{"result":"LEVEL-HIGH","assessment":{"emitted":[],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]}}`,
+		"/scheme/scan":                   `{"results":[{"marking":"H","span":{"start":4,"end":5},"defaultOutputFormat":"marking/banner","proposedFixes":[],"role":"whole","wrapped":false,"validation":{"valid":true,"inputWasValid":true,"rendered":"H","recognition":{"status":"complete","inputFormat":"marking/banner","role":"whole","scope":"marking","unmatched":[]}}}],"limits":{"status":"complete","regionsFound":1}}`,
+		"/scheme/render":                 `{"rendered":"LEVEL-HIGH","assessment":{"emitted":[],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]}}`,
 		"/scheme/check-coverage":         `{"covered":false,"missing":[],"missingLabels":["HIGH"],"excess":[],"excessLabels":[],"rendered":"HIGH"}`,
 		"/scheme/describe-concept":       `{"conceptId":"L_H","categoryId":"level","name":"High","lines":["High"]}`,
 		"/scheme/diff":                   `{"added":[{"conceptId":"A","categoryId":"c","confidence":"certain","source":"parse"}],"removed":[],"common":[]}`,
@@ -198,8 +198,8 @@ func TestSchemeOps(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "c", ver)
 
-	proc, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{
-		Input:      "h",
+	proc, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{
+		Marking:    new("h"),
 		Outputs:    &[]string{"marking/banner", "marking/portion"},
 		SuggestFor: &[]string{"level"},
 	})
@@ -207,7 +207,7 @@ func TestSchemeOps(t *testing.T) {
 		t.Fatalf("Process: %+v err=%v", proc, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/process")
-	if got, want := last().body, `{"input":"h","outputs":["marking/banner","marking/portion"],"suggestFor":["level"]}`; got != want {
+	if got, want := last().body, `{"marking":"h","outputs":["marking/banner","marking/portion"],"suggestFor":["level"]}`; got != want {
 		t.Fatalf("Process body = %s, want %s", got, want)
 	}
 	if len(proc.Result.Notices) != 1 || !proc.Result.Notices[0].Required {
@@ -215,10 +215,10 @@ func TestSchemeOps(t *testing.T) {
 	}
 	recognition := proc.Result.Recognition
 	if recognition == nil || recognition.InputFormat == nil || *recognition.InputFormat != "marking/banner" ||
-		recognition.Role == nil || *recognition.Role != ezclassify.ProcessingRoleWhole {
+		recognition.Scope == nil || *recognition.Scope != "marking" || recognition.Role == nil || *recognition.Role != ezclassify.ProcessingRoleWhole {
 		t.Fatalf("Process recognition = %+v, want the banner view of a whole", recognition)
 	}
-	if len(recognition.Corrections) != 1 || recognition.Corrections[0].Reason != ezclassify.RecognitionCorrectionReasonCase {
+	if len(recognition.Corrections) != 1 || recognition.Corrections[0].Span.End != 1 || recognition.Corrections[0].Reason != ezclassify.RecognitionCorrectionReasonCase {
 		t.Fatalf("Process corrections = %+v, want the one case correction", recognition.Corrections)
 	}
 	if len(proc.Result.Renders) != 2 || proc.Result.Renders["marking/banner"].Assessment.Emitted[0].Value == nil || *proc.Result.Renders["marking/banner"].Assessment.Emitted[0].Value != "A&B" {
@@ -228,44 +228,48 @@ func TestSchemeOps(t *testing.T) {
 		t.Fatalf("Process suggestionsFor = %+v, want the level picker", proc.Result.SuggestionsFor)
 	}
 
-	val, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: ptr("H HGH")})
+	val, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: ptr("H HGH")})
 	if err != nil || val.Result.Valid || val.Result.InputWasValid {
 		t.Fatalf("Validate: %+v err=%v", val, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/validate")
-	if len(val.Result.Errors) != 1 || val.Result.Errors[0].DidYouMean == nil || (*val.Result.Errors[0].DidYouMean)[0] != "L_H" {
+	if len(val.Result.Errors) != 1 || val.Result.Errors[0].DidYouMean == nil || (*val.Result.Errors[0].DidYouMean)[0].ConceptID != "L_H" || (*val.Result.Errors[0].DidYouMean)[0].CategoryID != "level" {
 		t.Fatalf("Validate errors = %+v, want the unread token with its did-you-mean concept", val.Result.Errors)
 	}
 	if val.Result.Recognition == nil || len(val.Result.Recognition.Unmatched) != 1 || val.Result.Recognition.Unmatched[0].Text != "HGH" {
 		t.Fatalf("Validate recognition = %+v, want the unread span", val.Result.Recognition)
 	}
 
-	explained, err := cx.Scheme.Explain(ctx, ezclassify.CtxSchemeExplainRequest{Input: "h"})
+	explained, err := cx.Scheme.Explain(ctx, ezclassify.ContextSchemeExplainRequest{Marking: new("h")})
 	if err != nil || explained.Result.Rendered != "H" || len(explained.Result.Entries) != 1 {
 		t.Fatalf("Explain: %+v err=%v", explained, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/explain")
 
-	sug, err := cx.Scheme.Suggest(ctx, ezclassify.CtxSchemeSuggestRequest{Input: ptr("L")})
+	sug, err := cx.Scheme.Suggest(ctx, ezclassify.ContextSchemeSuggestRequest{Marking: ptr("L")})
 	if err != nil || len(sug.Result.Suggestions) != 1 || sug.Result.Warnings == nil {
 		t.Fatalf("Suggest: %+v err=%v", sug, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/suggest")
 
-	byCategory, err := cx.Scheme.SuggestForCategories(ctx, ezclassify.CtxSchemeSuggestForCategoriesRequest{
+	byCategory, err := cx.Scheme.SuggestForCategories(ctx, ezclassify.ContextSchemeSuggestForCategoriesRequest{
 		Assertions:  []ezclassify.Assertion{{ConceptID: "L_H", CategoryID: "level", Confidence: ezclassify.AssertionConfidenceCertain, Source: "stated"}},
-		CategoryIds: []string{"level"},
+		CategoryIDs: []string{"level"},
 	})
 	if err != nil {
 		t.Fatalf("SuggestForCategories: %v", err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/suggest-for-categories")
 	level, ok := byCategory.Result["level"]
-	if !ok || len(level.Suggestions) != 1 || !level.Suggestions[0].Selected {
+	if !ok || len(level.Suggestions) != 1 {
 		t.Fatalf("SuggestForCategories = %+v, want the selected level option under its category", byCategory.Result)
 	}
 
-	agg, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: ptr([]string{"L", "H"})})
+	choice, err := level.Suggestions[0].ValueByDiscriminator()
+	if concept, ok := choice.(ezclassify.ConceptSuggestion); err != nil || !ok || !concept.Selected {
+		t.Fatalf("selected concept = %+v, %v", choice, err)
+	}
+	agg, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: ptr([]string{"L", "H"})})
 	if err != nil || agg.Result.Rendered != "H" {
 		t.Fatalf("Aggregate: %+v err=%v", agg, err)
 	}
@@ -274,7 +278,7 @@ func TestSchemeOps(t *testing.T) {
 		t.Fatalf("Aggregate notices = %+v, want the one notice off the result", agg.Result.Notices)
 	}
 
-	scan, err := cx.Scheme.Scan(ctx, ezclassify.CtxSchemeScanRequest{Text: "doc H"})
+	scan, err := cx.Scheme.Scan(ctx, ezclassify.ContextSchemeScanRequest{Text: "doc H"})
 	if err != nil ||
 		len(scan.Result.Results) != 1 ||
 		scan.Result.Results[0].Marking != "H" ||
@@ -282,14 +286,14 @@ func TestSchemeOps(t *testing.T) {
 		t.Fatalf("Scan: %+v err=%v", scan, err)
 	}
 	region := scan.Result.Results[0]
-	if region.Type != "marking/banner" || region.Role != ezclassify.ProcessingRoleWhole ||
-		region.Result.Recognition == nil || region.Result.Recognition.InputFormat == nil || *region.Result.Recognition.InputFormat != "marking/banner" {
+	if region.DefaultOutputFormat != "marking/banner" || region.Role != ezclassify.ProcessingRoleWhole ||
+		region.Validation.Recognition == nil || region.Validation.Recognition.InputFormat == nil || *region.Validation.Recognition.InputFormat != "marking/banner" {
 		t.Fatalf("Scan region = %+v, want the banner view it was read as, written in it", region)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/scan")
 
-	rendered, err := cx.Scheme.Render(ctx, ezclassify.CtxSchemeRenderRequest{Assertions: []ezclassify.Assertion{}, OutputFormat: ptr("banner"), Preservation: ptr(ezclassify.RenderPreservationFull)})
-	if err != nil || rendered.Result.Result != "LEVEL-HIGH" {
+	rendered, err := cx.Scheme.Render(ctx, ezclassify.ContextSchemeRenderRequest{Assertions: []ezclassify.Assertion{}, OutputFormat: ptr("banner"), Preservation: ptr(ezclassify.RenderPreservationFull)})
+	if err != nil || rendered.Result.Rendered != "LEVEL-HIGH" {
 		t.Fatalf("Render: %+v err=%v", rendered, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/render")
@@ -297,7 +301,7 @@ func TestSchemeOps(t *testing.T) {
 		t.Fatalf("Render request = %s, want format and full preservation", last().body)
 	}
 
-	cov, err := cx.Scheme.CheckCoverage(ctx, ezclassify.CtxSchemeCheckCoverageRequest{Children: []string{"HIGH"}, Parent: "HIGH//H_CTRL"})
+	cov, err := cx.Scheme.CheckCoverage(ctx, ezclassify.ContextSchemeCheckCoverageRequest{Parts: []string{"HIGH"}, Whole: "HIGH//H_CTRL"})
 	if err != nil || cov.Result.Covered || len(cov.Result.MissingLabels) != 1 || cov.Result.Excess == nil || cov.Result.ExcessLabels == nil || len(cov.Result.ExcessLabels) != 0 {
 		t.Fatalf("CheckCoverage: %+v err=%v", cov, err)
 	}
@@ -312,13 +316,13 @@ func TestSchemeOps(t *testing.T) {
 		t.Fatalf("DescribeConcept query = %q", q)
 	}
 
-	diff, err := cx.Scheme.Diff(ctx, ezclassify.CtxSchemeDiffRequest{A: "A", B: "B"})
+	diff, err := cx.Scheme.Diff(ctx, ezclassify.ContextSchemeDiffRequest{A: "A", B: "B"})
 	if err != nil || len(diff.Result.Added) != 1 {
 		t.Fatalf("Diff: %+v err=%v", diff, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/scheme/diff")
 
-	notices, err := cx.Scheme.Notices(ctx, ezclassify.CtxSchemeNoticesRequest{Assertions: []ezclassify.Assertion{}})
+	notices, err := cx.Scheme.Notices(ctx, ezclassify.ContextSchemeNoticesRequest{Assertions: []ezclassify.Assertion{}})
 	if err != nil || len(notices.Result) != 1 || !notices.Result[0].Required {
 		t.Fatalf("Notices: %+v err=%v", notices, err)
 	}
@@ -336,32 +340,32 @@ func TestSchemeOps(t *testing.T) {
 func TestGuideOps(t *testing.T) {
 	ctx := context.Background()
 	srv, last := ctxServer(t, "1.0.0", map[string]string{
-		"/guide/scan":     `[{"rule":{"id":"r1","name":"Rule"},"matchedKeywords":["secret"],"spans":[],"guideId":"g1"}]`,
-		"/guide/evaluate": `{"aggregatedMarking":"H","selectedRules":[],"activeComputedRules":[],"effectiveMarkings":["H"],"breakdown":[],"contributingBreakdown":[],"guideId":"g1"}`,
+		"/guide/scan":     `[{"rule":{"artifact":{"kind":"guide","id":"g1","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},"name":"Rule","outcome":{"rendered":"H"},"matchedKeywords":["secret"],"spans":[],"guideId":"g1"}]`,
+		"/guide/evaluate": `{"selectedRules":[],"activeComputedRules":[],"targets":[{"rendered":"H","scheme":{"id":"s","kind":"scheme","version":"1.0.0"},"effectiveMarkings":["H"]}],"breakdown":[],"contributingBreakdown":[]}`,
 		"/guide/view":     `{"id":"g1","name":"Guide","description":"","categories":[],"uncategorized":[]}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 
-	scan, err := cx.Guide.Scan(ctx, ezclassify.CtxGuideScanRequest{Text: "secret"})
-	if err != nil || len(scan.Result) != 1 || scan.Result[0].Rule.ID != "r1" {
+	scan, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{Text: "secret"})
+	if err != nil || len(scan.Result) != 1 || scan.Result[0].Rule.RuleID != "r1" {
 		t.Fatalf("Guide.Scan: %+v err=%v", scan, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/guide/scan")
 	assertNoSchemeID(t, last())
 
 	guideID := "g1"
-	ev, err := cx.Guide.Evaluate(ctx, ezclassify.CtxGuideEvaluateRequest{GuideID: &guideID, SelectedRuleIds: &[]string{"r1"}})
-	if err != nil || ev.Result.AggregatedMarking != "H" {
+	ev, err := cx.Guide.Evaluate(ctx, ezclassify.ContextGuideEvaluateRequest{Selections: []ezclassify.GuideSelection{{GuideID: guideID, RuleIDs: []string{"r1"}}}})
+	if err != nil || len(ev.Result.Targets) != 1 || ev.Result.Targets[0].Rendered != "H" {
 		t.Fatalf("Guide.Evaluate: %+v err=%v", ev, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/guide/evaluate")
 	assertNoSchemeID(t, last())
-	selections := []ezclassify.GuideRuleSelection{{GuideID: "g1", RuleID: "r2"}, {GuideID: "g2", RuleID: "r2"}}
-	ev, err = cx.Guide.Evaluate(ctx, ezclassify.CtxGuideEvaluateRequest{Selections: &selections})
-	if err != nil || ev.Result.AggregatedMarking != "H" {
+	selections := []ezclassify.GuideSelection{{GuideID: "g1", RuleIDs: []string{"r2"}}, {GuideID: "g2", RuleIDs: []string{"r2"}}}
+	ev, err = cx.Guide.Evaluate(ctx, ezclassify.ContextGuideEvaluateRequest{Selections: selections})
+	if err != nil || len(ev.Result.Targets) != 1 || ev.Result.Targets[0].Rendered != "H" {
 		t.Fatalf("Guide.Evaluate selections: %+v err=%v", ev, err)
 	}
-	if got := last().body; got != `{"selections":[{"guideId":"g1","ruleId":"r2"},{"guideId":"g2","ruleId":"r2"}]}` {
+	if got := last().body; got != `{"selections":[{"guideId":"g1","ruleIds":["r2"]},{"guideId":"g2","ruleIds":["r2"]}]}` {
 		t.Fatalf("guide selections request body = %s", got)
 	}
 
@@ -375,16 +379,16 @@ func TestGuideOps(t *testing.T) {
 func TestAccessOps(t *testing.T) {
 	ctx := context.Background()
 	srv, last := ctxServer(t, "1.0.0", map[string]string{
-		"/access/check":                 `{"granted":true,"rules":[{"id":"r1","name":"Clr","granted":true,"skipped":false,"ruleIndex":0}]}`,
-		"/access/describe-requirements": `{"marking":"TS//NF","accessId":"ap","schemeId":"s","appliedRuleIds":["r1"],"rules":[],"combinedRequirementText":"US only","combinedAttributesNeeded":["nationality"],"lines":[]}`,
+		"/access/check":                 `{"granted":true,"rules":[{"rule":{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},"name":"Clr","outcome":"granted"}]}`,
+		"/access/describe-requirements": `{"marking":"TS//NF","access":{"id":"ap","kind":"access","version":"1.0.0"},"scheme":{"id":"s","kind":"scheme","version":"1.0.0"},"appliedRules":[{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"}],"rules":[],"combinedRequirementText":"US only","combinedAttributesNeeded":["nationality"]}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 
-	dec, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{
+	dec, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
 		UserAttributes: map[string]interface{}{"clearance": "HIGH"},
 		Assertions:     &[]ezclassify.Assertion{{ConceptID: "L_H", CategoryID: "level", Confidence: "certain", Source: "parse"}},
 	})
-	if err != nil || !dec.Result.Granted || len(dec.Result.Rules) != 1 {
+	if err != nil || !dec.Result.Granted || len(dec.Result.Rules) != 1 || dec.Result.Rules[0].Outcome != ezclassify.AccessRuleResultOutcomeGranted || dec.Result.Rules[0].Rule.RuleID != "r1" {
 		t.Fatalf("Access.Check: %+v err=%v", dec, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/access/check")
@@ -393,8 +397,8 @@ func TestAccessOps(t *testing.T) {
 		t.Fatalf("Access.Check body missing userAttributes: %s", last().body)
 	}
 
-	req, err := cx.Access.DescribeRequirements(ctx, ezclassify.CtxAccessDescribeRequirementsRequest{Marking: ptr("TS//NF")})
-	if err != nil || len(req.Result.CombinedAttributesNeeded) != 1 {
+	req, err := cx.Access.DescribeRequirements(ctx, ezclassify.ContextAccessDescribeRequirementsRequest{Marking: ptr("TS//NF")})
+	if err != nil || len(req.Result.CombinedAttributesNeeded) != 1 || len(req.Result.AppliedRules) != 1 || req.Result.AppliedRules[0].RuleID != "r1" {
 		t.Fatalf("Access.DescribeRequirements: %+v err=%v", req, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/access/describe-requirements")
@@ -408,7 +412,7 @@ func TestDocumentAudit(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 
-	rep, err := cx.Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{Text: "a doc"})
+	rep, err := cx.Document.Audit(ctx, ezclassify.ContextDocumentAuditRequest{Text: "a doc"})
 	if err != nil || rep.Result.Whole == nil || *rep.Result.Whole != "TS//NF" || string(rep.Result.OverallVerdict) != "mixed" {
 		t.Fatalf("Document.Audit: %+v err=%v", rep, err)
 	}
@@ -435,7 +439,7 @@ func TestDocumentErrorsPreserveStatusAndStableDetail(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(test.status)
-				_, _ = io.WriteString(w, `{"error":"request failed","code":"INVALID_INPUT","detail":"`+test.detail+`"}`)
+				_, _ = io.WriteString(w, `{"message":"request failed","code":"INVALID_INPUT","detail":{"reason":"`+test.detail+`"}}`)
 			}))
 			t.Cleanup(srv.Close)
 			err := test.call(ezclassify.Connect(srv.URL, "ctx", "1.0.0"))
@@ -443,7 +447,7 @@ func TestDocumentErrorsPreserveStatusAndStableDetail(t *testing.T) {
 			if !errors.As(err, &apiErr) {
 				t.Fatalf("error = %T(%v), want *APIError", err, err)
 			}
-			if apiErr.StatusCode != test.status || apiErr.Response == nil || apiErr.Response.Detail == nil || *apiErr.Response.Detail != test.detail {
+			if apiErr.StatusCode != test.status || apiErr.Response == nil || apiErr.Response.Detail == nil || apiErr.Response.Detail.Reason == nil || *apiErr.Response.Detail.Reason != test.detail {
 				t.Fatalf("typed error = %+v", apiErr)
 			}
 		})
@@ -467,15 +471,15 @@ func TestTextOperationsRejectInvalidUTF8BeforeSerialization(t *testing.T) {
 		op   string
 	}{
 		{"audit", func() error {
-			_, err := cx.Document.Audit(context.Background(), ezclassify.CtxDocumentAuditRequest{Text: invalid})
+			_, err := cx.Document.Audit(context.Background(), ezclassify.ContextDocumentAuditRequest{Text: invalid})
 			return err
 		}, "document.audit"},
 		{"scheme scan", func() error {
-			_, err := cx.Scheme.Scan(context.Background(), ezclassify.CtxSchemeScanRequest{Text: invalid})
+			_, err := cx.Scheme.Scan(context.Background(), ezclassify.ContextSchemeScanRequest{Text: invalid})
 			return err
 		}, "scheme.scan"},
 		{"guide scan", func() error {
-			_, err := cx.Guide.Scan(context.Background(), ezclassify.CtxGuideScanRequest{Text: invalid})
+			_, err := cx.Guide.Scan(context.Background(), ezclassify.ContextGuideScanRequest{Text: invalid})
 			return err
 		}, "guide.scan"},
 	}
@@ -483,7 +487,7 @@ func TestTextOperationsRejectInvalidUTF8BeforeSerialization(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			err := test.call()
 			var inputErr *ezclassify.InvalidInputError
-			if !errors.As(err, &inputErr) || inputErr.Op != test.op || inputErr.Detail != "invalid-unicode" {
+			if !errors.As(err, &inputErr) || inputErr.Op != test.op || inputErr.Detail == nil || inputErr.Detail.Reason == nil || *inputErr.Detail.Reason != "invalid-unicode" {
 				t.Fatalf("error = %T(%v), want typed invalid-unicode for %s", err, err, test.op)
 			}
 			if strings.Contains(err.Error(), invalid) {
@@ -500,11 +504,11 @@ func TestCtxOpPropagatesServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"error":"context not found"}`)
+		_, _ = io.WriteString(w, `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`)
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "missing", "1.0.0")
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err == nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err == nil {
 		t.Fatal("expected error on 404, got nil")
 	}
 }
@@ -515,11 +519,11 @@ func TestContextProcessRoute(t *testing.T) {
 		gotPath = r.URL.Path
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		_, _ = io.WriteString(w, fixtureAs[ezclassify.ContextSchemeProcessResult](`{"resolution":{"contextId":"tlp","requestedVersion":"latest","resolvedVersion":"1.0.0","engineVersion":"1.0.0"},"result":{"valid":true,"rendered":"H","inputWasValid":true,"assertions":[],"errors":[],"warnings":[],"appliedFixes":[],"proposedFixes":[],"notices":[],"assessment":{"emitted":[],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]},"renders":{}}}`))
+		_, _ = io.WriteString(w, fixtureAs[ezclassify.ContextSchemeProcessResult](`{"resolution":{"contextId":"tlp","requestedVersion":"latest","resolvedVersion":"1.0.0","artifacts":[]},"result":{"valid":true,"rendered":"H","inputWasValid":true,"assertions":[],"errors":[],"warnings":[],"appliedFixes":[],"proposedFixes":[],"notices":[],"assessment":{"emitted":[],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[]},"renders":{}}}`))
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "tlp", "latest")
-	resp, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	resp, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err != nil {
 		t.Fatalf("context Scheme.Process: %v", err)
 	}
@@ -539,12 +543,12 @@ func TestScanSendsSetOptionsAndOmitsUnsetOnes(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "tlp", "1.0.0")
 
-	_, _ = cx.Scheme.Scan(context.Background(), ezclassify.CtxSchemeScanRequest{Text: "H", OutputFormat: ptr("banner")})
+	_, _ = cx.Scheme.Scan(context.Background(), ezclassify.ContextSchemeScanRequest{Text: "H", OutputFormat: ptr("banner")})
 	if got, want := last().body, `{"outputFormat":"banner","text":"H"}`; got != want {
 		t.Errorf("body with OutputFormat = %s, want %s", got, want)
 	}
 
-	_, _ = cx.Scheme.Scan(context.Background(), ezclassify.CtxSchemeScanRequest{Text: "H"})
+	_, _ = cx.Scheme.Scan(context.Background(), ezclassify.ContextSchemeScanRequest{Text: "H"})
 	if got, want := last().body, `{"text":"H"}`; got != want {
 		t.Errorf("body with no options = %s, want %s", got, want)
 	}
@@ -560,24 +564,24 @@ func TestProcessNamesOutputsAndCategoriesOrOmitsThem(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "tlp", "1.0.0")
 
-	plain, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	plain, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err != nil {
 		t.Fatalf("Process: %v", err)
 	}
-	if got, want := last().body, `{"input":"H"}`; got != want {
+	if got, want := last().body, `{"marking":"H"}`; got != want {
 		t.Errorf("body with no outputs or categories = %s, want %s", got, want)
 	}
 	if len(plain.Result.Renders) != 0 || plain.Result.SuggestionsFor != nil {
 		t.Errorf("result = renders %v, suggestionsFor %v, want neither", plain.Result.Renders, plain.Result.SuggestionsFor)
 	}
 
-	_, _ = cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{
-		Input:      "H",
+	_, _ = cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{
+		Marking:    new("H"),
 		Assertions: &[]ezclassify.Assertion{{ConceptID: "L_H", CategoryID: "level", Confidence: ezclassify.AssertionConfidenceCertain, Source: "stated"}},
 		Outputs:    &[]string{"marking/portion"},
 		SuggestFor: &[]string{"level", "audience"},
 	})
-	want := `{"assertions":[{"categoryId":"level","conceptId":"L_H","confidence":"certain","source":"stated"}],"input":"H","outputs":["marking/portion"],"suggestFor":["level","audience"]}`
+	want := `{"assertions":[{"categoryId":"level","conceptId":"L_H","confidence":"certain","source":"stated"}],"marking":"H","outputs":["marking/portion"],"suggestFor":["level","audience"]}`
 	if got := last().body; got != want {
 		t.Errorf("body with typed text, chosen facts, outputs and categories = %s, want %s", got, want)
 	}
@@ -592,15 +596,15 @@ func TestValidateSendsTextOrFactsAsGiven(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "tlp", "1.0.0")
 
-	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{
-		Input:   ptr("(H)"),
-		Context: &ezclassify.ProcessingContext{Role: ptr(ezclassify.ProcessingRolePart)},
+	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.ContextSchemeValidateRequest{
+		Marking: ptr("(H)"),
+		Role:    ptr(ezclassify.ProcessingRolePart),
 	})
-	if got, want := last().body, `{"context":{"role":"part"},"input":"(H)"}`; got != want {
+	if got, want := last().body, `{"marking":"(H)","role":"part"}`; got != want {
 		t.Errorf("validate body for text = %s, want %s", got, want)
 	}
 
-	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{
+	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.ContextSchemeValidateRequest{
 		Assertions: &[]ezclassify.Assertion{{ConceptID: "L_H", CategoryID: "level", Confidence: ezclassify.AssertionConfidenceCertain, Source: "stated"}},
 	})
 	if got, want := last().body, `{"assertions":[{"categoryId":"level","conceptId":"L_H","confidence":"certain","source":"stated"}]}`; got != want {
@@ -608,9 +612,6 @@ func TestValidateSendsTextOrFactsAsGiven(t *testing.T) {
 	}
 }
 
-// TestProcessAndValidateSendPartsOrOmitThem pins that Parts reaches the wire
-// as a plain "parts" array when set, and that a nil or empty Parts leaves the
-// key off the body entirely rather than sending "parts":null or "parts":[].
 func TestProcessAndValidateSendPartsOrOmitThem(t *testing.T) {
 	srv, last := ctxServer(t, "1.0.0", map[string]string{
 		"/scheme/process":  `{"valid":true,"rendered":"H","inputWasValid":true,"notices":[]}`,
@@ -618,27 +619,27 @@ func TestProcessAndValidateSendPartsOrOmitThem(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "tlp", "1.0.0")
 
-	_, _ = cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{
-		Input: "H", Parts: &[]string{"H//A", "H//B"},
+	_, _ = cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{
+		Marking: new("H"), Document: &ezclassify.MarkingDocument{Parts: &[]string{"H//A", "H//B"}},
 	})
-	if got, want := last().body, `{"input":"H","parts":["H//A","H//B"]}`; got != want {
+	if got, want := last().body, `{"document":{"parts":["H//A","H//B"]},"marking":"H"}`; got != want {
 		t.Errorf("process body with Parts set = %s, want %s", got, want)
 	}
 
-	_, _ = cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
-	if got, want := last().body, `{"input":"H"}`; got != want {
+	_, _ = cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
+	if got, want := last().body, `{"marking":"H"}`; got != want {
 		t.Errorf("process body with nil Parts = %s, want %s", got, want)
 	}
 
-	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{
-		Input: ptr("H"), Parts: &[]string{"H//A"},
+	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.ContextSchemeValidateRequest{
+		Marking: ptr("H"), Document: &ezclassify.MarkingDocument{Parts: &[]string{"H//A"}},
 	})
-	if got, want := last().body, `{"input":"H","parts":["H//A"]}`; got != want {
+	if got, want := last().body, `{"document":{"parts":["H//A"]},"marking":"H"}`; got != want {
 		t.Errorf("validate body with Parts set = %s, want %s", got, want)
 	}
 
-	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{Input: ptr("H")})
-	if got, want := last().body, `{"input":"H"}`; got != want {
+	_, _ = cx.Scheme.Validate(context.Background(), ezclassify.ContextSchemeValidateRequest{Marking: ptr("H")})
+	if got, want := last().body, `{"marking":"H"}`; got != want {
 		t.Errorf("validate body with nil Parts = %s, want %s", got, want)
 	}
 }
@@ -784,14 +785,14 @@ func TestRichResultsCarryNotices(t *testing.T) {
 		"/scheme/validate": `{"valid":true,"rendered":"H","inputWasValid":true,"notices":[]}`,
 		"/scheme/aggregate": `{"valid":true,"rendered":"H","assertions":[],` +
 			`"notices":[{"conceptId":"H_CTRL","conceptName":"Handling Controlled","type":"warning","text":"controlled","required":true}]}`,
-		"/scheme/scan": `{"results":[{"marking":"H","start":0,"end":1,"type":"marking","wrapped":false,` +
-			`"result":{"valid":true,"rendered":"H","inputWasValid":true,` +
+		"/scheme/scan": `{"results":[{"marking":"H","span":{"start":0,"end":1},"defaultOutputFormat":"marking","role":"whole","proposedFixes":[],"wrapped":false,` +
+			`"validation":{"valid":true,"rendered":"H","inputWasValid":true,` +
 			`"notices":[{"conceptId":"H_CTRL","conceptName":"Handling Controlled","type":"warning","text":"controlled","required":true}]}}],` +
 			`"limits":{"status":"complete","regionsFound":1}}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", ver)
 
-	proc, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	proc, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err != nil {
 		t.Fatalf("Process: %v", err)
 	}
@@ -806,7 +807,7 @@ func TestRichResultsCarryNotices(t *testing.T) {
 		t.Errorf("Notices[0].Type = %q, want the warning member", got)
 	}
 
-	val, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: ptr("H")})
+	val, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: ptr("H")})
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
@@ -814,7 +815,7 @@ func TestRichResultsCarryNotices(t *testing.T) {
 		t.Errorf("Validate notices = %+v, want an empty list when the marking carries none", val.Result.Notices)
 	}
 
-	agg, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: ptr([]string{"L", "H"})})
+	agg, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: ptr([]string{"L", "H"})})
 	if err != nil {
 		t.Fatalf("Aggregate: %v", err)
 	}
@@ -823,12 +824,12 @@ func TestRichResultsCarryNotices(t *testing.T) {
 	}
 
 	// A scan match carries what validate answers for it, so its notices come along too.
-	scan, err := cx.Scheme.Scan(ctx, ezclassify.CtxSchemeScanRequest{Text: "H"})
+	scan, err := cx.Scheme.Scan(ctx, ezclassify.ContextSchemeScanRequest{Text: "H"})
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
 	if len(scan.Result.Results) != 1 ||
-		len(scan.Result.Results[0].Result.Notices) != 1 {
+		len(scan.Result.Results[0].Validation.Notices) != 1 {
 		t.Errorf("Scan match notices = %+v, want the one notice off the embedded result", scan.Result.Results)
 	}
 }
@@ -865,7 +866,7 @@ func TestFixDeserializesKeepsAddsRemovesAndRendered(t *testing.T) {
 	})
 	cx := ezclassify.Connect(srv.URL, "c", ver)
 
-	processed, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	processed, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err != nil {
 		t.Fatalf("Process: %v", err)
 	}
@@ -889,7 +890,7 @@ func TestFixDeserializesKeepsAddsRemovesAndRendered(t *testing.T) {
 }
 
 // TestChangeDeserializesEachAction pins that appliedFixes decodes as Change,
-// with each of the four FixAction values carrying the fields its own doc
+// with each of the four ChangeAction values carrying the fields its own doc
 // promises: 'add' only Add, 'remove' only Remove, 'replace' both, and
 // 'reorder' neither (the canonical form is in ProcessResult.rendered).
 func TestChangeDeserializesEachAction(t *testing.T) {
@@ -898,19 +899,19 @@ func TestChangeDeserializesEachAction(t *testing.T) {
 	srv, _ := ctxServer(t, ver, map[string]string{
 		"/scheme/process": `{"valid":true,"rendered":"H","inputWasValid":true,` +
 			`"appliedFixes":[` +
-			`{"ruleId":"r-add","action":"add","message":"add level",` +
-			`"add":[{"categoryId":"level","conceptId":"H"}]},` +
-			`{"ruleId":"r-remove","action":"remove","message":"remove superseded",` +
-			`"remove":[{"categoryId":"level","conceptId":"OLD"}]},` +
-			`{"ruleId":"r-replace","action":"replace","message":"replace level",` +
-			`"add":[{"categoryId":"level","conceptId":"H"}],` +
-			`"remove":[{"categoryId":"level","conceptId":"OLD"}]},` +
-			`{"ruleId":"r-reorder","action":"reorder","message":"canonical order"}` +
+			`{"kind":"rule","ruleId":"r-add","action":"add","message":"add level",` +
+			`"adds":[{"categoryId":"level","conceptId":"H"}]},` +
+			`{"kind":"rule","ruleId":"r-remove","action":"remove","message":"remove superseded",` +
+			`"removes":[{"categoryId":"level","conceptId":"OLD"}]},` +
+			`{"kind":"rule","ruleId":"r-replace","action":"replace","message":"replace level",` +
+			`"adds":[{"categoryId":"level","conceptId":"H"}],` +
+			`"removes":[{"categoryId":"level","conceptId":"OLD"}]},` +
+			`{"kind":"rule","ruleId":"r-reorder","action":"reorder","message":"canonical order"}` +
 			`]}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", ver)
 
-	processed, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	processed, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err != nil {
 		t.Fatalf("Process: %v", err)
 	}
@@ -920,24 +921,24 @@ func TestChangeDeserializesEachAction(t *testing.T) {
 	}
 
 	add := changes[0]
-	if add.Action != ezclassify.FixActionAdd || add.Add == nil || len(*add.Add) != 1 || add.Remove != nil {
+	if add.Action != ezclassify.ChangeActionAdd || add.Adds == nil || len(*add.Adds) != 1 || add.Removes != nil {
 		t.Errorf("add change = %+v, want only Add set", add)
 	}
 
 	remove := changes[1]
-	if remove.Action != ezclassify.FixActionRemove || remove.Remove == nil || len(*remove.Remove) != 1 || remove.Add != nil {
+	if remove.Action != ezclassify.ChangeActionRemove || remove.Removes == nil || len(*remove.Removes) != 1 || remove.Adds != nil {
 		t.Errorf("remove change = %+v, want only Remove set", remove)
 	}
 
 	replace := changes[2]
-	if replace.Action != ezclassify.FixActionReplace ||
-		replace.Add == nil || len(*replace.Add) != 1 ||
-		replace.Remove == nil || len(*replace.Remove) != 1 {
+	if replace.Action != ezclassify.ChangeActionReplace ||
+		replace.Adds == nil || len(*replace.Adds) != 1 ||
+		replace.Removes == nil || len(*replace.Removes) != 1 {
 		t.Errorf("replace change = %+v, want both Add and Remove set", replace)
 	}
 
 	reorder := changes[3]
-	if reorder.Action != ezclassify.FixActionReorder || reorder.Add != nil || reorder.Remove != nil {
+	if reorder.Action != ezclassify.ChangeActionReorder || reorder.Adds != nil || reorder.Removes != nil {
 		t.Errorf("reorder change = %+v, want neither Add nor Remove set", reorder)
 	}
 }
@@ -955,17 +956,17 @@ func TestAuditValidationCarriesFactsRecognitionAndBothVerdicts(t *testing.T) {
 	srv, _ := ctxServer(t, "1.0.0", map[string]string{
 		"/document/audit": `{"whole":"h","wholes":[],"unmarkedSpans":[],"proceduralFlags":[],"overallVerdict":"pass",` +
 			`"wholeValidation":{"assertions":[` + assertion + `],` +
-			`"recognition":{"status":"complete","inputFormat":"marking/banner","role":"whole","surface":"marking","unmatched":[]},` +
+			`"recognition":{"status":"complete","inputFormat":"marking/banner","role":"whole","scope":"marking","unmatched":[]},` +
 			`"valid":true,"inputWasValid":false,"errors":[],"proposedFixes":[],"rendered":"H",` +
-			`"appliedFixes":[{"ruleId":"_recognition_case","action":"reorder","message":"Read h as H (case)."}]},` +
-			`"parts":[{"marking":"(H)","start":4,"end":7,"offsetEncoding":"utf-8-bytes","scopeId":"part-1",` +
+			`"appliedFixes":[{"kind":"recognition-case","action":"reorder","message":"Read h as H (case)."}]},` +
+			`"parts":[{"marking":"(H)","start":4,"end":7,"unitId":"part-1",` +
 			`"validation":{"assertions":[` + assertion + `],` +
-			`"recognition":{"status":"complete","inputFormat":"marking/portion","role":"part","surface":"marking","unmatched":[]},` +
+			`"recognition":{"status":"complete","inputFormat":"marking/portion","role":"part","scope":"marking","unmatched":[]},` +
 			`"valid":true,"inputWasValid":true,"errors":[],"proposedFixes":[],"appliedFixes":[],"rendered":"H"}}]}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 
-	rep, err := cx.Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{Text: "h\n\n(H) body"})
+	rep, err := cx.Document.Audit(ctx, ezclassify.ContextDocumentAuditRequest{Text: "h\n\n(H) body"})
 	if err != nil {
 		t.Fatalf("Document.Audit: %v", err)
 	}
@@ -983,7 +984,7 @@ func TestAuditValidationCarriesFactsRecognitionAndBothVerdicts(t *testing.T) {
 		whole.Recognition.Role == nil || *whole.Recognition.Role != ezclassify.ProcessingRoleWhole {
 		t.Errorf("whole recognition = %+v, want the banner view of a whole", whole.Recognition)
 	}
-	if len(whole.AppliedFixes) != 1 || whole.AppliedFixes[0].Action != ezclassify.FixActionReorder {
+	if len(whole.AppliedFixes) != 1 || whole.AppliedFixes[0].Action != ezclassify.ChangeActionReorder {
 		t.Errorf("whole appliedFixes = %+v, want the change that explains inputWasValid false", whole.AppliedFixes)
 	}
 
@@ -1002,18 +1003,16 @@ func TestAuditValidationCarriesFactsRecognitionAndBothVerdicts(t *testing.T) {
 // TestAssessmentTellsAnUnwritableFactFromARefusedOutput pins how a caller
 // reads Assessment.Unrepresentable, whose entries are either one fact a
 // format cannot write or a whole output refused before anything was written.
-// Only a fact carries a concept id and only a refused output names an output,
-// so each entry reads as exactly one of the two. This is the reading the
-// README and the UnrepresentableValue doc teach.
+// The reason selects the concrete type of each entry.
 func TestAssessmentTellsAnUnwritableFactFromARefusedOutput(t *testing.T) {
 	srv, _ := ctxServer(t, "1.0.0", map[string]string{
 		"/scheme/validate": `{"valid":false,"rendered":"","inputWasValid":false,"notices":[],` +
 			`"assessment":{"emitted":[],"omitted":[],"collapsed":[],"conflicts":[],"unrepresentable":[` +
-			`{"conceptId":"ORIG","reason":"value-lossy","detail":"written without its captured text"},` +
+			`{"categoryId":"origin","conceptId":"ORIG","reason":"value-lossy","detail":"written without its captured text"},` +
 			`{"output":"marking/portion","reason":"unresolved-context"}]}}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
-	read, err := cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{Input: ptr("H")})
+	read, err := cx.Scheme.Validate(context.Background(), ezclassify.ContextSchemeValidateRequest{Marking: ptr("H")})
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
@@ -1022,25 +1021,20 @@ func TestAssessmentTellsAnUnwritableFactFromARefusedOutput(t *testing.T) {
 		t.Fatalf("unrepresentable = %d entries, want 2", len(entries))
 	}
 
-	fact, err := entries[0].AsUnrepresentableFact()
-	if err != nil || fact.ConceptID != "ORIG" || fact.Reason != ezclassify.UnrepresentableFactReasonValueLossy || !fact.Reason.Valid() {
-		t.Errorf("first entry as a fact = %+v, %v, want ORIG written lossily", fact, err)
+	factValue, err := entries[0].ValueByDiscriminator()
+	fact, ok := factValue.(ezclassify.UnrepresentableFact)
+	if err != nil || !ok || fact.CategoryID != "origin" || fact.ConceptID != "ORIG" || fact.Reason != ezclassify.UnrepresentableFactReasonValueLossy || !fact.Reason.Valid() {
+		t.Errorf("first entry = %+v, %v, want ORIG written lossily", factValue, err)
 	}
-	if output, err := entries[0].AsUnrepresentableOutput(); err != nil || output.Output != "" {
-		t.Errorf("first entry as an output = %+v, %v, want no output named", output, err)
-	}
-
-	output, err := entries[1].AsUnrepresentableOutput()
-	if err != nil || output.Output != "marking/portion" || output.Reason != ezclassify.UnrepresentableOutputReasonUnresolvedContext || !output.Reason.Valid() {
-		t.Errorf("second entry as an output = %+v, %v, want the portion output refused", output, err)
-	}
-	if fact, err := entries[1].AsUnrepresentableFact(); err != nil || fact.ConceptID != "" {
-		t.Errorf("second entry as a fact = %+v, %v, want no concept named", fact, err)
+	outputValue, err := entries[1].ValueByDiscriminator()
+	output, ok := outputValue.(ezclassify.UnrepresentableOutput)
+	if err != nil || !ok || output.Output != "marking/portion" || output.Reason != ezclassify.UnrepresentableOutputReasonUnresolvedContext || !output.Reason.Valid() {
+		t.Errorf("second entry = %+v, %v, want the portion output refused", outputValue, err)
 	}
 }
 
-// A candidate that lost a selection reads as "not-selected", so a caller can
-// tell it from an "omit", the reviewed decision to drop an assertion.
+// A selection that chose a different candidate and an explicit omission
+// have distinct dispositions.
 func TestCrosswalkOutcomeTellsALostCandidateFromAnOmit(t *testing.T) {
 	corpus, err := loadWireCorpus("spec")
 	if err != nil {
@@ -1130,7 +1124,7 @@ func TestDescribeOmitsCrosswalksWhenNoneAreDeclared(t *testing.T) {
 }
 
 func TestDescribeFailuresCarryTheirOperation(t *testing.T) {
-	missing := httptest.NewServer(stubStatus(http.StatusNotFound, `{"error":"context not found"}`))
+	missing := httptest.NewServer(stubStatus(http.StatusNotFound, `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`))
 	t.Cleanup(missing.Close)
 	_, err := ezclassify.Connect(missing.URL, "gone", "1.0.0").Describe(context.Background())
 	var notFound *ezclassify.ContextNotFoundError
@@ -1147,5 +1141,26 @@ func TestDescribeFailuresCarryTheirOperation(t *testing.T) {
 	var malformed *ezclassify.MalformedResponseError
 	if !errors.As(err, &malformed) || malformed.Op != "describe context" || malformed.Member != "/scheme" {
 		t.Fatalf("Describe on a description without a scheme = %T(%v), want a *MalformedResponseError at /scheme", err, err)
+	}
+}
+
+func TestUnreadMarksPreserveEvaluationStateAndFixIdentity(t *testing.T) {
+	const response = `{"results":[],"unmarked":[],"unread":[
+ {"text":"A","span":{"start":0,"end":1},"inner":"A","leading":true,"errors":[],"proposedFixes":[]},
+ {"text":"B","span":{"start":2,"end":3},"inner":"B","leading":false,"errors":[{"id":"e1","kind":"unmatched-token","message":"Unread token"}],
+ "proposedFixes":[{"rendered":"H","resolves":["e1"],"message":"Choose H","keeps":[],"adds":[],"removes":[]}]},
+ {"text":"C","span":{"start":4,"end":5},"inner":"C","leading":false,"proposedFixes":[]}],
+ "limits":{"status":"resource-limit","regionsFound":3}}`
+	srv, _ := ctxServer(t, "1.0.0", map[string]string{"/scheme/scan": response})
+	scan, err := ezclassify.Connect(srv.URL, "ctx", "1.0.0").Scheme.Scan(context.Background(), ezclassify.ContextSchemeScanRequest{Text: "A B C"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	marks := scan.Result.Unread
+	if len(marks) != 3 || marks[0].Errors == nil || len(*marks[0].Errors) != 0 || marks[2].Errors != nil || len(marks[2].ProposedFixes) != 0 {
+		t.Fatalf("evaluation states = %+v", marks)
+	}
+	if marks[1].Errors == nil || len(*marks[1].Errors) != 1 || len(marks[1].ProposedFixes) != 1 || len(marks[1].ProposedFixes[0].Resolves) != 1 || marks[1].ProposedFixes[0].Resolves[0] != (*marks[1].Errors)[0].ID {
+		t.Fatalf("fix attribution = %+v", marks[1])
 	}
 }

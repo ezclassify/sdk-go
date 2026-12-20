@@ -52,7 +52,14 @@ func TestCanonicalCodegenViewPreservesNullableShapes(t *testing.T) {
 	if field(target, "anyOf") != nil {
 		t.Fatal("target retained unsupported nullable anyOf")
 	}
-	scopes := at(t, schemas, "SchemeScopesResponse")
+	for _, field := range []struct{ component, key, name string }{
+		{"GuideSelection", "ruleIds", "RuleIDs"}, {"Health", "abiVersion", "ABIVersion"}, {"Health", "openapiVersion", "OpenAPIVersion"},
+	} {
+		if got := at(t, schemas, field.component, "properties", field.key, "x-go-name").Value; got != field.name {
+			t.Errorf("%s.%s name %s, want %s", field.component, field.key, got, field.name)
+		}
+	}
+	scopes := at(t, schemas, "SchemeScopes")
 	if at(t, scopes, "type").Value != "array" || field(scopes, "nullable") != nil {
 		t.Fatal("scopes must stay a plain array that a response never answers with null")
 	}
@@ -61,7 +68,7 @@ func TestCanonicalCodegenViewPreservesNullableShapes(t *testing.T) {
 		t.Fatal("nullable scalar lost its string type or null arm")
 	}
 	other := at(t, schemas, "CrosswalkForbidMatch")
-	if field(other, "anyOf") == nil {
+	if field(other, "oneOf") == nil || field(other, "discriminator") == nil {
 		t.Fatal("ordinary non-null union was changed")
 	}
 }

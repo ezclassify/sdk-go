@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +27,7 @@ func TestEngineSpecVersion(t *testing.T) {
 	}
 }
 
-func newHealthServer(t *testing.T, engineVersion, sha, tag string) *httptest.Server {
+func newHealthServer(t *testing.T, engineVersion string) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/health" {
@@ -37,8 +38,6 @@ func newHealthServer(t *testing.T, engineVersion, sha, tag string) *httptest.Ser
 		payload := map[string]string{
 			"status":         "ok",
 			"engineVersion":  engineVersion,
-			"engineSha":      sha,
-			"gitTag":         tag,
 			"openapiVersion": engineVersion,
 			"abiVersion":     "v1",
 		}
@@ -47,7 +46,7 @@ func newHealthServer(t *testing.T, engineVersion, sha, tag string) *httptest.Ser
 }
 
 func TestPingReturnsEngineVersion(t *testing.T) {
-	srv := newHealthServer(t, "1.0.0", "deadbeef", "v1.0.0")
+	srv := newHealthServer(t, "1.0.0")
 	defer srv.Close()
 
 	c := ezclassify.New(srv.URL)
@@ -58,11 +57,8 @@ func TestPingReturnsEngineVersion(t *testing.T) {
 	if result.EngineVersion != "1.0.0" {
 		t.Errorf("EngineVersion = %q, want 1.0.0", result.EngineVersion)
 	}
-	if result.EngineSHA != "deadbeef" {
-		t.Errorf("EngineSHA = %q, want deadbeef", result.EngineSHA)
-	}
-	if result.GitTag != "v1.0.0" {
-		t.Errorf("GitTag = %q, want v1.0.0", result.GitTag)
+	if result.OpenAPIVersion != "1.0.0" || result.ABIVersion != "v1" || result.Status != "ok" {
+		t.Fatalf("health = %+v", result)
 	}
 }
 
@@ -73,7 +69,7 @@ func TestPingReturnsEngineVersion(t *testing.T) {
 func TestPingNoWarnOnMatchingVersions(t *testing.T) {
 	c := ezclassify.New("http://localhost:9999")
 	matching := c.EngineSpecVersion()
-	srv := newHealthServer(t, matching, "", "")
+	srv := newHealthServer(t, matching)
 	defer srv.Close()
 
 	var logged bytes.Buffer
@@ -94,5 +90,34 @@ func TestPingErrorOnUnreachableServer(t *testing.T) {
 	_, err := c.Ping(context.Background())
 	if err == nil {
 		t.Fatal("expected error pinging unreachable server, got nil")
+	}
+}
+
+func TestRequestIDOnSuccessAndRefusal(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/v1/health" {
+			w.Header().Set("X-Request-Id", "health-1")
+			_, _ = w.Write([]byte(`{"status":"ok","abiVersion":"v1","engineVersion":"1.0.0","openapiVersion":"1.0.0"}`))
+			return
+		}
+		w.Header().Set("X-Request-Id", "deny-2")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"code":"MISSING_COMPONENT","message":"The Context does not hold an access policy."}`))
+	}))
+	defer srv.Close()
+	var ids []string
+	client := ezclassify.New(srv.URL, ezclassify.WithRequestIDListener(func(_ context.Context, id string) { ids = append(ids, id) }))
+	if _, err := client.Ping(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	cx := ezclassify.ConnectWith(client, "example", "1.0.0")
+	_, err := cx.Access.DescribeRequirements(context.Background(), ezclassify.ContextAccessDescribeRequirementsRequest{Marking: new("H")})
+	var refusal *ezclassify.APIError
+	if !errors.As(err, &refusal) || refusal.RequestID != "deny-2" || refusal.Response == nil || refusal.Response.Code != "MISSING_COMPONENT" {
+		t.Fatalf("error = %+v", err)
+	}
+	if len(ids) != 2 || ids[0] != "health-1" || ids[1] != "deny-2" {
+		t.Fatalf("request ids = %v", ids)
 	}
 }
