@@ -41,14 +41,14 @@ const latestVersion = "latest"
 // Reach operations through the Scheme, Guide, Access, Document, and Crosswalk groups:
 //
 //	cx := ezclassify.Connect("http://localhost:3000", "my-ctx", "1.0")
-//	res, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "MARKING"})
+//	res, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("MARKING")})
 //
 // Scheme addresses the Context's primary scheme. A Context that holds more
 // than one scheme, such as the source and target of a crosswalk, reaches each
 // other scheme by its key through Schemes:
 //
 //	other := cx.Schemes.Get("other-key")
-//	res, err = other.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "MARKING"})
+//	res, err = other.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("MARKING")})
 //
 // An EzClassifyContext is safe for concurrent use.
 //
@@ -84,17 +84,17 @@ type EzClassifyContext struct {
 
 	// Scheme groups marking-scheme operations for the bound context's primary
 	// scheme.
-	Scheme *CtxScheme
+	Scheme *ContextScheme
 	// Schemes gets the view of any scheme the bound context holds, by its key.
-	Schemes *CtxSchemes
+	Schemes *ContextSchemes
 	// Guide groups guide operations for the bound context.
-	Guide *CtxGuide
+	Guide *ContextGuide
 	// Access groups access-control operations for the bound context.
-	Access *CtxAccess
+	Access *ContextAccess
 	// Document groups document-level operations for the bound context.
-	Document *CtxDocument
+	Document *ContextDocument
 	// Crosswalk groups crosswalk operations for the bound context.
-	Crosswalk *CtxCrosswalk
+	Crosswalk *ContextCrosswalk
 }
 
 // Connect returns an [EzClassifyContext] bound to contextID at the given version.
@@ -141,12 +141,12 @@ func ConnectWith(client *Client, contextID, version string) *EzClassifyContext {
 		cx.segment = latestVersion
 		cx.editors = []api.RequestEditorFn{omitVersionSegment(contextID)}
 	}
-	cx.Scheme = &CtxScheme{cx: cx}
-	cx.Schemes = &CtxSchemes{cx: cx}
-	cx.Guide = &CtxGuide{cx}
-	cx.Access = &CtxAccess{cx}
-	cx.Document = &CtxDocument{cx}
-	cx.Crosswalk = &CtxCrosswalk{cx}
+	cx.Scheme = &ContextScheme{cx: cx}
+	cx.Schemes = &ContextSchemes{cx: cx}
+	cx.Guide = &ContextGuide{cx}
+	cx.Access = &ContextAccess{cx}
+	cx.Document = &ContextDocument{cx}
+	cx.Crosswalk = &ContextCrosswalk{cx}
 	return cx
 }
 
@@ -331,24 +331,17 @@ func heldGeneration(m *compositionMove) uint64  { return m.held }
 //	    // how long it asks you to wait
 //	}
 //
-// Some answers come back as a typed error that wraps the APIError: a 400 with
-// code INVALID_INPUT as [InvalidInputError], a 404 with code guide_not_found
-// as [GuideNotFoundError], a 413 as [WorkLimitError] or [BodyLimitError] by
-// its code, a 503 as [UnavailableError], and a 504 as [ServerTimeoutError].
-//
-// A 404 the server attributes to the context binding is reported as
-// [ContextNotFoundError], which wraps an APIError. An unmatched-route 404, a
-// scheme_not_found answer or a describeConcept concept_not_found refusal stays
-// a plain APIError. An errors.As check for
-// *APIError matches every non-2xx response either way. A 2xx that breaks the
-// response contract is a [MalformedResponseError]. Transport failures, and an
-// error body the client could not decode, are returned as-is.
+// Use errors.As for a classified refusal such as [InvalidInputError],
+// [WorkLimitError], [ContextNotFoundError] or [GuideNotFoundError]. A
+// success that breaks the contract returns [MalformedResponseError].
 type APIError struct {
 	// Op names the SDK operation that failed, e.g. "scheme.process" or
 	// "resolve context".
 	Op string
 	// StatusCode is the HTTP status the rest-api returned.
 	StatusCode int
+	// RequestID is the X-Request-Id response header when supplied.
+	RequestID string
 	// Body is the raw response body, normally the rest-api's JSON error
 	// payload.
 	Body []byte
@@ -374,15 +367,8 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("ezclassify: %s: rest-api returned %d: %s", e.Op, e.StatusCode, e.Body)
 }
 
-// ContextNotFoundError is returned by context operations when the rest-api
-// reports a 404, unless it identifies an unmatched route, a scheme or guide the
-// Context does not hold, or a describeConcept concept_not_found refusal. A
-// missing guide is a [GuideNotFoundError]; the others stay plain [APIError]
-// values.
-// The named Context otherwise does not exist or is not visible to the caller.
-// Use errors.As to distinguish this from other non-2xx failures. It wraps the
-// underlying [APIError], so a single errors.As check for *APIError also matches
-// the not-found case.
+// ContextNotFoundError reports a Context that is missing or hidden from the caller.
+// Use errors.As to inspect the underlying [APIError].
 type ContextNotFoundError struct {
 	// ContextID is the identifier that was not found.
 	ContextID string
@@ -391,32 +377,24 @@ type ContextNotFoundError struct {
 	APIError *APIError
 }
 
-// InvalidInputError reports a request the input rules refuse. The Go client
-// refuses some before sending them: a request that names neither or both of
-// its alternative sources, or text that cannot be serialized without changing
-// its meaning. Then APIError is nil and Detail is a stable classifier such as
-// "invalid-unicode" or "input-or-assertions". The server refuses the rest with
-// 400 and code INVALID_INPUT. Then APIError carries that response and Detail
-// is the server's detail, which names the field at fault, such as
-// "outputFormat: nope", or is empty. A refusal the client makes never echoes
-// the rejected value. InvalidInputError is distinct from
-// [MalformedResponseError], which reports a bad answer from the server.
+// InvalidInputError reports INVALID_INPUT. Local checks reject malformed
+// Unicode and conflicting sources before sending a request. In those cases
+// APIError is nil and Detail identifies the reason.
 type InvalidInputError struct {
 	// Op names the SDK operation whose input was refused.
 	Op string
-	// Detail classifies the invalid input without echoing it.
-	Detail string
-	// APIError carries the server's 400 when the server refused the input, and
-	// is nil when the client refused it before sending.
+	// Detail identifies the reason and location, when supplied.
+	Detail *ErrorDetail
+	// APIError carries the server's 400, or nil for a client-side refusal.
 	APIError *APIError
 }
 
-// Error returns a content-free description of the invalid input.
+// Error describes the refusal without including the submitted content.
 func (e *InvalidInputError) Error() string {
-	if e.Detail == "" {
-		return fmt.Sprintf("ezclassify: %s: invalid input", e.Op)
+	if e.Detail != nil && e.Detail.Reason != nil {
+		return fmt.Sprintf("ezclassify: %s: invalid input: %s", e.Op, *e.Detail.Reason)
 	}
-	return fmt.Sprintf("ezclassify: %s: invalid input: %s", e.Op, e.Detail)
+	return fmt.Sprintf("ezclassify: %s: invalid input", e.Op)
 }
 
 // Unwrap returns the server's [APIError], or nil when the client refused the
@@ -455,47 +433,10 @@ func (cx *EzClassifyContext) ctxError(op string, status int, header http.Header,
 		return &MalformedResponseError{Op: op, StatusCode: status}
 	}
 	apiErr := newAPIError(op, status, header, body)
-	if status == http.StatusNotFound && !isRouteNotFound(apiErr) && !isSchemeNotFound(apiErr) && !isGuideNotFound(apiErr) && !isConceptNotFound(apiErr) {
+	if status == http.StatusNotFound && (refusesCallerIdentity(status, body) || missingResource(apiErr, "context")) {
 		return &ContextNotFoundError{ContextID: cx.id, APIError: apiErr}
 	}
 	return classifyAPIError(apiErr)
-}
-
-// routeNotFoundCode is the wire contract's classifier for a 404 that reached
-// routing and matched no route, as opposed to a route that resolved and found
-// no resource.
-const routeNotFoundCode = "route_not_found"
-
-// isRouteNotFound reports whether a 404 came from routing rather than from the
-// context binding. The contract says to branch on the error code and never on
-// the message, so a 404 with no code stays classified as a missing context.
-func isRouteNotFound(apiErr *APIError) bool {
-	if apiErr == nil || apiErr.Response == nil || apiErr.Response.Code == nil {
-		return false
-	}
-	return *apiErr.Response.Code == routeNotFoundCode
-}
-
-// schemeNotFoundCode is the wire contract's classifier for a 404 answering a
-// scheme selector the Context does not hold. The Context itself exists.
-const schemeNotFoundCode = "scheme_not_found"
-
-// isSchemeNotFound reports whether a 404 names a scheme the Context does not
-// hold, so a host that re-resolves a missing Context does not act on it.
-func isSchemeNotFound(apiErr *APIError) bool {
-	return apiErr != nil && apiErr.Response != nil && apiErr.Response.Code != nil && *apiErr.Response.Code == schemeNotFoundCode
-}
-
-// isGuideNotFound reports whether a 404 names a guide id the Context does not
-// hold. The Context itself exists, so it is a [GuideNotFoundError].
-func isGuideNotFound(apiErr *APIError) bool {
-	return apiErr != nil && apiErr.Response != nil && apiErr.Response.Code != nil && *apiErr.Response.Code == guideNotFoundCode
-}
-
-// isConceptNotFound uses the server's structured resource classifier. A
-// credential or missing Context still carries its original binding error.
-func isConceptNotFound(apiErr *APIError) bool {
-	return apiErr != nil && apiErr.Op == "scheme.describeConcept" && apiErr.Response != nil && apiErr.Response.Error == "concept_not_found"
 }
 
 // callResult is the slice of a generated *...HTTP response that the context
@@ -546,21 +487,15 @@ func doObserving[T any](cx *EzClassifyContext, ctx context.Context, op string, c
 	return r.val, move, nil
 }
 
-// denialErrorCode is the error member of the runtime's constant denial-shaped
-// 404. It is the answer to a credential that may not see the Context, and it
-// carries nothing else, unlike a 404 that names a missing resource.
-const denialErrorCode = "not_found"
-
-// refusesCallerIdentity reports whether a failed response says the credential
-// behind it is not the caller the held entries were computed for: an HTTP 401,
-// or the denial-shaped 404 whose whole body is {"error":"not_found"}.
+// refusesCallerIdentity recognizes the constant denial and authenticated
+// requests whose credentials have expired. Missing resources name their kind.
 func refusesCallerIdentity(status int, body []byte) bool {
 	switch status {
 	case http.StatusUnauthorized:
 		return true
 	case http.StatusNotFound:
 		var fields map[string]any
-		return json.Unmarshal(body, &fields) == nil && len(fields) == 1 && fields["error"] == denialErrorCode
+		return json.Unmarshal(body, &fields) == nil && len(fields) == 2 && fields["code"] == "NOT_FOUND" && fields["message"] == "Not found."
 	}
 	return false
 }
@@ -613,7 +548,7 @@ func cachedDo[T any](cx *EzClassifyContext, ctx context.Context, op string, body
 
 // cachedSchemeDo is [cachedDo] for an operation of a scheme view, filed under
 // the view's scheme.
-func cachedSchemeDo[T any](s *CtxScheme, ctx context.Context, op string, body any, call func(context.Context) (callResult[T], error)) (*T, error) {
+func cachedSchemeDo[T any](s *ContextScheme, ctx context.Context, op string, body any, call func(context.Context) (callResult[T], error)) (*T, error) {
 	return cachedDoAccepting(s.cx, ctx, op, s.cacheScope(), body, acceptEveryAnswer, call)
 }
 
@@ -676,7 +611,7 @@ func unpinnedTTL(op string) time.Duration {
 // and a read any time later cost no request, until an answer names a different
 // resolved composition. The read goes to the concrete version
 // [EzClassifyContext.resourceVersion] names, never to "latest".
-func heldSchemeRead[T any](s *CtxScheme, ctx context.Context, op string, call func(wireCtx context.Context, version string) (*http.Response, *T, int, []byte, error)) (*T, error) {
+func heldSchemeRead[T any](s *ContextScheme, ctx context.Context, op string, call func(wireCtx context.Context, version string) (*http.Response, *T, int, []byte, error)) (*T, error) {
 	cx := s.cx
 	value, err := cx.held.load(ctx, op+s.cacheScope(), 0, true, func(shared context.Context) (any, filing, error) {
 		version, err := cx.resourceVersion(shared)
@@ -707,18 +642,19 @@ func heldSchemeRead[T any](s *CtxScheme, ctx context.Context, op string, call fu
 // the call instead of returning positions that do not line up.
 func rejectInvalidText(op, text string) error {
 	if !utf8.ValidString(text) {
-		return &InvalidInputError{Op: op, Detail: "invalid-unicode"}
+		reason, field := "invalid-unicode", "/text"
+		return &InvalidInputError{Op: op, Detail: &ErrorDetail{Reason: &reason, Field: &field}}
 	}
 	return nil
 }
 
-// CtxSchemes is the collection of schemes an [EzClassifyContext] holds. Reach
+// ContextSchemes is the collection of schemes an [EzClassifyContext] holds. Reach
 // it through [EzClassifyContext.Schemes].
-type CtxSchemes struct {
+type ContextSchemes struct {
 	cx *EzClassifyContext
 
 	mu    sync.Mutex
-	views map[string]*CtxScheme
+	views map[string]*ContextScheme
 }
 
 // Get returns the view of the scheme this Context holds under key, the value
@@ -730,7 +666,7 @@ type CtxSchemes struct {
 //
 // The server is the authority on which keys exist and resolves the key on each
 // call. A key the Context does not hold is answered 404 and returned as an
-// [APIError] with code scheme_not_found, not a [ContextNotFoundError]; the call
+// [APIError] with code NOT_FOUND and resource kind scheme, not a [ContextNotFoundError]; the call
 // never falls back to the primary scheme.
 //
 // The same key always returns the same view. A view shares the handle's
@@ -740,7 +676,7 @@ type CtxSchemes struct {
 //
 // A blank key is a programmer error, so Get panics rather than deferring the
 // failure into the first operation.
-func (s *CtxSchemes) Get(key string) *CtxScheme {
+func (s *ContextSchemes) Get(key string) *ContextScheme {
 	if strings.TrimSpace(key) == "" {
 		panic("ezclassify: scheme key must not be blank")
 	}
@@ -750,17 +686,17 @@ func (s *CtxSchemes) Get(key string) *CtxScheme {
 		return view
 	}
 	if s.views == nil {
-		s.views = make(map[string]*CtxScheme)
+		s.views = make(map[string]*ContextScheme)
 	}
-	view := &CtxScheme{cx: s.cx, key: &key}
+	view := &ContextScheme{cx: s.cx, key: &key}
 	s.views[key] = view
 	return view
 }
 
-// CtxScheme groups marking-scheme operations bound to one scheme of an
+// ContextScheme groups marking-scheme operations bound to one scheme of an
 // [EzClassifyContext]: the primary scheme for [EzClassifyContext.Scheme], or
-// the scheme a key names for [CtxSchemes.Get].
-type CtxScheme struct {
+// the scheme a key names for [ContextSchemes.Get].
+type ContextScheme struct {
 	cx *EzClassifyContext
 	// key names the scheme this view addresses; nil is the primary, and sends
 	// no scheme query parameter.
@@ -770,7 +706,7 @@ type CtxScheme struct {
 // cacheScope is the part of a cache key that names the scheme this view
 // addresses. The scheme key is quoted so no key can run into the request body
 // that follows it in the cache key.
-func (s *CtxScheme) cacheScope() string {
+func (s *ContextScheme) cacheScope() string {
 	if s.key == nil {
 		return ""
 	}
@@ -780,7 +716,7 @@ func (s *CtxScheme) cacheScope() string {
 // Summary returns high-level metadata for this view's scheme: id,
 // version, name, description, presentation configuration, default render
 // format, and scope label.
-func (s *CtxScheme) Summary(ctx context.Context) (*SchemeSummary, error) {
+func (s *ContextScheme) Summary(ctx context.Context) (*SchemeSummary, error) {
 	return heldSchemeRead(s, ctx, "scheme.summary", func(wireCtx context.Context, version string) (*http.Response, *SchemeSummary, int, []byte, error) {
 		r, err := s.cx.client.wire.CtxSchemeSummaryWithResponse(wireCtx, s.cx.id, version, &api.CtxSchemeSummaryParams{Scheme: s.key})
 		if err != nil {
@@ -791,7 +727,7 @@ func (s *CtxScheme) Summary(ctx context.Context) (*SchemeSummary, error) {
 }
 
 // Categories returns the categories declared by this view's scheme.
-func (s *CtxScheme) Categories(ctx context.Context) (*[]CategoryView, error) {
+func (s *ContextScheme) Categories(ctx context.Context) (*[]CategoryView, error) {
 	return heldSchemeRead(s, ctx, "scheme.categories", func(wireCtx context.Context, version string) (*http.Response, *[]CategoryView, int, []byte, error) {
 		r, err := s.cx.client.wire.CtxSchemeCategoriesWithResponse(wireCtx, s.cx.id, version, &api.CtxSchemeCategoriesParams{Scheme: s.key})
 		if err != nil {
@@ -802,7 +738,7 @@ func (s *CtxScheme) Categories(ctx context.Context) (*[]CategoryView, error) {
 }
 
 // Concepts returns the concepts declared by this view's scheme.
-func (s *CtxScheme) Concepts(ctx context.Context) (*[]ConceptView, error) {
+func (s *ContextScheme) Concepts(ctx context.Context) (*[]ConceptView, error) {
 	return heldSchemeRead(s, ctx, "scheme.concepts", func(wireCtx context.Context, version string) (*http.Response, *[]ConceptView, int, []byte, error) {
 		r, err := s.cx.client.wire.CtxSchemeConceptsWithResponse(wireCtx, s.cx.id, version, &api.CtxSchemeConceptsParams{Scheme: s.key})
 		if err != nil {
@@ -813,7 +749,7 @@ func (s *CtxScheme) Concepts(ctx context.Context) (*[]ConceptView, error) {
 }
 
 // Formats returns the render formats this view's scheme supports.
-func (s *CtxScheme) Formats(ctx context.Context) (*[]FormatView, error) {
+func (s *ContextScheme) Formats(ctx context.Context) (*[]FormatView, error) {
 	return heldSchemeRead(s, ctx, "scheme.formats", func(wireCtx context.Context, version string) (*http.Response, *[]FormatView, int, []byte, error) {
 		r, err := s.cx.client.wire.CtxSchemeFormatsWithResponse(wireCtx, s.cx.id, version, &api.CtxSchemeFormatsParams{Scheme: s.key})
 		if err != nil {
@@ -824,10 +760,10 @@ func (s *CtxScheme) Formats(ctx context.Context) (*[]FormatView, error) {
 }
 
 // LabelPresets lists the label presets declared by this view's scheme, the
-// scheme [CtxScheme.ApplyPreset] expands them in. The list is empty
+// scheme [ContextScheme.ApplyPreset] expands them in. The list is empty
 // when the scheme declares none. The preset marking strings stay server-side,
 // so ApplyPreset is the way to order one.
-func (s *CtxScheme) LabelPresets(ctx context.Context) (*[]LabelPresetView, error) {
+func (s *ContextScheme) LabelPresets(ctx context.Context) (*[]LabelPresetView, error) {
 	return heldSchemeRead(s, ctx, "scheme.labelPresets", func(wireCtx context.Context, version string) (*http.Response, *[]LabelPresetView, int, []byte, error) {
 		r, err := s.cx.client.wire.CtxSchemeLabelPresetsWithResponse(wireCtx, s.cx.id, version, &api.CtxSchemeLabelPresetsParams{Scheme: s.key})
 		if err != nil {
@@ -838,7 +774,7 @@ func (s *CtxScheme) LabelPresets(ctx context.Context) (*[]LabelPresetView, error
 }
 
 // Scopes returns the scopes declared by this view's scheme.
-func (s *CtxScheme) Scopes(ctx context.Context) (*[]SchemeScope, error) {
+func (s *ContextScheme) Scopes(ctx context.Context) (*[]SchemeScope, error) {
 	return heldSchemeRead(s, ctx, "scheme.scopes", func(wireCtx context.Context, version string) (*http.Response, *[]SchemeScope, int, []byte, error) {
 		r, err := s.cx.client.wire.CtxSchemeScopesWithResponse(wireCtx, s.cx.id, version, &api.CtxSchemeScopesParams{Scheme: s.key})
 		if err != nil {
@@ -849,10 +785,10 @@ func (s *CtxScheme) Scopes(ctx context.Context) (*[]SchemeScope, error) {
 }
 
 // ApplyPreset expands the named label preset in this view's scheme and returns
-// what [CtxScheme.Validate] answers for the marking it produces, in the format
+// what [ContextScheme.Validate] answers for the marking it produces, in the format
 // the request's OutputFormat names or the scheme's default. A preset id the
 // scheme does not declare answers 404.
-func (s *CtxScheme) ApplyPreset(ctx context.Context, req ApplyPresetRequest) (*ContextSchemeValidateResult, error) {
+func (s *ContextScheme) ApplyPreset(ctx context.Context, req ContextSchemeApplyPresetRequest) (*ContextSchemeValidateResult, error) {
 	return cachedSchemeDo(s, ctx, "scheme.applyPreset", req, func(wireCtx context.Context) (callResult[ContextSchemeValidateResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeApplyPresetWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeApplyPresetParams{Scheme: s.key}, req, s.cx.editors...)
 
@@ -863,14 +799,15 @@ func (s *CtxScheme) ApplyPreset(ctx context.Context, req ApplyPresetRequest) (*C
 	})
 }
 
-// Process is the author's call: it settles what was typed in Input together
+// Process settles what the author typed in Marking together
 // with the facts already chosen in Assertions, and answers everything
-// [CtxScheme.Validate] answers plus what an author needs to correct and finish
+// [ContextScheme.Validate] answers plus what an author needs to correct and finish
 // the marking: the corrections to the text, the proven fix paths, a render for
 // each output named in Outputs, and picker options for each category named in
 // SuggestFor. Renders is empty unless Outputs names something, and
-// SuggestionsFor is nil unless SuggestFor does.
-func (s *CtxScheme) Process(ctx context.Context, req CtxSchemeProcessRequest) (*ContextSchemeProcessResult, error) {
+// SuggestionsFor is nil unless SuggestFor does. Each proposed fix names the
+// error IDs it clears in Resolves. The marking may still have other errors.
+func (s *ContextScheme) Process(ctx context.Context, req ContextSchemeProcessRequest) (*ContextSchemeProcessResult, error) {
 	return cachedSchemeDo(s, ctx, "scheme.process", req, func(wireCtx context.Context) (callResult[ContextSchemeProcessResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeProcessWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeProcessParams{Scheme: s.key}, req, s.cx.editors...)
 
@@ -883,13 +820,14 @@ func (s *CtxScheme) Process(ctx context.Context, req CtxSchemeProcessRequest) (*
 
 // Validate is the reader's call: it answers the facts a marking states once
 // settled, whether they stand (Valid), whether it was right as written
-// (InputWasValid), and the one rendering. Send the marking as text in Input or
+// (InputWasValid), and the one rendering. Send the marking as text in Marking or
 // as stated facts in Assertions, exactly one of the two. Neither or both, or
 // InputFormat alongside facts, is refused before transport with an
-// [InvalidInputError]. Context, Surface and Parts say what the marking is
-// judged as.
-func (s *CtxScheme) Validate(ctx context.Context, req CtxSchemeValidateRequest) (*ContextSchemeValidateResult, error) {
-	if err := exclusiveInputError("scheme.validate", req.Input != nil, req.Assertions != nil, req.InputFormat); err != nil {
+// [InvalidInputError]. Role identifies the marking as a whole or part.
+// Scope limits the judgment to one scheme scope. Omit Scope to judge the
+// complete marking. Document supplies the rest of the document.
+func (s *ContextScheme) Validate(ctx context.Context, req ContextSchemeValidateRequest) (*ContextSchemeValidateResult, error) {
+	if err := exclusiveInputError("scheme.validate", req.Marking != nil, req.Assertions != nil, req.InputFormat); err != nil {
 		return nil, err
 	}
 	return cachedSchemeDo(s, ctx, "scheme.validate", req, func(wireCtx context.Context) (callResult[ContextSchemeValidateResult], error) {
@@ -904,10 +842,10 @@ func (s *CtxScheme) Validate(ctx context.Context, req CtxSchemeValidateRequest) 
 
 // Explain returns the step-by-step trace of how the engine settles a marking:
 // what it read, the repairs and inferences it applied, and the errors left. It
-// takes what [CtxScheme.Process] takes apart from the outputs and categories
+// takes what [ContextScheme.Process] takes apart from the outputs and categories
 // that only add to a process result. Explain and Process keep separate cache
 // entries even for the same request.
-func (s *CtxScheme) Explain(ctx context.Context, req CtxSchemeExplainRequest) (*ContextSchemeExplainResult, error) {
+func (s *ContextScheme) Explain(ctx context.Context, req ContextSchemeExplainRequest) (*ContextSchemeExplainResult, error) {
 	return cachedSchemeDo(s, ctx, "scheme.explain", req, func(wireCtx context.Context) (callResult[ContextSchemeExplainResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeExplainWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeExplainParams{Scheme: s.key}, req, s.cx.editors...)
 
@@ -918,15 +856,15 @@ func (s *CtxScheme) Explain(ctx context.Context, req CtxSchemeExplainRequest) (*
 	})
 }
 
-// Suggest returns the concepts a picker may offer for text or stated facts,
-// exactly one of Input and Assertions. An empty pointed-to string or slice is
+// Suggest returns concept and preset choices for text or stated facts,
+// exactly one of Marking and Assertions. An empty pointed-to string or slice is
 // present input; nil is absent. InputFormat cannot accompany facts. A request
 // that breaks either rule is refused before transport with an
 // [InvalidInputError]. It says nothing about the marking itself; ask
-// [CtxScheme.Validate] or [CtxScheme.Process] for that, or name the categories
+// [ContextScheme.Validate] or [ContextScheme.Process] for that, or name the categories
 // in a process request's SuggestFor to get both in one call.
-func (s *CtxScheme) Suggest(ctx context.Context, req CtxSchemeSuggestRequest) (*ContextSchemeSuggestResult, error) {
-	if err := exclusiveInputError("scheme.suggest", req.Input != nil, req.Assertions != nil, req.InputFormat); err != nil {
+func (s *ContextScheme) Suggest(ctx context.Context, req ContextSchemeSuggestRequest) (*ContextSchemeSuggestResult, error) {
+	if err := exclusiveInputError("scheme.suggest", req.Marking != nil, req.Assertions != nil, req.InputFormat); err != nil {
 		return nil, err
 	}
 	return cachedSchemeDo(s, ctx, "scheme.suggest", req, func(wireCtx context.Context) (callResult[ContextSchemeSuggestResult], error) {
@@ -945,8 +883,8 @@ func (s *CtxScheme) Suggest(ctx context.Context, req CtxSchemeSuggestRequest) (*
 // selection. A request naming no category is answered by an empty map. An
 // answer that leaves out a requested category is returned to the caller but
 // not cached, so the next call asks the server again.
-func (s *CtxScheme) SuggestForCategories(ctx context.Context, req CtxSchemeSuggestForCategoriesRequest) (*ContextSchemeSuggestForCategoriesResult, error) {
-	return cachedDoAccepting(s.cx, ctx, "scheme.suggestForCategories", s.cacheScope(), req, answersEveryCategory(req.CategoryIds), func(wireCtx context.Context) (callResult[ContextSchemeSuggestForCategoriesResult], error) {
+func (s *ContextScheme) SuggestForCategories(ctx context.Context, req ContextSchemeSuggestForCategoriesRequest) (*ContextSchemeSuggestForCategoriesResult, error) {
+	return cachedDoAccepting(s.cx, ctx, "scheme.suggestForCategories", s.cacheScope(), req, answersEveryCategory(req.CategoryIDs), func(wireCtx context.Context) (callResult[ContextSchemeSuggestForCategoriesResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeSuggestForCategoriesWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeSuggestForCategoriesParams{Scheme: s.key}, req, s.cx.editors...)
 
 		if err != nil {
@@ -957,13 +895,13 @@ func (s *CtxScheme) SuggestForCategories(ctx context.Context, req CtxSchemeSugge
 }
 
 // Aggregate combines multiple markings into a single rolled-up marking. Send
-// the markings as text in Inputs or as assertion sets in AssertionSets,
+// the markings as text in Markings or as assertion sets in AssertionSets,
 // exactly one of the two; InputFormat applies to text only. A request that
 // breaks either rule is refused before transport with an [InvalidInputError].
 // Like a process result, the aggregate result carries the collected notices
 // for the marking it produced.
-func (s *CtxScheme) Aggregate(ctx context.Context, req CtxSchemeAggregateRequest) (*ContextSchemeAggregateResult, error) {
-	if err := exclusiveInputError("scheme.aggregate", req.Inputs != nil, req.AssertionSets != nil, req.InputFormat); err != nil {
+func (s *ContextScheme) Aggregate(ctx context.Context, req ContextSchemeAggregateRequest) (*ContextSchemeAggregateResult, error) {
+	if err := exclusiveInputError("scheme.aggregate", req.Markings != nil, req.AssertionSets != nil, req.InputFormat); err != nil {
 		return nil, err
 	}
 	return cachedSchemeDo(s, ctx, "scheme.aggregate", req, func(wireCtx context.Context) (callResult[ContextSchemeAggregateResult], error) {
@@ -977,14 +915,13 @@ func (s *CtxScheme) Aggregate(ctx context.Context, req CtxSchemeAggregateRequest
 }
 
 // Scan finds markings embedded in free text. Each match carries what
-// [CtxScheme.Validate] answers for that marking, read in the role it was found
+// [ContextScheme.Validate] answers for that marking, read in the role it was found
 // in. Set req.Document to the markings the document carries outside Text, such
 // as a whole held in another field; the result's Unmarked spans then reflect
-// the whole document's requirement. Text must be valid UTF-8; Scan returns an
-// [InvalidInputError] otherwise,
-// because encoding an invalid byte would shift the returned positions away from
-// the caller's own text.
-func (s *CtxScheme) Scan(ctx context.Context, req CtxSchemeScanRequest) (*ContextSchemeScanResult, error) {
+// the whole document's requirement. Scan returns an [InvalidInputError] for
+// invalid UTF-8. [UTF8Slice] extracts a span from the text as supplied.
+// A nil Errors pointer on an unread mark means it was never evaluated.
+func (s *ContextScheme) Scan(ctx context.Context, req ContextSchemeScanRequest) (*ContextSchemeScanResult, error) {
 	if err := rejectInvalidText("scheme.scan", req.Text); err != nil {
 		return nil, err
 	}
@@ -999,7 +936,7 @@ func (s *CtxScheme) Scan(ctx context.Context, req CtxSchemeScanRequest) (*Contex
 }
 
 // Render turns assertions into a marking string.
-func (s *CtxScheme) Render(ctx context.Context, req CtxSchemeRenderRequest) (*ContextSchemeRenderResult, error) {
+func (s *ContextScheme) Render(ctx context.Context, req ContextSchemeRenderRequest) (*ContextSchemeRenderResult, error) {
 	return cachedSchemeDo(s, ctx, "scheme.render", req, func(wireCtx context.Context) (callResult[ContextSchemeRenderResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeRenderWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeRenderParams{Scheme: s.key}, req, s.cx.editors...)
 
@@ -1010,8 +947,8 @@ func (s *CtxScheme) Render(ctx context.Context, req CtxSchemeRenderRequest) (*Co
 	})
 }
 
-// CheckCoverage reports whether a set of child markings is covered by a parent.
-func (s *CtxScheme) CheckCoverage(ctx context.Context, req CtxSchemeCheckCoverageRequest) (*ContextSchemeCoverageResult, error) {
+// CheckCoverage reports whether the whole marking covers every part.
+func (s *ContextScheme) CheckCoverage(ctx context.Context, req ContextSchemeCheckCoverageRequest) (*ContextSchemeCoverageResult, error) {
 	return do(s.cx, ctx, "scheme.checkCoverage", func(wireCtx context.Context) (callResult[ContextSchemeCoverageResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeCheckCoverageWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeCheckCoverageParams{Scheme: s.key}, req, s.cx.editors...)
 
@@ -1025,7 +962,7 @@ func (s *CtxScheme) CheckCoverage(ctx context.Context, req CtxSchemeCheckCoverag
 // DescribeConcept returns a concept's definition, guidance, and applicable
 // rules. view optionally selects the concept property used for the display
 // name; pass nil for the default.
-func (s *CtxScheme) DescribeConcept(ctx context.Context, conceptID, categoryID string, view *string) (*ContextSchemeConceptDescriptionResult, error) {
+func (s *ContextScheme) DescribeConcept(ctx context.Context, conceptID, categoryID string, view *string) (*ContextSchemeConceptDescriptionResult, error) {
 	return cachedSchemeDo(s, ctx, "scheme.describeConcept", map[string]any{"conceptId": conceptID, "categoryId": categoryID, "view": view}, func(wireCtx context.Context) (callResult[ContextSchemeConceptDescriptionResult], error) {
 		params := &api.CtxSchemeDescribeConceptParams{
 			ConceptID:  conceptID,
@@ -1042,7 +979,7 @@ func (s *CtxScheme) DescribeConcept(ctx context.Context, conceptID, categoryID s
 }
 
 // Diff compares two marking strings.
-func (s *CtxScheme) Diff(ctx context.Context, req CtxSchemeDiffRequest) (*ContextSchemeDiffResult, error) {
+func (s *ContextScheme) Diff(ctx context.Context, req ContextSchemeDiffRequest) (*ContextSchemeDiffResult, error) {
 	return cachedSchemeDo(s, ctx, "scheme.diff", req, func(wireCtx context.Context) (callResult[ContextSchemeDiffResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeDiffWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeDiffParams{Scheme: s.key}, req, s.cx.editors...)
 
@@ -1058,7 +995,7 @@ func (s *CtxScheme) Diff(ctx context.Context, req CtxSchemeDiffRequest) (*Contex
 // that describes a marking already carries the same list on its Notices field,
 // so reading the notices for a marking this context processed takes no second
 // call.
-func (s *CtxScheme) Notices(ctx context.Context, req CtxSchemeNoticesRequest) (*ContextSchemeNoticesResult, error) {
+func (s *ContextScheme) Notices(ctx context.Context, req ContextSchemeNoticesRequest) (*ContextSchemeNoticesResult, error) {
 	return do(s.cx, ctx, "scheme.notices", func(wireCtx context.Context) (callResult[ContextSchemeNoticesResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeNoticesWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeNoticesParams{Scheme: s.key}, req, s.cx.editors...)
 
@@ -1071,7 +1008,7 @@ func (s *CtxScheme) Notices(ctx context.Context, req CtxSchemeNoticesRequest) (*
 
 // View returns a render-ready structural view of this view's scheme. The
 // answer goes through the response cache.
-func (s *CtxScheme) View(ctx context.Context) (*ContextSchemeViewResult, error) {
+func (s *ContextScheme) View(ctx context.Context) (*ContextSchemeViewResult, error) {
 	return cachedSchemeDo(s, ctx, "scheme.view", nil, func(wireCtx context.Context) (callResult[ContextSchemeViewResult], error) {
 		r, err := s.cx.client.wire.CtxSchemeViewWithResponse(wireCtx, s.cx.id, s.cx.segment, &api.CtxSchemeViewParams{Scheme: s.key}, s.cx.editors...)
 
@@ -1082,15 +1019,15 @@ func (s *CtxScheme) View(ctx context.Context) (*ContextSchemeViewResult, error) 
 	})
 }
 
-// CtxGuide groups guide operations bound to an [EzClassifyContext].
-type CtxGuide struct{ cx *EzClassifyContext }
+// ContextGuide groups guide operations bound to an [EzClassifyContext].
+type ContextGuide struct{ cx *EzClassifyContext }
 
 // Scan finds guide rule matches in free text, in one guide when GuideID names
 // it. A GuideID the Context does not hold, a blank one included, is answered
 // with a [GuideNotFoundError]. Text must be valid UTF-8; Scan returns an
 // [InvalidInputError] otherwise, because encoding an invalid byte would shift
 // the returned positions away from the caller's own text.
-func (g *CtxGuide) Scan(ctx context.Context, req CtxGuideScanRequest) (*ContextGuideScanResult, error) {
+func (g *ContextGuide) Scan(ctx context.Context, req ContextGuideScanRequest) (*ContextGuideScanResult, error) {
 	if err := rejectInvalidText("guide.scan", req.Text); err != nil {
 		return nil, err
 	}
@@ -1103,13 +1040,9 @@ func (g *CtxGuide) Scan(ctx context.Context, req CtxGuideScanRequest) (*ContextG
 	})
 }
 
-// Evaluate evaluates selected guide rules in one of two forms: GuideID with
-// SelectedRuleIds evaluates that one guide, and Selections rolls up rules
-// selected from several guides. Each selection names the guide that holds its
-// rule, so two guides that use the same rule id hold two rules. The server
-// refuses a request that is not exactly one of the two forms, and answers a
-// guide id the Context does not hold with a [GuideNotFoundError].
-func (g *CtxGuide) Evaluate(ctx context.Context, req CtxGuideEvaluateRequest) (*ContextGuideEvaluationResult, error) {
+// Evaluate combines selections grouped by guide. An empty group names its
+// guide without selecting any rules. An unknown guide returns [GuideNotFoundError].
+func (g *ContextGuide) Evaluate(ctx context.Context, req ContextGuideEvaluateRequest) (*ContextGuideEvaluationResult, error) {
 	return do(g.cx, ctx, "guide.evaluate", func(wireCtx context.Context) (callResult[ContextGuideEvaluationResult], error) {
 		r, err := g.cx.client.wire.CtxGuideEvaluateWithResponse(wireCtx, g.cx.id, g.cx.segment, nil, req, g.cx.editors...)
 		if err != nil {
@@ -1122,9 +1055,8 @@ func (g *CtxGuide) Evaluate(ctx context.Context, req CtxGuideEvaluateRequest) (*
 // View returns a render-ready structural view of a guide. guideID names the
 // guide when the Context holds more than one; pass nil to use the first guide.
 // The id is sent as given. One the Context does not hold, a blank one
-// included, is answered with a [GuideNotFoundError] and never by another
-// guide. The answer goes through the response cache like [CtxScheme.View].
-func (g *CtxGuide) View(ctx context.Context, guideID *string) (*ContextGuideViewResult, error) {
+// included, is answered with a [GuideNotFoundError]. The answer goes through the response cache like [ContextScheme.View].
+func (g *ContextGuide) View(ctx context.Context, guideID *string) (*ContextGuideViewResult, error) {
 	return cachedDo(g.cx, ctx, "guide.view", guideViewQuery(guideID), func(wireCtx context.Context) (callResult[ContextGuideViewResult], error) {
 		r, err := g.cx.client.wire.CtxGuideViewWithResponse(wireCtx, g.cx.id, g.cx.segment, &api.CtxGuideViewParams{GuideID: guideID}, g.cx.editors...)
 		if err != nil {
@@ -1143,12 +1075,12 @@ func guideViewQuery(guideID *string) map[string]string {
 	return map[string]string{"guideId": *guideID}
 }
 
-// CtxAccess groups access-control operations bound to an [EzClassifyContext].
-type CtxAccess struct{ cx *EzClassifyContext }
+// ContextAccess groups access-control operations bound to an [EzClassifyContext].
+type ContextAccess struct{ cx *EzClassifyContext }
 
 // Check evaluates whether a subject may access tagged data. The request carries
 // payload only, with no schemeID; the context selects the access policy.
-func (a *CtxAccess) Check(ctx context.Context, req CtxAccessCheckRequest) (*ContextAccessDecisionResult, error) {
+func (a *ContextAccess) Check(ctx context.Context, req ContextAccessCheckRequest) (*ContextAccessDecisionResult, error) {
 	call := func(wireCtx context.Context) (callResult[ContextAccessDecisionResult], error) {
 		r, err := a.cx.client.wire.CtxAccessCheckWithResponse(wireCtx, a.cx.id, a.cx.segment, nil, req, a.cx.editors...)
 		if err != nil {
@@ -1160,7 +1092,7 @@ func (a *CtxAccess) Check(ctx context.Context, req CtxAccessCheckRequest) (*Cont
 }
 
 // DescribeRequirements summarizes the access requirements for a marking.
-func (a *CtxAccess) DescribeRequirements(ctx context.Context, req CtxAccessDescribeRequirementsRequest) (*ContextAccessRequirementsResult, error) {
+func (a *ContextAccess) DescribeRequirements(ctx context.Context, req ContextAccessDescribeRequirementsRequest) (*ContextAccessRequirementsResult, error) {
 	return do(a.cx, ctx, "access.describeRequirements", func(wireCtx context.Context) (callResult[ContextAccessRequirementsResult], error) {
 		r, err := a.cx.client.wire.CtxAccessDescribeRequirementsWithResponse(wireCtx, a.cx.id, a.cx.segment, nil, req, a.cx.editors...)
 		if err != nil {
@@ -1170,34 +1102,33 @@ func (a *CtxAccess) DescribeRequirements(ctx context.Context, req CtxAccessDescr
 	})
 }
 
-// Rules describes every rule in the context's access policy: the
-// human-readable predicate, the user-attribute paths, and the data categories
-// each rule depends on.
-func (a *CtxAccess) Rules(ctx context.Context) (*AccessRulesResponse, error) {
-	return cachedDo(a.cx, ctx, "access.rules", nil, func(wireCtx context.Context) (callResult[AccessRulesResponse], error) {
+// Rules lists each access requirement, when it applies and the subject
+// attributes it needs.
+func (a *ContextAccess) Rules(ctx context.Context) (*AccessRules, error) {
+	return cachedDo(a.cx, ctx, "access.rules", nil, func(wireCtx context.Context) (callResult[AccessRules], error) {
 		r, err := a.cx.client.wire.CtxAccessRulesWithResponse(wireCtx, a.cx.id, a.cx.segment, nil, a.cx.editors...)
 		if err != nil {
-			return callResult[AccessRulesResponse]{}, err
+			return callResult[AccessRules]{}, err
 		}
-		return callResult[AccessRulesResponse]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
+		return callResult[AccessRules]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
 	})
 }
 
-// CtxCrosswalk groups crosswalk operations bound to an [EzClassifyContext].
-type CtxCrosswalk struct{ cx *EzClassifyContext }
+// ContextCrosswalk groups crosswalk operations bound to an [EzClassifyContext].
+type ContextCrosswalk struct{ cx *EzClassifyContext }
 
 // Describe lists every crosswalk the Context holds, in declaration order: its
 // source and target as the scheme selectors the Context description lists,
 // and the mappings and selections a translation applies. The list is empty
 // when the Context declares none. The answer goes through the response cache
-// like [CtxAccess.Rules].
-func (c *CtxCrosswalk) Describe(ctx context.Context) (*CrosswalkInventory, error) {
-	return cachedDo(c.cx, ctx, "crosswalk.describe", nil, func(wireCtx context.Context) (callResult[CrosswalkInventory], error) {
+// like [ContextAccess.Rules].
+func (c *ContextCrosswalk) Describe(ctx context.Context) (*CrosswalkDescription, error) {
+	return cachedDo(c.cx, ctx, "crosswalk.describe", nil, func(wireCtx context.Context) (callResult[CrosswalkDescription], error) {
 		r, err := c.cx.client.wire.CtxCrosswalkDescribeWithResponse(wireCtx, c.cx.id, c.cx.segment, nil, c.cx.editors...)
 		if err != nil {
-			return callResult[CrosswalkInventory]{}, err
+			return callResult[CrosswalkDescription]{}, err
 		}
-		return callResult[CrosswalkInventory]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
+		return callResult[CrosswalkDescription]{r.JSON200, r.HTTPResponse, r.StatusCode(), r.Body}, nil
 	})
 }
 
@@ -1207,12 +1138,10 @@ func (c *CtxCrosswalk) Describe(ctx context.Context) (*CrosswalkInventory, error
 // rendered marking or its structured assertions; neither or both is refused
 // before transport with an [InvalidInputError].
 //
-// On a completed translation, read each outcome's Disposition with
-// AsCrosswalkDisposition, which decodes every value without an error. Beyond
-// the decisions a mapping makes, it can be "unmapped", or "not-selected" for a
-// candidate that lost a selection. A "not-selected" outcome is not an "omit",
-// which is a reviewed decision to drop the assertion.
-func (c *CtxCrosswalk) Translate(ctx context.Context, req CtxCrosswalkTranslateRequest) (*ContextCrosswalkTranslationResult, error) {
+// Result.ValueByDiscriminator returns either a completed translation or a
+// prohibition. A completed translation reports a losing candidate as
+// "not-selected" and a deliberate omission as "omit".
+func (c *ContextCrosswalk) Translate(ctx context.Context, req ContextCrosswalkTranslateRequest) (*ContextCrosswalkTranslationResult, error) {
 	if err := exclusiveInputError("crosswalk.translate", req.Marking != nil, req.Assertions != nil, nil); err != nil {
 		return nil, err
 	}
@@ -1225,12 +1154,12 @@ func (c *CtxCrosswalk) Translate(ctx context.Context, req CtxCrosswalkTranslateR
 	})
 }
 
-// CtxDocument groups document-level operations bound to an [EzClassifyContext].
-type CtxDocument struct{ cx *EzClassifyContext }
+// ContextDocument groups document-level operations bound to an [EzClassifyContext].
+type ContextDocument struct{ cx *EzClassifyContext }
 
 // Audit runs a full document audit: whole-marking adequacy, per-part coverage,
 // and unmarked-content detection.
-func (d *CtxDocument) Audit(ctx context.Context, req CtxDocumentAuditRequest) (*ContextDocumentAuditResult, error) {
+func (d *ContextDocument) Audit(ctx context.Context, req ContextDocumentAuditRequest) (*ContextDocumentAuditResult, error) {
 	if err := rejectInvalidText("document.audit", req.Text); err != nil {
 		return nil, err
 	}
@@ -1257,11 +1186,8 @@ func (d *CtxDocument) Audit(ctx context.Context, req CtxDocumentAuditRequest) (*
 // has left, it is unknown whether the runtime recorded the decision; ask again
 // only when you want a second record. A decision on a finding the document does
 // not hold is refused as an [InvalidInputError] with detail "unknown-finding".
-// The runtime judges the Actor, the DocumentDate and the determination's
-// Reason, and refuses them as an [InvalidInputError] with detail
-// "invalid-actor", "invalid-document-date" or "invalid-reason". The call ends
-// with ctx and the client's request timeout.
-func (d *CtxDocument) Decide(ctx context.Context, req CtxDocumentDecisionRequest) (*ContextDocumentDecisionResult, error) {
+// The call ends with ctx and the client's request timeout.
+func (d *ContextDocument) Decide(ctx context.Context, req ContextDocumentDecisionRequest) (*ContextDocumentDecisionResult, error) {
 	if err := rejectInvalidText("document.decide", req.Text); err != nil {
 		return nil, err
 	}

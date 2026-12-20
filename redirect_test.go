@@ -65,7 +65,7 @@ func TestASuppliedClientKeepsItsRedirectPolicy(t *testing.T) {
 		hits.Add(1)
 		if r.URL.Path == "/elsewhere" {
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"error":"final"}`))
+			_, _ = w.Write([]byte(`{"message":"final"}`))
 			return
 		}
 		http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)

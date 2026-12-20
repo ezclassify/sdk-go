@@ -18,7 +18,7 @@
 //	cx := ezclassify.Connect("http://localhost:3000", "capco-demo", "1.0.0")
 //	input := "SECRET//NOFORN"
 //	resp, err := cx.Scheme.Validate(ctx,
-//	    ezclassify.CtxSchemeValidateRequest{Input: &input})
+//	    ezclassify.ContextSchemeValidateRequest{Marking: &input})
 //	if err != nil { log.Fatal(err) }
 //	fmt.Println(resp.Result.Rendered, resp.Result.Valid) // => SECRET//NOFORN true
 //
@@ -43,7 +43,7 @@
 //
 //	cx := ezclassify.ConnectWith(client, "my-ctx", "")
 //	resp, err := cx.Scheme.Process(ctx,
-//	    ezclassify.CtxSchemeProcessRequest{Input: "MARKING"})
+//	    ezclassify.ContextSchemeProcessRequest{Marking: new("MARKING")})
 //
 // The version the server chose is reported by
 // [EzClassifyContext.ResolvedVersion], read from the
@@ -51,26 +51,26 @@
 //
 // # Reading and writing markings
 //
-// [CtxScheme.Validate] is the reader's call: code that displays a marking,
+// [ContextScheme.Validate] is the reader's call: code that displays a marking,
 // gates on it, stores it, or hands its facts to an access check sends the text
-// or the stated facts and gets a [ValidateResult]. [CtxScheme.Process] is the
+// or the stated facts and gets a [ValidateResult]. [ContextScheme.Process] is the
 // author's call: it answers everything validate does, settled the same way, plus
 // the corrections, proven fix paths, the renders named in Outputs, and the
 // picker options named in SuggestFor, as a [ProcessResult]. Valid says whether a
 // marking stands once settled and InputWasValid whether it was right as
-// written; both mean the same on every result. [CtxScheme.Explain] returns the
+// written; both mean the same on every result. [ContextScheme.Explain] returns the
 // trace of how the server settled a marking.
 //
 // # Scheme views
 //
-// [CtxScheme.Categories], [CtxScheme.Concepts] and [CtxScheme.Formats] return
+// [ContextScheme.Categories], [ContextScheme.Concepts] and [ContextScheme.Formats] return
 // [CategoryView], [ConceptView] and [FormatView] values, the same views a
-// local engine's scheme view carries. [CtxScheme.LabelPresets] lists the
-// scheme's [LabelPresetView] entries, and [CtxScheme.ApplyPreset] expands one
+// local engine's scheme view carries. [ContextScheme.LabelPresets] lists the
+// scheme's [LabelPresetView] entries, and [ContextScheme.ApplyPreset] expands one
 // into a marking written in the request's OutputFormat.
 //
 // [EzClassifyContext.Scheme] addresses the Context's primary scheme.
-// [CtxSchemes.Get] on [EzClassifyContext.Schemes] returns the same operations
+// [ContextSchemes.Get] on [EzClassifyContext.Schemes] returns the same operations
 // for another scheme the Context holds, named by the key [ContextDescription]
 // lists for it, and sends that key on every call.
 //
@@ -79,14 +79,14 @@
 // Every result that describes a marking carries the notices the scheme attaches
 // to its concepts. [ValidateResult], [ProcessResult] and [AggregateResult] have
 // a Notices field, and each scan match reaches the same list through its
-// validate result:
+// Validation field:
 //
 //	for _, n := range resp.Result.Notices {
 //	    fmt.Println(n.ConceptName, n.Text, n.Required)
 //	}
 //
 // The field is always present and is empty when the marking carries none.
-// [CtxScheme.Notices] collects the same list for assertions the caller
+// [ContextScheme.Notices] collects the same list for assertions the caller
 // assembled some other way; a marking this SDK already processed does not need
 // it.
 //
@@ -95,10 +95,9 @@
 // The composed-context layer ([EzClassifyContext] operation groups and
 // [EzClassifyContext.Resolve]) returns typed errors for non-2xx responses. Every
 // HTTP failure is an [APIError] carrying the operation name, the status code,
-// and the raw response body. A 404 is reported as [ContextNotFoundError] unless
-// the server identifies an unmatched route, a missing scheme, guide or concept.
-// A missing guide is a [GuideNotFoundError]; the other resource errors remain
-// plain APIError values. ContextNotFoundError wraps the APIError.
+// the request ID and the raw response body. A 404 for a missing or hidden
+// Context returns [ContextNotFoundError]. A missing guide returns
+// [GuideNotFoundError]. Both wrap the underlying APIError.
 // A 400 with code INVALID_INPUT is an [InvalidInputError], a 413 a
 // [WorkLimitError] or [BodyLimitError] by its code, a 503 an
 // [UnavailableError], and a 504 a [ServerTimeoutError]; each wraps the

@@ -15,7 +15,7 @@ import (
 
 const decideRoute = "/v1/ctx/records/1.0.0/document/decision"
 
-var decideRequest = ezclassify.CtxDocumentDecisionRequest{
+var decideRequest = ezclassify.ContextDocumentDecisionRequest{
 	Text:         "OPEN\nThis paragraph is sensitive.",
 	DocumentDate: ptr("2026-12-05"),
 	Actor:        ezclassify.GuideActor{ID: "reviewer-1", Name: "A. Reviewer"},
@@ -142,7 +142,7 @@ func TestDecideRefusesTextThatCannotBeSerialized(t *testing.T) {
 	request.Text = string([]byte{0xff})
 	_, err := ezclassify.Connect(srv.URL, "records", "1.0.0").Document.Decide(context.Background(), request)
 	var invalid *ezclassify.InvalidInputError
-	if !errors.As(err, &invalid) || invalid.Detail != "invalid-unicode" {
+	if !errors.As(err, &invalid) || invalid.Detail == nil || invalid.Detail.Reason == nil || *invalid.Detail.Reason != "invalid-unicode" {
 		t.Fatalf("error = %v, want InvalidInputError with detail invalid-unicode", err)
 	}
 	if sent := received(); len(sent) != 0 {
@@ -153,14 +153,14 @@ func TestDecideRefusesTextThatCannotBeSerialized(t *testing.T) {
 func TestDecideSendsInputsAsGivenAndSurfacesTheRuntimesRefusal(t *testing.T) {
 	for _, detail := range []string{"invalid-actor", "invalid-document-date", "invalid-reason"} {
 		t.Run(detail, func(t *testing.T) {
-			srv, received := decideServerStatus(t, http.StatusBadRequest, map[string]any{"code": "INVALID_INPUT", "detail": detail, "error": "invalid_input"})
+			srv, received := decideServerStatus(t, http.StatusBadRequest, map[string]any{"code": "INVALID_INPUT", "detail": map[string]any{"reason": detail}, "message": "Invalid input."})
 			request := decideRequest
 			request.Actor = ezclassify.GuideActor{ID: "  ", Name: "A.\nReviewer"}
 			request.DocumentDate = ptr("12/05/2026")
 			request.Determination.Reason = ptr("")
 			_, err := ezclassify.Connect(srv.URL, "records", "1.0.0").Document.Decide(context.Background(), request)
 			var invalid *ezclassify.InvalidInputError
-			if !errors.As(err, &invalid) || invalid.Detail != detail {
+			if !errors.As(err, &invalid) || invalid.Detail == nil || invalid.Detail.Reason == nil || *invalid.Detail.Reason != detail {
 				t.Fatalf("error = %v, want InvalidInputError with detail %s", err, detail)
 			}
 			sent := received()

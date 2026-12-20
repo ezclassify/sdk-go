@@ -31,8 +31,8 @@ func TestBuildPlanBodySchemeOperationUsesContext(t *testing.T) {
 	if path != contextRouteBase("no-such-fixture", "", "")+"/scheme/process" {
 		t.Errorf("path = %q, want Context scheme route", path)
 	}
-	if body["input"] != "HELLO" {
-		t.Errorf("input = %v, want HELLO", body["input"])
+	if body["marking"] != "HELLO" {
+		t.Errorf("marking = %v, want HELLO", body["marking"])
 	}
 }
 
@@ -45,17 +45,17 @@ func TestBuildPlanBodySchemeOperationUsesContext(t *testing.T) {
 func TestBuildPlanBodyWireNamesPerRoute(t *testing.T) {
 	dir := t.TempDir()
 	assertions := []interface{}{map[string]interface{}{"conceptId": "c", "categoryId": "k"}}
-	opts := map[string]interface{}{"outputFormat": "full", "surface": "part"}
+	opts := map[string]interface{}{"outputFormat": "full", "scope": "part"}
 	cases := []struct {
 		method string
 		args   []interface{}
 		want   map[string]string
 	}{
-		{"process", []interface{}{assertions, opts}, map[string]string{"outputFormat": "full", "surface": "part"}},
-		{"aggregateAssertions", []interface{}{[]interface{}{assertions}, opts}, map[string]string{"outputFormat": "full", "surface": "part"}},
-		{"render", []interface{}{assertions, "full"}, map[string]string{"format": "full"}},
-		{"process", []interface{}{"CONF/PARTNERS", map[string]interface{}{"inputFormat": "full_line_2019"}}, map[string]string{"input": "CONF/PARTNERS", "inputFormat": "full_line_2019"}},
-		{"validate", []interface{}{"CONF", map[string]interface{}{"inputFormat": "sensitivity/short"}}, map[string]string{"input": "CONF", "inputFormat": "sensitivity/short"}},
+		{"process", []interface{}{assertions, opts}, map[string]string{"outputFormat": "full", "scope": "part"}},
+		{"aggregateAssertions", []interface{}{[]interface{}{assertions}, opts}, map[string]string{"outputFormat": "full", "scope": "part"}},
+		{"render", []interface{}{assertions, "full"}, map[string]string{"outputFormat": "full"}},
+		{"process", []interface{}{"CONF/PARTNERS", map[string]interface{}{"inputFormat": "full_line_2019"}}, map[string]string{"marking": "CONF/PARTNERS", "inputFormat": "full_line_2019"}},
+		{"validate", []interface{}{"CONF", map[string]interface{}{"inputFormat": "sensitivity/short"}}, map[string]string{"marking": "CONF", "inputFormat": "sensitivity/short"}},
 	}
 	for _, c := range cases {
 		_, body, err := buildPlanBody(c.method, c.args, "no-such-fixture", "", "", dir)
@@ -79,7 +79,6 @@ func TestBuildPlanBodyWireNamesPerRoute(t *testing.T) {
 		case "process":
 			if facts, ok := c.args[0].([]interface{}); ok {
 				want["assertions"] = facts
-				want["input"] = ""
 			}
 		}
 		if !reflect.DeepEqual(body, want) {
@@ -138,15 +137,15 @@ func TestBuildPlanBodyCheckAccessShortArgs(t *testing.T) {
 func TestBuildPlanBodyGuideEvaluate(t *testing.T) {
 	dir := t.TempDir()
 	writeFixture(t, dir, "ref-guide", `{"scheme":{"id":"s-1"},"guide":{"id":"g-1"}}`)
-	path, body, err := buildPlanBody("evaluateGuide", nil, "ref-guide", "", "", dir)
+	path, body, err := buildPlanBody("evaluateGuide", []any{[]any{}}, "ref-guide", "", "", dir)
 	if err != nil {
 		t.Fatalf("evaluateGuide: err=%v", err)
 	}
 	if !strings.HasSuffix(path, "/guide/evaluate") {
 		t.Errorf("path = %q, want a /guide/evaluate route", path)
 	}
-	if body["guideId"] != "g-1" {
-		t.Errorf("guideId = %v, want g-1", body["guideId"])
+	if !reflect.DeepEqual(body["selections"], []any{map[string]any{"guideId": "g-1", "ruleIds": []string{}}}) {
+		t.Errorf("guideId = %v, want g-1", body["selections"])
 	}
 }
 
@@ -158,9 +157,6 @@ func TestBuildPlanBodyFactsKeepTheirWireInput(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%d-facts", method, len(facts)), func(t *testing.T) {
 				_, body, err := buildPlanBody(method, []interface{}{facts}, "ref", "", "", t.TempDir())
 				want := map[string]interface{}{"assertions": facts}
-				if method == "process" {
-					want["input"] = ""
-				}
 				if err != nil || !reflect.DeepEqual(body, want) {
 					t.Fatalf("body=%#v err=%v, want %#v", body, err, want)
 				}
@@ -172,14 +168,14 @@ func TestBuildPlanBodyFactsKeepTheirWireInput(t *testing.T) {
 func TestBuildPlanBodyRetainsContextAndReadOutputOptions(t *testing.T) {
 	for _, method := range []string{"process", "validate", "aggregate"} {
 		t.Run(method, func(t *testing.T) {
-			context := map[string]interface{}{"role": "part", "partOf": map[string]interface{}{"rendered": "LOW", "assertions": []interface{}{}}}
-			options := map[string]interface{}{"context": context, "inputFormat": "short", "outputFormat": "full", "surface": "part"}
+			document := map[string]interface{}{"whole": map[string]interface{}{"marking": "LOW", "assertions": []interface{}{}}}
+			options := map[string]interface{}{"role": "part", "document": document, "inputFormat": "short", "outputFormat": "full", "scope": "part"}
 			var value interface{} = "LOW"
-			want := map[string]interface{}{"input": value, "context": context, "inputFormat": "short", "outputFormat": "full", "surface": "part"}
+			want := map[string]interface{}{"marking": value, "role": "part", "document": document, "inputFormat": "short", "outputFormat": "full", "scope": "part"}
 			if method == "aggregate" {
 				value = []interface{}{"LOW"}
-				delete(want, "input")
-				want["inputs"] = []string{"LOW"}
+				delete(want, "marking")
+				want["markings"] = []string{"LOW"}
 			}
 			_, body, err := buildPlanBody(method, []interface{}{value, options}, "ref", "", "", t.TempDir())
 			if err != nil || !reflect.DeepEqual(body, want) {
@@ -191,18 +187,18 @@ func TestBuildPlanBodyRetainsContextAndReadOutputOptions(t *testing.T) {
 
 func TestBuildPlanBodyProcessKeepsPartsChosenFactsAndEmptyOutputs(t *testing.T) {
 	facts := []interface{}{map[string]interface{}{"conceptId": "c", "categoryId": "k"}}
-	options := map[string]interface{}{"parts": []interface{}{"LOW"}, "assertions": facts, "outputs": []interface{}{}, "suggestFor": []interface{}{}}
+	options := map[string]interface{}{"document": map[string]any{"parts": []interface{}{"LOW"}}, "assertions": facts, "outputs": []interface{}{}, "suggestFor": []interface{}{}}
 	_, body, err := buildPlanBody("process", []interface{}{"HIGH", options}, "ref", "", "", t.TempDir())
-	want := map[string]interface{}{"input": "HIGH", "parts": options["parts"], "assertions": facts, "outputs": options["outputs"], "suggestFor": options["suggestFor"]}
+	want := map[string]interface{}{"marking": "HIGH", "document": options["document"], "assertions": facts, "outputs": options["outputs"], "suggestFor": options["suggestFor"]}
 	if err != nil || !reflect.DeepEqual(body, want) {
 		t.Fatalf("body=%#v err=%v, want %#v", body, err, want)
 	}
 }
 
 func TestBuildPlanBodySuggestPreservesExplicitFalseAndEmptyFilter(t *testing.T) {
-	options := map[string]interface{}{"filter": []interface{}{}, "includeGated": false, "surface": "part", "outputFormat": "full"}
+	options := map[string]interface{}{"filter": "", "includeGated": false, "scope": "part", "outputFormat": "full"}
 	_, body, err := buildPlanBody("suggest", []interface{}{"LOW", options}, "ref", "", "", t.TempDir())
-	want := map[string]interface{}{"input": "LOW", "filter": options["filter"], "includeGated": false, "surface": "part", "outputFormat": "full"}
+	want := map[string]interface{}{"marking": "LOW", "filter": options["filter"], "includeGated": false, "scope": "part", "outputFormat": "full"}
 	if err != nil || !reflect.DeepEqual(body, want) {
 		t.Fatalf("body=%#v err=%v, want %#v", body, err, want)
 	}
@@ -210,7 +206,7 @@ func TestBuildPlanBodySuggestPreservesExplicitFalseAndEmptyFilter(t *testing.T) 
 
 func TestBuildPlanBodyConflictingOperandRefuses(t *testing.T) {
 	for name, options := range map[string]map[string]interface{}{
-		"input": {"input": "another input"},
+		"marking": {"marking": "another input"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, _, err := buildPlanBody("process", []interface{}{"LOW", options}, "ref", "", "", t.TempDir())

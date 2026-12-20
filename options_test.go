@@ -23,7 +23,7 @@ func (h *headerRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"application/json"}},
-		Body:       io.NopCloser(strings.NewReader(`{"status":"ok","engineVersion":"1.0.0","engineSha":"sha","gitTag":"tag","openapiVersion":"1.0.0","abiVersion":"v1"}`)),
+		Body:       io.NopCloser(strings.NewReader(`{"status":"ok","engineVersion":"1.0.0","openapiVersion":"1.0.0","abiVersion":"v1"}`)),
 		Request:    req,
 	}, nil
 }
@@ -140,7 +140,7 @@ func TestOptionsApplyAgainstALiveServer(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","engineSha":"sha","gitTag":"tag","openapiVersion":"1.0.0","abiVersion":"v1"}`)
+		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","openapiVersion":"1.0.0","abiVersion":"v1"}`)
 	}))
 	t.Cleanup(srv.Close)
 

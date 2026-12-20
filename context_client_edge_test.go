@@ -30,7 +30,7 @@ func TestContextIDSpecialCharEncoding(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	cx := ezclassify.Connect(srv.URL, "tenant a/marking", "1.0.0")
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err != nil {
 		t.Fatalf("Process: %v", err)
 	}
 
@@ -48,7 +48,7 @@ func TestContextNotFoundError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"error":"context not found"}`)
+		_, _ = io.WriteString(w, `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`)
 	}))
 	t.Cleanup(srv.Close)
 
@@ -86,7 +86,7 @@ func TestResolvedVersionUpdatesFromEveryOp(t *testing.T) {
 
 	cx := ezclassify.Connect(srv.URL, "acme-marking", "latest")
 
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err != nil {
 		t.Fatalf("first Process: %v", err)
 	}
 	if got := cx.ResolvedVersion(); got != "1.0.0" {
@@ -94,7 +94,7 @@ func TestResolvedVersionUpdatesFromEveryOp(t *testing.T) {
 	}
 
 	// A different request, since an identical one is answered from the cache.
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "L"}); err != nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("L")}); err != nil {
 		t.Fatalf("second Process: %v", err)
 	}
 	if got := cx.ResolvedVersion(); got != "1.4.2" {
@@ -109,7 +109,7 @@ func TestResolvedVersionUpdatesFromEveryOp(t *testing.T) {
 func TestUndecodableSuccessIsAMalformedResponse(t *testing.T) {
 	calls := map[string]func(*ezclassify.Client) error{
 		"Scheme.Process": func(c *ezclassify.Client) error {
-			_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			_, err := ezclassify.ConnectWith(c, "ctx", "1.0.0").Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 			return err
 		},
 		"Describe": func(c *ezclassify.Client) error {
@@ -158,12 +158,12 @@ func TestRouteNotFoundIsNotAContextNotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"error":"Not found: /v1/unknown","code":"route_not_found"}`)
+		_, _ = io.WriteString(w, `{"message":"Not found: /v1/unknown","code":"NOT_FOUND","detail":{"resource":{"kind":"route","id":"/v1/unknown"}}}`)
 	}))
 	t.Cleanup(srv.Close)
 
 	cx := ezclassify.Connect(srv.URL, "present-context", "1.0.0")
-	_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	var notFound *ezclassify.ContextNotFoundError
 	if errors.As(err, &notFound) {
 		t.Fatalf("route 404 reported as a missing context: %v", err)
@@ -180,12 +180,12 @@ func TestResourceNotFoundStaysAContextNotFound(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"error":"Context not found: missing-context"}`)
+		_, _ = io.WriteString(w, `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`)
 	}))
 	t.Cleanup(srv.Close)
 
 	cx := ezclassify.Connect(srv.URL, "missing-context", "1.0.0")
-	_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	var notFound *ezclassify.ContextNotFoundError
 	if !errors.As(err, &notFound) || notFound.ContextID != "missing-context" {
 		t.Fatalf("error = %T(%v), want *ContextNotFoundError for missing-context", err, err)

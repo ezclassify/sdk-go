@@ -15,12 +15,12 @@ import (
 //
 //	docker run --rm -p 3000:8080 ghcr.io/ezclassify/developer-runtime
 
-func ExampleCtxScheme_Validate() {
+func ExampleContextScheme_Validate() {
 	ctx := context.Background()
 	cx := ezclassify.Connect("http://localhost:3000", "capco-demo", "1.0.0")
 
 	input := "SECRET//NOFORN"
-	read, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: &input})
+	read, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: &input})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func ExampleCtxScheme_Validate() {
 	// Prints: SECRET//NOFORN true
 }
 
-func ExampleCtxScheme_Aggregate() {
+func ExampleContextScheme_Aggregate() {
 	ctx := context.Background()
 	cx := ezclassify.Connect("http://localhost:3000", "capco-demo", "1.0.0")
 
@@ -37,7 +37,7 @@ func ExampleCtxScheme_Aggregate() {
 		"CONFIDENTIAL//REL TO USA, GBR",
 		"UNCLASSIFIED",
 	}
-	overall, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: &parts})
+	overall, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: &parts})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -45,12 +45,12 @@ func ExampleCtxScheme_Aggregate() {
 	// Prints: SECRET//REL TO USA, GBR
 }
 
-func ExampleCtxAccess_Check() {
+func ExampleContextAccess_Check() {
 	ctx := context.Background()
 	cx := ezclassify.Connect("http://localhost:3000", "capco-demo", "1.0.0")
 
 	marking := "SECRET//NOFORN"
-	dec, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{
+	dec, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
 		Marking:        &marking,
 		UserAttributes: map[string]interface{}{"clearance": "SECRET", "nationality": "GBR"},
 	})

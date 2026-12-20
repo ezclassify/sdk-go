@@ -17,8 +17,7 @@ import (
 // mapping for context operations. The mapping lives in ctxError
 // (context_client.go):
 //
-//   - 404 → *ContextNotFoundError with ContextID populated, unless the body
-//     classifies it as an unmatched route or a missing concept
+//   - 404 that hides the Context → *ContextNotFoundError with ContextID populated
 //   - any other non-2xx → *APIError, alone or wrapped in a typed error such
 //     as *UnavailableError for a 503, whose message includes the numeric
 //     status code and the raw response body bytes
@@ -49,12 +48,15 @@ func TestStatusToTypedErrorTable(t *testing.T) {
 	for _, tc := range cases {
 		tc := tc
 		t.Run(strconv.Itoa(tc.status), func(t *testing.T) {
-			bodyStr := fmt.Sprintf(`{"error":"simulated-%d"}`, tc.status)
+			bodyStr := fmt.Sprintf(`{"message":"simulated-%d"}`, tc.status)
+			if tc.status == 404 {
+				bodyStr = `{"code":"NOT_FOUND","message":"Not found."}`
+			}
 			srv := httptest.NewServer(stubStatus(tc.status, bodyStr))
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "ctx-id", "1.0.0")
 
-			_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 			if err == nil {
 				t.Fatalf("status %d: expected error, got nil", tc.status)
 			}
@@ -107,7 +109,10 @@ func TestResolveStatusMapping(t *testing.T) {
 	for _, tc := range cases {
 		tc := tc
 		t.Run(strconv.Itoa(tc.status), func(t *testing.T) {
-			bodyStr := fmt.Sprintf(`{"error":"resolve-body-%d"}`, tc.status)
+			bodyStr := fmt.Sprintf(`{"message":"resolve-body-%d"}`, tc.status)
+			if tc.status == 404 {
+				bodyStr = `{"code":"NOT_FOUND","message":"Not found."}`
+			}
 			srv := httptest.NewServer(stubStatus(tc.status, bodyStr))
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "resolve-ctx", "1.0.0")
@@ -147,23 +152,17 @@ func TestResolveStatusMapping(t *testing.T) {
 	}
 }
 
-// TestContextNotFoundForUnclassified404Bodies pins that a 404 response with
-// valid JSON produces *ContextNotFoundError for bodies that do not carry the
-// route_not_found or concept_not_found classifiers.
-//
-// Only valid-JSON bodies are tested here. A 404 with a non-JSON body returns
-// a JSON parse error from the generated response parser before ctxError is
-// reached. That case is covered separately in TestCtx404NonJsonBodyBehavior.
-func TestContextNotFoundForUnclassified404Bodies(t *testing.T) {
+// A 404 without the documented denial body or Context identity stays an API error.
+func TestUnclassifiedNotFoundIsAnAPIError(t *testing.T) {
 	bodies := []struct {
 		name string
 		body string
 	}{
-		{"standard_message", `{"error":"context not found"}`},
+
 		{"empty_object", `{}`},
-		{"unrelated_message", `{"error":"something completely different"}`},
+		{"unrelated_message", `{"message":"something completely different"}`},
 		{"null", `null`},
-		{"numeric_error", `{"error":"12345"}`},
+		{"numeric_error", `{"message":"12345"}`},
 	}
 	for _, tc := range bodies {
 		tc := tc
@@ -172,13 +171,14 @@ func TestContextNotFoundForUnclassified404Bodies(t *testing.T) {
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "cx", "1.0.0")
 
-			_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 			if err == nil {
 				t.Fatal("expected error, got nil")
 			}
 			var notFound *ezclassify.ContextNotFoundError
-			if !errors.As(err, &notFound) {
-				t.Fatalf("body=%q: got %T(%v), want *ContextNotFoundError", tc.body, err, err)
+			var refusal *ezclassify.APIError
+			if !errors.As(err, &refusal) || errors.As(err, &notFound) {
+				t.Fatalf("body=%q: got %T(%v), want an unclassified APIError", tc.body, err, err)
 			}
 		})
 	}
@@ -208,7 +208,7 @@ func TestCtx404NonJsonBodyBehavior(t *testing.T) {
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "cx", "1.0.0")
 
-			_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 			if err == nil {
 				t.Fatal("expected error, got nil")
 			}
@@ -232,7 +232,7 @@ func TestGenericErrorContainsStatusAndBody(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "acme", "1.0.0")
 
-	_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

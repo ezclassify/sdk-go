@@ -41,28 +41,28 @@ func TestCtxOpsNotFoundReturnsContextNotFoundError(t *testing.T) {
 		{
 			"Scheme.Process",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+				_, e := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 				return e
 			},
 		},
 		{
 			"Scheme.Diff",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Diff(context.Background(), ezclassify.CtxSchemeDiffRequest{A: "A", B: "B"})
+				_, e := cx.Scheme.Diff(context.Background(), ezclassify.ContextSchemeDiffRequest{A: "A", B: "B"})
 				return e
 			},
 		},
 		{
 			"Scheme.Notices",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Notices(context.Background(), ezclassify.CtxSchemeNoticesRequest{Assertions: []ezclassify.Assertion{}})
+				_, e := cx.Scheme.Notices(context.Background(), ezclassify.ContextSchemeNoticesRequest{Assertions: []ezclassify.Assertion{}})
 				return e
 			},
 		},
 		{
 			"Guide.Scan",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Guide.Scan(context.Background(), ezclassify.CtxGuideScanRequest{Text: "x"})
+				_, e := cx.Guide.Scan(context.Background(), ezclassify.ContextGuideScanRequest{Text: "x"})
 				return e
 			},
 		},
@@ -76,14 +76,14 @@ func TestCtxOpsNotFoundReturnsContextNotFoundError(t *testing.T) {
 		{
 			"Access.Check",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Access.Check(context.Background(), ezclassify.CtxAccessCheckRequest{})
+				_, e := cx.Access.Check(context.Background(), ezclassify.ContextAccessCheckRequest{})
 				return e
 			},
 		},
 		{
 			"Document.Audit",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Document.Audit(context.Background(), ezclassify.CtxDocumentAuditRequest{Text: "x"})
+				_, e := cx.Document.Audit(context.Background(), ezclassify.ContextDocumentAuditRequest{Text: "x"})
 				return e
 			},
 		},
@@ -91,7 +91,7 @@ func TestCtxOpsNotFoundReturnsContextNotFoundError(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := httptest.NewServer(stubStatus(http.StatusNotFound, `{"error":"context not found"}`))
+			srv := httptest.NewServer(stubStatus(http.StatusNotFound, `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`))
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "missing-ctx", "1.0.0")
 
@@ -121,12 +121,12 @@ func TestCtxOpsNon2xxNonNotFoundReturnsAPIError(t *testing.T) {
 	}
 	for _, status := range statuses {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {
-			body := fmt.Sprintf(`{"error":"server returned %d"}`, status)
+			body := fmt.Sprintf(`{"message":"server returned %d"}`, status)
 			srv := httptest.NewServer(stubStatus(status, body))
 			t.Cleanup(srv.Close)
 
 			cx := ezclassify.Connect(srv.URL, "some-ctx", "1.0.0")
-			_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+			_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 			if err == nil {
 				t.Fatalf("expected error for status %d, got nil", status)
 			}
@@ -149,11 +149,11 @@ func TestCtxOpsNon2xxNonNotFoundReturnsAPIError(t *testing.T) {
 }
 
 func TestRenderFullPreservationRefusalReturnsTypedAPIError(t *testing.T) {
-	srv := httptest.NewServer(stubStatus(http.StatusBadRequest, `{"error":"render would lose facts","code":"RENDER_NOT_PRESERVING","detail":"omitted authority AUTH-X=A&B"}`))
+	srv := httptest.NewServer(stubStatus(http.StatusBadRequest, `{"code":"INVALID_INPUT","message":"The selected output cannot preserve the whole assertion state."}`))
 	t.Cleanup(srv.Close)
 
 	cx := ezclassify.Connect(srv.URL, "ctx", "1.0.0")
-	_, err := cx.Scheme.Render(context.Background(), ezclassify.CtxSchemeRenderRequest{
+	_, err := cx.Scheme.Render(context.Background(), ezclassify.ContextSchemeRenderRequest{
 		Assertions:   []ezclassify.Assertion{{ConceptID: "AUTH-X", CategoryID: "authority", Value: ptr("A&B")}},
 		Preservation: ptr(ezclassify.RenderPreservationFull),
 	})
@@ -161,11 +161,12 @@ func TestRenderFullPreservationRefusalReturnsTypedAPIError(t *testing.T) {
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("error = %T(%v), want *APIError", err, err)
 	}
-	if apiErr.Response == nil || apiErr.Response.Code == nil || *apiErr.Response.Code != "RENDER_NOT_PRESERVING" {
+	if apiErr.Response == nil || apiErr.Response.Code != "INVALID_INPUT" {
 		t.Fatalf("API error response = %+v, want typed preservation refusal", apiErr.Response)
 	}
-	if !strings.Contains(string(apiErr.Body), `AUTH-X=A&B`) {
-		t.Fatalf("API error body lost refusal detail: %s", apiErr.Body)
+	var invalid *ezclassify.InvalidInputError
+	if !errors.As(err, &invalid) || invalid.APIError != apiErr || apiErr.Response.Message != "The selected output cannot preserve the whole assertion state." {
+		t.Fatalf("typed preservation refusal = %T(%v)", err, err)
 	}
 }
 
@@ -173,7 +174,7 @@ func TestRenderFullPreservationRefusalReturnsTypedAPIError(t *testing.T) {
 // server errors that are not 404. The 404 case is covered by
 // TestContextNotFoundError; this covers the non-typed path.
 func TestResolveNon2xxNonNotFoundReturnsGenericError(t *testing.T) {
-	srv := httptest.NewServer(stubStatus(http.StatusInternalServerError, `{"error":"internal"}`))
+	srv := httptest.NewServer(stubStatus(http.StatusInternalServerError, `{"message":"internal"}`))
 	t.Cleanup(srv.Close)
 
 	cx := ezclassify.Connect(srv.URL, "some-ctx", "1.0.0")
@@ -208,7 +209,7 @@ func TestCtxSchemeProcessUnexpectedShapeIsMalformedResponse(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	cx := ezclassify.Connect(srv.URL, "ctx", "1.0.0")
-	result, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	result, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	var malformed *ezclassify.MalformedResponseError
 	if !errors.As(err, &malformed) {
 		t.Fatalf("Process error = %T(%v), want *MalformedResponseError", err, err)
@@ -253,52 +254,52 @@ func TestCtxOpsTransportErrorPropagate(t *testing.T) {
 	if err := cx.Resolve(ctx); err == nil {
 		t.Error("Resolve: expected transport error, got nil")
 	}
-	if _, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Input: ptr("")}); err == nil {
+	if _, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: ptr("")}); err == nil {
 		t.Error("Scheme.Validate: expected transport error")
 	}
-	if _, err := cx.Scheme.Suggest(ctx, ezclassify.CtxSchemeSuggestRequest{Input: ptr("")}); err == nil {
+	if _, err := cx.Scheme.Suggest(ctx, ezclassify.ContextSchemeSuggestRequest{Marking: ptr("")}); err == nil {
 		t.Error("Scheme.Suggest: expected transport error")
 	}
-	if _, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: &[]string{"X"}}); err == nil {
+	if _, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: &[]string{"X"}}); err == nil {
 		t.Error("Scheme.Aggregate: expected transport error")
 	}
-	if _, err := cx.Scheme.Scan(ctx, ezclassify.CtxSchemeScanRequest{}); err == nil {
+	if _, err := cx.Scheme.Scan(ctx, ezclassify.ContextSchemeScanRequest{}); err == nil {
 		t.Error("Scheme.Scan: expected transport error")
 	}
-	if _, err := cx.Scheme.Render(ctx, ezclassify.CtxSchemeRenderRequest{}); err == nil {
+	if _, err := cx.Scheme.Render(ctx, ezclassify.ContextSchemeRenderRequest{}); err == nil {
 		t.Error("Scheme.Render: expected transport error")
 	}
-	if _, err := cx.Scheme.CheckCoverage(ctx, ezclassify.CtxSchemeCheckCoverageRequest{}); err == nil {
+	if _, err := cx.Scheme.CheckCoverage(ctx, ezclassify.ContextSchemeCheckCoverageRequest{}); err == nil {
 		t.Error("Scheme.CheckCoverage: expected transport error")
 	}
 	if _, err := cx.Scheme.DescribeConcept(ctx, "c", "cat", nil); err == nil {
 		t.Error("Scheme.DescribeConcept: expected transport error")
 	}
-	if _, err := cx.Scheme.Diff(ctx, ezclassify.CtxSchemeDiffRequest{}); err == nil {
+	if _, err := cx.Scheme.Diff(ctx, ezclassify.ContextSchemeDiffRequest{}); err == nil {
 		t.Error("Scheme.Diff: expected transport error")
 	}
-	if _, err := cx.Scheme.Notices(ctx, ezclassify.CtxSchemeNoticesRequest{}); err == nil {
+	if _, err := cx.Scheme.Notices(ctx, ezclassify.ContextSchemeNoticesRequest{}); err == nil {
 		t.Error("Scheme.Notices: expected transport error")
 	}
 	if _, err := cx.Scheme.View(ctx); err == nil {
 		t.Error("Scheme.View: expected transport error")
 	}
-	if _, err := cx.Guide.Scan(ctx, ezclassify.CtxGuideScanRequest{}); err == nil {
+	if _, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{}); err == nil {
 		t.Error("Guide.Scan: expected transport error")
 	}
-	if _, err := cx.Guide.Evaluate(ctx, ezclassify.CtxGuideEvaluateRequest{}); err == nil {
+	if _, err := cx.Guide.Evaluate(ctx, ezclassify.ContextGuideEvaluateRequest{}); err == nil {
 		t.Error("Guide.Evaluate: expected transport error")
 	}
 	if _, err := cx.Guide.View(ctx, nil); err == nil {
 		t.Error("Guide.View: expected transport error")
 	}
-	if _, err := cx.Access.Check(ctx, ezclassify.CtxAccessCheckRequest{}); err == nil {
+	if _, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{}); err == nil {
 		t.Error("Access.Check: expected transport error")
 	}
-	if _, err := cx.Access.DescribeRequirements(ctx, ezclassify.CtxAccessDescribeRequirementsRequest{}); err == nil {
+	if _, err := cx.Access.DescribeRequirements(ctx, ezclassify.ContextAccessDescribeRequirementsRequest{}); err == nil {
 		t.Error("Access.DescribeRequirements: expected transport error")
 	}
-	if _, err := cx.Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{}); err == nil {
+	if _, err := cx.Document.Audit(ctx, ezclassify.ContextDocumentAuditRequest{}); err == nil {
 		t.Error("Document.Audit: expected transport error")
 	}
 }
@@ -314,42 +315,42 @@ func TestCtxOpsNotFoundRemainingMethods(t *testing.T) {
 		{
 			"Scheme.Validate",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{Input: ptr("")})
+				_, e := cx.Scheme.Validate(context.Background(), ezclassify.ContextSchemeValidateRequest{Marking: ptr("")})
 				return e
 			},
 		},
 		{
 			"Scheme.Suggest",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Suggest(context.Background(), ezclassify.CtxSchemeSuggestRequest{Input: ptr("")})
+				_, e := cx.Scheme.Suggest(context.Background(), ezclassify.ContextSchemeSuggestRequest{Marking: ptr("")})
 				return e
 			},
 		},
 		{
 			"Scheme.Aggregate",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Aggregate(context.Background(), ezclassify.CtxSchemeAggregateRequest{Inputs: &[]string{"X"}})
+				_, e := cx.Scheme.Aggregate(context.Background(), ezclassify.ContextSchemeAggregateRequest{Markings: &[]string{"X"}})
 				return e
 			},
 		},
 		{
 			"Scheme.Scan",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Scan(context.Background(), ezclassify.CtxSchemeScanRequest{})
+				_, e := cx.Scheme.Scan(context.Background(), ezclassify.ContextSchemeScanRequest{})
 				return e
 			},
 		},
 		{
 			"Scheme.Render",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Render(context.Background(), ezclassify.CtxSchemeRenderRequest{})
+				_, e := cx.Scheme.Render(context.Background(), ezclassify.ContextSchemeRenderRequest{})
 				return e
 			},
 		},
 		{
 			"Scheme.CheckCoverage",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.CheckCoverage(context.Background(), ezclassify.CtxSchemeCheckCoverageRequest{})
+				_, e := cx.Scheme.CheckCoverage(context.Background(), ezclassify.ContextSchemeCheckCoverageRequest{})
 				return e
 			},
 		},
@@ -370,14 +371,14 @@ func TestCtxOpsNotFoundRemainingMethods(t *testing.T) {
 		{
 			"Guide.Evaluate",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Guide.Evaluate(context.Background(), ezclassify.CtxGuideEvaluateRequest{})
+				_, e := cx.Guide.Evaluate(context.Background(), ezclassify.ContextGuideEvaluateRequest{})
 				return e
 			},
 		},
 		{
 			"Access.DescribeRequirements",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Access.DescribeRequirements(context.Background(), ezclassify.CtxAccessDescribeRequirementsRequest{})
+				_, e := cx.Access.DescribeRequirements(context.Background(), ezclassify.ContextAccessDescribeRequirementsRequest{})
 				return e
 			},
 		},
@@ -385,7 +386,7 @@ func TestCtxOpsNotFoundRemainingMethods(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := httptest.NewServer(stubStatus(http.StatusNotFound, `{"error":"not found"}`))
+			srv := httptest.NewServer(stubStatus(http.StatusNotFound, `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`))
 			t.Cleanup(srv.Close)
 			cx := ezclassify.Connect(srv.URL, "missing-ctx", "1.0.0")
 
@@ -418,14 +419,14 @@ func TestCtxOpsDecodeErrorOnWrongBodyType(t *testing.T) {
 		{
 			"Scheme.Diff",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Diff(context.Background(), ezclassify.CtxSchemeDiffRequest{A: "A", B: "B"})
+				_, e := cx.Scheme.Diff(context.Background(), ezclassify.ContextSchemeDiffRequest{A: "A", B: "B"})
 				return e
 			},
 		},
 		{
 			"Scheme.Notices",
 			func(cx *ezclassify.EzClassifyContext) error {
-				_, e := cx.Scheme.Notices(context.Background(), ezclassify.CtxSchemeNoticesRequest{})
+				_, e := cx.Scheme.Notices(context.Background(), ezclassify.ContextSchemeNoticesRequest{})
 				return e
 			},
 		},
@@ -474,7 +475,7 @@ func TestCtxOps2xxUndecodableIsNotAPIError(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	cx := ezclassify.Connect(srv.URL, "some-ctx", "1.0.0")
-	_, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+	_, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 	if err == nil {
 		t.Fatal("expected an error for an undecodable 200 response, got nil")
 	}
@@ -512,14 +513,14 @@ func TestGuideNotFoundIsItsOwnErrorAndLeavesTheCache(t *testing.T) {
 		}
 		queries = append(queries, r.URL.RawQuery)
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"code":"guide_not_found","error":"Guide not found in context: "}`)
+		_, _ = io.WriteString(w, `{"code":"NOT_FOUND","detail":{"resource":{"kind":"guide","id":""}},"message":"Guide not found in context: "}`)
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	ctx := context.Background()
 	process := func() {
 		t.Helper()
-		if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+		if _, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -537,7 +538,7 @@ func TestGuideNotFoundIsItsOwnErrorAndLeavesTheCache(t *testing.T) {
 			}
 		}
 	}
-	_, err := cx.Guide.Scan(ctx, ezclassify.CtxGuideScanRequest{Text: "x", GuideID: ptr("")})
+	_, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{Text: "x", GuideID: ptr("")})
 	if missing := (*ezclassify.GuideNotFoundError)(nil); !errors.As(err, &missing) {
 		t.Fatalf("scan: got %T (%v), want *GuideNotFoundError", err, err)
 	}

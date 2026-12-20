@@ -1,22 +1,14 @@
 package ezclassify
 
-import (
-	"net/http"
-	"strings"
-)
+import "net/http"
 
 // The error codes the runtime classifies a refusal by. Callers branch on the
 // code, never on the message.
 const (
-	invalidInputCode  = "INVALID_INPUT"
-	bodyLimitCode     = "BODY_LIMIT"
-	workLimitCode     = "WORK_LIMIT"
-	guideNotFoundCode = "guide_not_found"
+	invalidInputCode = "INVALID_INPUT"
+	bodyLimitCode    = "BODY_LIMIT"
+	workLimitCode    = "WORK_LIMIT"
 )
-
-// workLimitPrefix opens the detail of a WORK_LIMIT refusal, followed by the
-// name of the limit the call reached.
-const workLimitPrefix = "workLimit: "
 
 // WorkLimitError is returned when the server refuses a call with 413 and code
 // WORK_LIMIT: the call reached the deployment's work ceiling before it could
@@ -91,7 +83,7 @@ func (e *ServerTimeoutError) Error() string { return apiErrorText(e.APIError) }
 func (e *ServerTimeoutError) Unwrap() error { return unwrapAPIError(e.APIError) }
 
 // GuideNotFoundError is returned when the server answers 404 with code
-// guide_not_found: the Context exists but holds no guide with the guide id the
+// NOT_FOUND and resource kind guide. The Context exists but holds no guide with the guide id the
 // request named, a blank id included. The id goes to the server as given, and
 // no other guide answers in its place. The answer leaves the handle's cache in
 // place. It wraps the underlying [APIError].
@@ -126,32 +118,32 @@ func apiErrorText(apiErr *APIError) string {
 // classifyAPIError returns the typed error a non-2xx answer maps to, or the
 // [APIError] itself when its status and code name none.
 func classifyAPIError(apiErr *APIError) error {
-	code, detail := "", ""
-	if apiErr.Response != nil {
-		if apiErr.Response.Code != nil {
-			code = *apiErr.Response.Code
-		}
-		if apiErr.Response.Detail != nil {
-			detail = *apiErr.Response.Detail
-		}
+	if apiErr.Response == nil {
+		return apiErr
 	}
+	code, detail := apiErr.Response.Code, apiErr.Response.Detail
 	switch {
 	case apiErr.StatusCode == http.StatusRequestEntityTooLarge && code == workLimitCode:
-		limit, named := strings.CutPrefix(detail, workLimitPrefix)
-		if !named {
-			limit = ""
+		var limit string
+		if detail != nil && detail.Limit != nil {
+			limit = *detail.Limit
 		}
 		return &WorkLimitError{Limit: limit, APIError: apiErr}
 	case apiErr.StatusCode == http.StatusRequestEntityTooLarge && code == bodyLimitCode:
 		return &BodyLimitError{APIError: apiErr}
 	case apiErr.StatusCode == http.StatusBadRequest && code == invalidInputCode:
 		return &InvalidInputError{Op: apiErr.Op, Detail: detail, APIError: apiErr}
-	case apiErr.StatusCode == http.StatusNotFound && code == guideNotFoundCode:
+	case apiErr.StatusCode == http.StatusNotFound && missingResource(apiErr, "guide"):
 		return &GuideNotFoundError{APIError: apiErr}
-	case apiErr.StatusCode == http.StatusServiceUnavailable:
+	case apiErr.StatusCode == http.StatusServiceUnavailable && code == "UNAVAILABLE":
 		return &UnavailableError{APIError: apiErr}
-	case apiErr.StatusCode == http.StatusGatewayTimeout:
+	case apiErr.StatusCode == http.StatusGatewayTimeout && code == "TIMEOUT":
 		return &ServerTimeoutError{APIError: apiErr}
 	}
 	return apiErr
+}
+
+func missingResource(err *APIError, kind string) bool {
+	resp := err.Response
+	return resp != nil && resp.Code == "NOT_FOUND" && resp.Detail != nil && resp.Detail.Resource != nil && resp.Detail.Resource.Kind == kind
 }

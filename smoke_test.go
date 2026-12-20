@@ -83,7 +83,7 @@ func TestSmokeProcess(t *testing.T) {
 	want := envOr("EZC_SMOKE_EXPECTED", smokeWantOut)
 	outputs := splitList(envOr("EZC_SMOKE_OUTPUTS", smokeOutputs))
 	cx := ezclassify.ConnectWith(client, contextID, "latest")
-	res, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: input, Outputs: &outputs})
+	res, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new(input), Outputs: &outputs})
 	if err != nil {
 		t.Fatalf("ctx Scheme.Process: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestSmokeProcess(t *testing.T) {
 		t.Errorf("ctx Scheme.Process(%q, Outputs %q): Renders keys = %q, want exactly the outputs named", input, outputs, got)
 	}
 
-	bare, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: input})
+	bare, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new(input)})
 	if err != nil {
 		t.Fatalf("ctx Scheme.Process with no outputs: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestSmokeProcess(t *testing.T) {
 
 	format := "authority_block"
 	preservation := ezclassify.RenderPreservationFull
-	_, err = cx.Scheme.Render(ctx, ezclassify.CtxSchemeRenderRequest{
+	_, err = cx.Scheme.Render(ctx, ezclassify.ContextSchemeRenderRequest{
 		Assertions:   res.Result.Assertions,
 		OutputFormat: &format,
 		Preservation: &preservation,
@@ -138,7 +138,7 @@ func TestSmokeDecision(t *testing.T) {
 	text := envOr("EZC_SMOKE_GUIDE_TEXT", smokeGuideText)
 	actor := ezclassify.GuideActor{ID: "smoke-reviewer", Name: "Smoke Reviewer"}
 
-	audit, err := cx.Document.Audit(ctx, ezclassify.CtxDocumentAuditRequest{Text: text})
+	audit, err := cx.Document.Audit(ctx, ezclassify.ContextDocumentAuditRequest{Text: text})
 	if err != nil {
 		t.Fatalf("ctx Document.Audit: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestSmokeDecision(t *testing.T) {
 	}
 	findingID := assessment.Evaluation.Nominations[0].FindingID
 
-	decided, err := cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+	decided, err := cx.Document.Decide(ctx, ezclassify.ContextDocumentDecisionRequest{
 		Text:  text,
 		Actor: actor,
 		Determination: ezclassify.GuideFindingDetermination{
@@ -169,7 +169,7 @@ func TestSmokeDecision(t *testing.T) {
 		t.Errorf("report's determined result = %+v, want a rendered marking and a surfaces list", determined)
 	}
 
-	_, err = cx.Document.Decide(ctx, ezclassify.CtxDocumentDecisionRequest{
+	_, err = cx.Document.Decide(ctx, ezclassify.ContextDocumentDecisionRequest{
 		Text:  text,
 		Actor: actor,
 		Determination: ezclassify.GuideFindingDetermination{

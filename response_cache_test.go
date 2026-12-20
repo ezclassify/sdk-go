@@ -29,7 +29,7 @@ func TestContextProcessReusesValidatedResponse(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	for i := 0; i < 2; i++ {
-		got, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "H"})
+		got, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 		if err != nil || got == nil || got.Result.Rendered != "H" {
 			t.Fatalf("Process returned %v, %v", got, err)
 		}
@@ -52,7 +52,7 @@ func TestContextCacheRetriesFailuresAndMalformedSuccess(t *testing.T) {
 		switch attempt {
 		case 1:
 			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = io.WriteString(w, `{"error":"retry"}`)
+			_, _ = io.WriteString(w, `{"message":"retry"}`)
 		case 2:
 			_, _ = io.WriteString(w, `{"unexpected":"shape"}`)
 		case 3:
@@ -63,7 +63,7 @@ func TestContextCacheRetriesFailuresAndMalformedSuccess(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
-	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
+	req := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
 	if _, err := cx.Scheme.Process(context.Background(), req); err == nil {
 		t.Fatal("server error was not returned")
 	}
@@ -93,7 +93,7 @@ func TestContextCacheClearAndDisable(t *testing.T) {
 		_, _ = io.WriteString(w, cachedProcessBody)
 	}))
 	t.Cleanup(srv.Close)
-	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
+	req := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	_, _ = cx.Scheme.Process(context.Background(), req)
 	cx.ClearCache()
@@ -123,7 +123,7 @@ func TestContextCachePendingCallSurvivesOneCallerCancellation(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
-	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
+	req := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
 	first := make(chan error, 1)
 	go func() {
 		_, err := cx.Scheme.Process(context.Background(), req)
@@ -158,7 +158,7 @@ func TestContextAccessDecisionIsNeverServedFromClientMemory(t *testing.T) {
 		_, _ = io.WriteString(w, `{"resolution":{"contextId":"c","resolvedVersion":"1.0.0","artifacts":[]},"result":{"granted":false,"rules":[],"warnings":[]}}`)
 	}))
 	t.Cleanup(srv.Close)
-	req := ezclassify.CtxAccessCheckRequest{}
+	req := ezclassify.ContextAccessCheckRequest{}
 	plain := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	for i := 0; i < 2; i++ {
 		if _, err := plain.Access.Check(context.Background(), req); err != nil {
@@ -185,14 +185,14 @@ func TestContextCacheClearsOnUnauthorizedAndCompositionMove(t *testing.T) {
 		w.Header().Set("X-EzClassify-Resolved-Composition", composition.Load().(string))
 		if r.URL.Path == "/v1/ctx/c/latest/scheme/validate" {
 			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = io.WriteString(w, `{"error":"expired"}`)
+			_, _ = io.WriteString(w, `{"message":"expired"}`)
 			return
 		}
 		_, _ = io.WriteString(w, cachedProcessBody)
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "latest")
-	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
+	req := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
 	process := func() {
 		t.Helper()
 		if _, err := cx.Scheme.Process(context.Background(), req); err != nil {
@@ -204,7 +204,7 @@ func TestContextCacheClearsOnUnauthorizedAndCompositionMove(t *testing.T) {
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("warm cache used %d calls, want 1", got)
 	}
-	if _, err := cx.Scheme.Validate(context.Background(), ezclassify.CtxSchemeValidateRequest{Input: ptr("H")}); err == nil {
+	if _, err := cx.Scheme.Validate(context.Background(), ezclassify.ContextSchemeValidateRequest{Marking: ptr("H")}); err == nil {
 		t.Fatal("401 should fail")
 	}
 	process()
@@ -212,7 +212,7 @@ func TestContextCacheClearsOnUnauthorizedAndCompositionMove(t *testing.T) {
 		t.Fatalf("401 did not clear cached process: %d calls, want 3", got)
 	}
 	version.Store("2.0.0")
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "X"}); err != nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("X")}); err != nil {
 		t.Fatalf("Process: %v", err)
 	}
 	process()
@@ -220,7 +220,7 @@ func TestContextCacheClearsOnUnauthorizedAndCompositionMove(t *testing.T) {
 		t.Fatalf("a new resolved version alone cleared the cache: %d calls, want 4", got)
 	}
 	composition.Store("second")
-	if _, err := cx.Scheme.Process(context.Background(), ezclassify.CtxSchemeProcessRequest{Input: "Y"}); err != nil {
+	if _, err := cx.Scheme.Process(context.Background(), ezclassify.ContextSchemeProcessRequest{Marking: new("Y")}); err != nil {
 		t.Fatalf("Process: %v", err)
 	}
 	process()
@@ -280,7 +280,7 @@ func requireEveryFieldVaried(t *testing.T, request any, variants map[string]any)
 // request and repeating the base request is not.
 func TestContextCacheKeysEveryRequestField(t *testing.T) {
 	stated := []ezclassify.Assertion{{ConceptID: "L_H", CategoryID: "level", Confidence: ezclassify.AssertionConfidenceCertain, Source: "stated"}}
-	part := &ezclassify.ProcessingContext{Role: ptr(ezclassify.ProcessingRolePart)}
+	part := ptr(ezclassify.ProcessingRolePart)
 	srv, calls := countingContextServer(t, func(path string, _ int32) string {
 		if strings.HasSuffix(path, "/scheme/explain") {
 			return `{"input":"H","schemeId":"s","entries":[],"repairs":[],"validationErrors":[],"inferences":[],"finalAssertions":[],"rendered":"H"}`
@@ -291,18 +291,18 @@ func TestContextCacheKeysEveryRequestField(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("process", func(t *testing.T) {
-		base := ezclassify.CtxSchemeProcessRequest{Input: "H"}
+		base := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
 		variants := map[string]any{
-			"Input":              ezclassify.CtxSchemeProcessRequest{Input: "L"},
-			"Assertions":         ezclassify.CtxSchemeProcessRequest{Input: "H", Assertions: &stated},
-			"Context":            ezclassify.CtxSchemeProcessRequest{Input: "H", Context: part},
-			"InputFormat":        ezclassify.CtxSchemeProcessRequest{Input: "H", InputFormat: ptr("marking/banner")},
-			"OutputFormat":       ezclassify.CtxSchemeProcessRequest{Input: "H", OutputFormat: ptr("marking/portion")},
-			"Outputs":            ezclassify.CtxSchemeProcessRequest{Input: "H", Outputs: &[]string{"marking/portion"}},
-			"Parts":              ezclassify.CtxSchemeProcessRequest{Input: "H", Parts: &[]string{"(H)"}},
-			"EvaluateConditions": ezclassify.CtxSchemeProcessRequest{Input: "H", EvaluateConditions: &[]string{"when-restricted"}},
-			"SuggestFor":         ezclassify.CtxSchemeProcessRequest{Input: "H", SuggestFor: &[]string{"level"}},
-			"Surface":            ezclassify.CtxSchemeProcessRequest{Input: "H", Surface: ptr("marking")},
+			"Marking":            ezclassify.ContextSchemeProcessRequest{Marking: new("L")},
+			"Assertions":         ezclassify.ContextSchemeProcessRequest{Marking: new("H"), Assertions: &stated},
+			"Role":               ezclassify.ContextSchemeProcessRequest{Marking: new("H"), Role: part},
+			"InputFormat":        ezclassify.ContextSchemeProcessRequest{Marking: new("H"), InputFormat: ptr("marking/banner")},
+			"OutputFormat":       ezclassify.ContextSchemeProcessRequest{Marking: new("H"), OutputFormat: ptr("marking/portion")},
+			"Outputs":            ezclassify.ContextSchemeProcessRequest{Marking: new("H"), Outputs: &[]string{"marking/portion"}},
+			"Document":           ezclassify.ContextSchemeProcessRequest{Marking: new("H"), Document: &ezclassify.MarkingDocument{Parts: &[]string{"(H)"}}},
+			"EvaluateConditions": ezclassify.ContextSchemeProcessRequest{Marking: new("H"), EvaluateConditions: &[]string{"when-restricted"}},
+			"SuggestFor":         ezclassify.ContextSchemeProcessRequest{Marking: new("H"), SuggestFor: &[]string{"level"}},
+			"Scope":              ezclassify.ContextSchemeProcessRequest{Marking: new("H"), Scope: ptr("marking")},
 		}
 		requireEveryFieldVaried(t, base, variants)
 		const path = "/v1/ctx/c/1.0.0/scheme/process"
@@ -311,7 +311,7 @@ func TestContextCacheKeysEveryRequestField(t *testing.T) {
 		}
 		for _, name := range sortedKeys(variants) {
 			before := calls(path)
-			if _, err := cx.Scheme.Process(ctx, variants[name].(ezclassify.CtxSchemeProcessRequest)); err != nil {
+			if _, err := cx.Scheme.Process(ctx, variants[name].(ezclassify.ContextSchemeProcessRequest)); err != nil {
 				t.Fatal(err)
 			}
 			if calls(path) != before+1 {
@@ -328,15 +328,15 @@ func TestContextCacheKeysEveryRequestField(t *testing.T) {
 	})
 
 	t.Run("validate", func(t *testing.T) {
-		base := ezclassify.CtxSchemeValidateRequest{Input: ptr("H")}
+		base := ezclassify.ContextSchemeValidateRequest{Marking: ptr("H")}
 		variants := map[string]any{
-			"Input":        ezclassify.CtxSchemeValidateRequest{Input: ptr("L")},
-			"Assertions":   ezclassify.CtxSchemeValidateRequest{Assertions: &stated},
-			"Context":      ezclassify.CtxSchemeValidateRequest{Input: ptr("H"), Context: part},
-			"InputFormat":  ezclassify.CtxSchemeValidateRequest{Input: ptr("H"), InputFormat: ptr("marking/banner")},
-			"OutputFormat": ezclassify.CtxSchemeValidateRequest{Input: ptr("H"), OutputFormat: ptr("marking/portion")},
-			"Parts":        ezclassify.CtxSchemeValidateRequest{Input: ptr("H"), Parts: &[]string{"(H)"}},
-			"Surface":      ezclassify.CtxSchemeValidateRequest{Input: ptr("H"), Surface: ptr("marking")},
+			"Marking":      ezclassify.ContextSchemeValidateRequest{Marking: ptr("L")},
+			"Assertions":   ezclassify.ContextSchemeValidateRequest{Assertions: &stated},
+			"Role":         ezclassify.ContextSchemeValidateRequest{Marking: ptr("H"), Role: part},
+			"InputFormat":  ezclassify.ContextSchemeValidateRequest{Marking: ptr("H"), InputFormat: ptr("marking/banner")},
+			"OutputFormat": ezclassify.ContextSchemeValidateRequest{Marking: ptr("H"), OutputFormat: ptr("marking/portion")},
+			"Document":     ezclassify.ContextSchemeValidateRequest{Marking: ptr("H"), Document: &ezclassify.MarkingDocument{Parts: &[]string{"(H)"}}},
+			"Scope":        ezclassify.ContextSchemeValidateRequest{Marking: ptr("H"), Scope: ptr("marking")},
 		}
 		requireEveryFieldVaried(t, base, variants)
 		const path = "/v1/ctx/c/1.0.0/scheme/validate"
@@ -345,7 +345,7 @@ func TestContextCacheKeysEveryRequestField(t *testing.T) {
 		}
 		for _, name := range sortedKeys(variants) {
 			before := calls(path)
-			if _, err := cx.Scheme.Validate(ctx, variants[name].(ezclassify.CtxSchemeValidateRequest)); err != nil {
+			if _, err := cx.Scheme.Validate(ctx, variants[name].(ezclassify.ContextSchemeValidateRequest)); err != nil {
 				t.Fatal(err)
 			}
 			if calls(path) != before+1 {
@@ -362,15 +362,15 @@ func TestContextCacheKeysEveryRequestField(t *testing.T) {
 	})
 
 	t.Run("explain", func(t *testing.T) {
-		base := ezclassify.CtxSchemeExplainRequest{Input: "H"}
+		base := ezclassify.ContextSchemeExplainRequest{Marking: new("H")}
 		variants := map[string]any{
-			"Input":        ezclassify.CtxSchemeExplainRequest{Input: "L"},
-			"Assertions":   ezclassify.CtxSchemeExplainRequest{Input: "H", Assertions: &stated},
-			"Context":      ezclassify.CtxSchemeExplainRequest{Input: "H", Context: part},
-			"InputFormat":  ezclassify.CtxSchemeExplainRequest{Input: "H", InputFormat: ptr("marking/banner")},
-			"OutputFormat": ezclassify.CtxSchemeExplainRequest{Input: "H", OutputFormat: ptr("marking/portion")},
-			"Parts":        ezclassify.CtxSchemeExplainRequest{Input: "H", Parts: &[]string{"(H)"}},
-			"Surface":      ezclassify.CtxSchemeExplainRequest{Input: "H", Surface: ptr("marking")},
+			"Marking":      ezclassify.ContextSchemeExplainRequest{Marking: new("L")},
+			"Assertions":   ezclassify.ContextSchemeExplainRequest{Marking: new("H"), Assertions: &stated},
+			"Role":         ezclassify.ContextSchemeExplainRequest{Marking: new("H"), Role: part},
+			"InputFormat":  ezclassify.ContextSchemeExplainRequest{Marking: new("H"), InputFormat: ptr("marking/banner")},
+			"OutputFormat": ezclassify.ContextSchemeExplainRequest{Marking: new("H"), OutputFormat: ptr("marking/portion")},
+			"Document":     ezclassify.ContextSchemeExplainRequest{Marking: new("H"), Document: &ezclassify.MarkingDocument{Parts: &[]string{"(H)"}}},
+			"Scope":        ezclassify.ContextSchemeExplainRequest{Marking: new("H"), Scope: ptr("marking")},
 		}
 		requireEveryFieldVaried(t, base, variants)
 		const path = "/v1/ctx/c/1.0.0/scheme/explain"
@@ -379,7 +379,7 @@ func TestContextCacheKeysEveryRequestField(t *testing.T) {
 		}
 		for _, name := range sortedKeys(variants) {
 			before := calls(path)
-			if _, err := cx.Scheme.Explain(ctx, variants[name].(ezclassify.CtxSchemeExplainRequest)); err != nil {
+			if _, err := cx.Scheme.Explain(ctx, variants[name].(ezclassify.ContextSchemeExplainRequest)); err != nil {
 				t.Fatal(err)
 			}
 			if calls(path) != before+1 {
@@ -409,11 +409,11 @@ func TestContextExplainAndProcessKeepSeparateEntries(t *testing.T) {
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	ctx := context.Background()
 	for i := 0; i < 2; i++ {
-		processed, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"})
+		processed, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")})
 		if err != nil || !processed.Result.Valid {
 			t.Fatalf("Process = %+v, %v", processed, err)
 		}
-		explained, err := cx.Scheme.Explain(ctx, ezclassify.CtxSchemeExplainRequest{Input: "H"})
+		explained, err := cx.Scheme.Explain(ctx, ezclassify.ContextSchemeExplainRequest{Marking: new("H")})
 		if err != nil || explained.Result.SchemeID != "s" {
 			t.Fatalf("Explain = %+v, %v", explained, err)
 		}
@@ -431,7 +431,7 @@ func TestContextExplainAndProcessKeepSeparateEntries(t *testing.T) {
 // not filed for the next one; a complete answer is, and so is the empty map
 // that answers a request naming no category.
 func TestContextSuggestForCategoriesCachesOnlyCompleteAnswers(t *testing.T) {
-	const level = `"level":{"suggestions":[{"conceptId":"L_H","categoryId":"level","label":"H","description":"","group":"","name":"","order":0,"selected":true,"views":{}}],"warnings":[]}`
+	const level = `"level":{"suggestions":[{"kind":"concept","conceptId":"L_H","categoryId":"level","label":"H","description":"","group":"","name":"","order":0,"selected":true,"views":{}}],"warnings":[]}`
 	const audience = `"audience":{"suggestions":[],"warnings":[]}`
 	srv, calls := countingContextServer(t, func(_ string, attempt int32) string {
 		switch attempt {
@@ -446,7 +446,7 @@ func TestContextSuggestForCategoriesCachesOnlyCompleteAnswers(t *testing.T) {
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	ctx := context.Background()
 	const path = "/v1/ctx/c/1.0.0/scheme/suggest-for-categories"
-	req := ezclassify.CtxSchemeSuggestForCategoriesRequest{Assertions: []ezclassify.Assertion{}, CategoryIds: []string{"level", "audience"}}
+	req := ezclassify.ContextSchemeSuggestForCategoriesRequest{Assertions: []ezclassify.Assertion{}, CategoryIDs: []string{"level", "audience"}}
 
 	partial, err := cx.Scheme.SuggestForCategories(ctx, req)
 	if err != nil {
@@ -468,7 +468,7 @@ func TestContextSuggestForCategoriesCachesOnlyCompleteAnswers(t *testing.T) {
 		t.Fatalf("partial then complete answers used %d wire requests, want 2", got)
 	}
 
-	none := ezclassify.CtxSchemeSuggestForCategoriesRequest{Assertions: []ezclassify.Assertion{}, CategoryIds: []string{}}
+	none := ezclassify.ContextSchemeSuggestForCategoriesRequest{Assertions: []ezclassify.Assertion{}, CategoryIDs: []string{}}
 	for i := 0; i < 2; i++ {
 		empty, err := cx.Scheme.SuggestForCategories(ctx, none)
 		if err != nil || empty.Result == nil || len(empty.Result) != 0 {
@@ -502,7 +502,7 @@ func TestContextCacheClearsOnDenialShapedNotFoundOnly(t *testing.T) {
 	ctx := context.Background()
 	process := func() {
 		t.Helper()
-		if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "H"}); err != nil {
+		if _, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("H")}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -511,9 +511,9 @@ func TestContextCacheClearsOnDenialShapedNotFoundOnly(t *testing.T) {
 		body  string
 		keeps bool
 	}{
-		{"names a missing resource", `{"error":"concept_not_found","detail":"NOPE"}`, true},
-		{"denial-shaped", `{"error":"not_found"}`, false},
-		{"denial code with another member", `{"error":"not_found","detail":"x"}`, true},
+		{"names a missing resource", `{"code":"NOT_FOUND","message":"Concept not found.","detail":{"resource":{"kind":"concept","id":"NOPE"}}}`, true},
+		{"denial-shaped", `{"code":"NOT_FOUND","message":"Not found."}`, false},
+		{"denial code with another member", `{"code":"NOT_FOUND","message":"Not found.","detail":{"resource":{"kind":"scheme","id":"x"}}}`, true},
 	} {
 		t.Run(refusal.name, func(t *testing.T) {
 			process()
@@ -548,7 +548,7 @@ func TestContextCachedResultsAreIndependentCopies(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
-	req := ezclassify.CtxSchemeProcessRequest{Input: "H"}
+	req := ezclassify.ContextSchemeProcessRequest{Marking: new("H")}
 	first, err := cx.Scheme.Process(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
@@ -607,12 +607,12 @@ func TestCompositionMoveKeepsTheAnswerThatReportedIt(t *testing.T) {
 	srv, calls := compositionServer(t, &composition)
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 	ctx := context.Background()
-	if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "A"}); err != nil {
+	if _, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("A")}); err != nil {
 		t.Fatal(err)
 	}
 	composition.Store("second")
 	for range 2 {
-		if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "B"}); err != nil {
+		if _, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("B")}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -640,14 +640,14 @@ func TestCompositionMoveBackToAnEarlierOneStillMoves(t *testing.T) {
 	ctx := context.Background()
 	process := func() {
 		t.Helper()
-		if _, err := cx.Scheme.Process(ctx, ezclassify.CtxSchemeProcessRequest{Input: "A"}); err != nil {
+		if _, err := cx.Scheme.Process(ctx, ezclassify.ContextSchemeProcessRequest{Marking: new("A")}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	process()
 	for _, next := range []string{"second", "first"} {
 		composition.Store(next)
-		if _, err := cx.Scheme.CheckCoverage(ctx, ezclassify.CtxSchemeCheckCoverageRequest{}); err != nil {
+		if _, err := cx.Scheme.CheckCoverage(ctx, ezclassify.ContextSchemeCheckCoverageRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		process()

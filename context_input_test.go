@@ -29,7 +29,7 @@ func TestExclusiveInputPresence(t *testing.T) {
 				return
 			}
 			var invalid *InvalidInputError
-			if !errors.As(err, &invalid) || invalid.Op != "scheme.suggest" || invalid.Detail != tc.refusal {
+			if !errors.As(err, &invalid) || invalid.Op != "scheme.suggest" || invalid.Detail == nil || invalid.Detail.Reason == nil || *invalid.Detail.Reason != tc.refusal {
 				t.Fatalf("error = %T(%v), want an *InvalidInputError with detail %q", err, err, tc.refusal)
 			}
 		})

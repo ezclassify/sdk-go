@@ -114,7 +114,7 @@ func TestPingNon2xxBodyIsCapped(t *testing.T) {
 
 // TestPingMalformedBodyIsAMalformedResponse confirms that a 200 response with
 // a non-JSON body is refused as a *MalformedResponseError rather than silently
-// returning a zero-value PingResult.
+// returning a zero-value Health.
 func TestPingMalformedBodyIsAMalformedResponse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -186,7 +186,7 @@ func TestPingVersionMismatchLogsWarning(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		// "99.0.0" will never match any plausible clientSpecVersion.
-		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"99.0.0","engineSha":"","gitTag":"","openapiVersion":"99.0.0","abiVersion":"v1"}`)
+		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"99.0.0","openapiVersion":"99.0.0","abiVersion":"v1"}`)
 	}))
 	t.Cleanup(srv.Close)
 
@@ -236,7 +236,7 @@ func TestPingNon2xxOutside4xxIsAnAPIError(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
-			_, _ = io.WriteString(w, `{"error":"redirected"}`)
+			_, _ = io.WriteString(w, `{"message":"redirected"}`)
 		}))
 
 		c := New(srv.URL, WithHTTPClient(&http.Client{
@@ -258,7 +258,7 @@ func TestResponseCeilingRejectsAnOversizedBody(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		padding := strings.Repeat("p", maxResponseBytes+1)
-		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","engineSha":"","openapiVersion":"1.0.0","abiVersion":"v1","gitTag":"`+padding+`"}`)
+		_, _ = io.WriteString(w, `{"status":"ok","engineVersion":"1.0.0","openapiVersion":"1.0.0","abiVersion":"v1","padding":"`+padding+`"}`)
 	}))
 	t.Cleanup(srv.Close)
 

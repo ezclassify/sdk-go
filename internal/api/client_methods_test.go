@@ -86,7 +86,7 @@ func TestEndpointRoutes(t *testing.T) {
 			_, e := c.CtxGuideEvaluateWithResponse(ctx, ctxID, version, nil, CtxGuideEvaluateJSONRequestBody{})
 			return e
 		}},
-		{"GuideView", "GET", base + "/guide/view", func() error {
+		{"GuideStructuralView", "GET", base + "/guide/view", func() error {
 			_, e := c.CtxGuideViewWithResponse(ctx, ctxID, version, nil)
 			return e
 		}},
@@ -106,7 +106,7 @@ func TestEndpointRoutes(t *testing.T) {
 			_, e := c.CtxSchemeDiffWithResponse(ctx, ctxID, version, nil, CtxSchemeDiffJSONRequestBody{})
 			return e
 		}},
-		{"SchemeView", "GET", base + "/scheme/view", func() error {
+		{"SchemeStructuralView", "GET", base + "/scheme/view", func() error {
 			_, e := c.CtxSchemeViewWithResponse(ctx, ctxID, version, nil)
 			return e
 		}},

@@ -6,10 +6,12 @@ package ezclassify
 // before transport as an [InvalidInputError].
 func exclusiveInputError(op string, input, facts bool, inputFormat *string) error {
 	if input == facts {
-		return &InvalidInputError{Op: op, Detail: "input-or-assertions"}
+		reason := "input-or-assertions"
+		return &InvalidInputError{Op: op, Detail: &ErrorDetail{Reason: &reason}}
 	}
 	if facts && inputFormat != nil {
-		return &InvalidInputError{Op: op, Detail: "input-format-with-assertions"}
+		reason := "input-format-with-assertions"
+		return &InvalidInputError{Op: op, Detail: &ErrorDetail{Reason: &reason}}
 	}
 	return nil
 }

@@ -19,14 +19,14 @@ func TestSuggestExclusiveInputContract(t *testing.T) {
 		name, body string
 		valid      bool
 	}{
-		{"empty text", `{"input":"","inputFormat":"portion","outputFormat":"","surface":"portion","filter":"","includeGated":false}`, true},
-		{"empty facts", `{"assertions":[],"outputFormat":"","surface":"portion","filter":"","includeGated":false}`, true},
+		{"empty text", `{"marking":"","inputFormat":"portion","outputFormat":"","scope":"portion","filter":"","includeGated":false}`, true},
+		{"empty facts", `{"assertions":[],"outputFormat":"","scope":"portion","filter":"","includeGated":false}`, true},
 		{"neither", `{}`, false},
-		{"both", `{"input":"","assertions":[]}`, false},
+		{"both", `{"marking":"","assertions":[]}`, false},
 		{"facts text format", `{"assertions":[],"inputFormat":""}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var request ezclassify.CtxSchemeSuggestRequest
+			var request ezclassify.ContextSchemeSuggestRequest
 			if err := json.Unmarshal([]byte(tc.body), &request); err != nil {
 				t.Fatal(err)
 			}
@@ -89,34 +89,34 @@ func TestSourceChoiceMistakesAreRefusedBeforeTransport(t *testing.T) {
 		call             func() error
 	}{
 		{"validate facts with format", "scheme.validate", "input-format-with-assertions", func() error {
-			_, err := cx.Scheme.Validate(ctx, ezclassify.CtxSchemeValidateRequest{Assertions: facts, InputFormat: ptr("")})
+			_, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Assertions: facts, InputFormat: ptr("")})
 			return err
 		}},
 		{"aggregate neither", "scheme.aggregate", "input-or-assertions", func() error {
-			_, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{})
+			_, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{})
 			return err
 		}},
 		{"aggregate both", "scheme.aggregate", "input-or-assertions", func() error {
-			_, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{Inputs: &[]string{"INTERNAL"}, AssertionSets: sets})
+			_, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: &[]string{"INTERNAL"}, AssertionSets: sets})
 			return err
 		}},
 		{"aggregate sets with format", "scheme.aggregate", "input-format-with-assertions", func() error {
-			_, err := cx.Scheme.Aggregate(ctx, ezclassify.CtxSchemeAggregateRequest{AssertionSets: sets, InputFormat: ptr("default")})
+			_, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{AssertionSets: sets, InputFormat: ptr("default")})
 			return err
 		}},
 		{"translate neither", "crosswalk.translate", "input-or-assertions", func() error {
-			_, err := cx.Crosswalk.Translate(ctx, ezclassify.CtxCrosswalkTranslateRequest{CrosswalkID: "a-to-b"})
+			_, err := cx.Crosswalk.Translate(ctx, ezclassify.ContextCrosswalkTranslateRequest{CrosswalkID: "a-to-b"})
 			return err
 		}},
 		{"translate both", "crosswalk.translate", "input-or-assertions", func() error {
-			_, err := cx.Crosswalk.Translate(ctx, ezclassify.CtxCrosswalkTranslateRequest{CrosswalkID: "a-to-b", Marking: marking, Assertions: facts})
+			_, err := cx.Crosswalk.Translate(ctx, ezclassify.ContextCrosswalkTranslateRequest{CrosswalkID: "a-to-b", Marking: marking, Assertions: facts})
 			return err
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.call()
 			var invalid *ezclassify.InvalidInputError
-			if !errors.As(err, &invalid) || invalid.Op != tc.op || invalid.Detail != tc.detail {
+			if !errors.As(err, &invalid) || invalid.Op != tc.op || invalid.Detail == nil || invalid.Detail.Reason == nil || *invalid.Detail.Reason != tc.detail {
 				t.Fatalf("error = %T(%v), want an *InvalidInputError for %s with detail %q", err, err, tc.op, tc.detail)
 			}
 			if calls != 0 {
@@ -131,9 +131,9 @@ func TestDescribeConceptResource404IsNotContext404(t *testing.T) {
 		name, body string
 		binding    bool
 	}{
-		{"resource", `{"error":"concept_not_found","code":"NOT_FOUND","detail":"conceptId: NOPE"}`, false},
-		{"denial", `{"error":"not_found"}`, true},
-		{"binding", `{"error":"context not found"}`, true},
+		{"resource", `{"code":"NOT_FOUND","message":"Concept not found.","detail":{"resource":{"kind":"concept","id":"NOPE"}}}`, false},
+		{"denial", `{"code":"NOT_FOUND","message":"Not found."}`, true},
+		{"binding", `{"code":"NOT_FOUND","message":"Context not found.","detail":{"resource":{"kind":"context","id":"missing-context"}}}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(stubStatus(404, tc.body))
@@ -153,10 +153,10 @@ func TestDescribeConceptResource404IsNotContext404(t *testing.T) {
 }
 
 func TestSourceOpenLabelsAndValuesStayOnTheWire(t *testing.T) {
-	for _, source := range []string{"parse", "user", "stated", "custom-author", "infer", "default", "context", "repair"} {
+	for _, source := range []string{"parse", "user", "stated", "custom-author", "infer", "default", "whole", "repair"} {
 		t.Run(source, func(t *testing.T) {
-			payload := `{"input":"","assertions":[{"categoryId":"level","conceptId":"H","confidence":"certain","source":"` + source + `","sourceRule":"fixture-rule","value":"20351231"}]}`
-			var req ezclassify.CtxSchemeProcessRequest
+			payload := `{"marking":"","assertions":[{"categoryId":"level","conceptId":"H","confidence":"certain","source":"` + source + `","sourceRule":"fixture-rule","value":"20351231"}]}`
+			var req ezclassify.ContextSchemeProcessRequest
 			if err := json.Unmarshal([]byte(payload), &req); err != nil {
 				t.Fatal(err)
 			}
@@ -173,13 +173,13 @@ func TestSourceOpenLabelsAndValuesStayOnTheWire(t *testing.T) {
 				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(400)
-				_, _ = io.WriteString(w, `{"error":"Invalid input","code":"INVALID_INPUT","detail":"outputFormat: undeclared"}`)
+				_, _ = io.WriteString(w, `{"message":"Invalid input","code":"INVALID_INPUT","detail":{"field":"/outputFormat"}}`)
 			}))
 			defer srv.Close()
 			cx := ezclassify.Connect(srv.URL, "fixture", "1.0.0")
 			result, err := cx.Scheme.Process(context.Background(), req)
 			var apiErr *ezclassify.APIError
-			if result != nil || !errors.As(err, &apiErr) || apiErr.StatusCode != 400 || !strings.Contains(string(apiErr.Body), `"detail":"outputFormat: undeclared"`) {
+			if result != nil || !errors.As(err, &apiErr) || apiErr.StatusCode != 400 || !strings.Contains(string(apiErr.Body), `"detail":{"field":"/outputFormat"}`) {
 				t.Fatalf("result=%v error=%v", result, err)
 			}
 		})
