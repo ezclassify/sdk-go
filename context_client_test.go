@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -379,8 +380,20 @@ func TestGuideOps(t *testing.T) {
 func TestAccessOps(t *testing.T) {
 	ctx := context.Background()
 	srv, last := ctxServer(t, "1.0.0", map[string]string{
-		"/access/check":                 `{"granted":true,"rules":[{"rule":{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},"name":"Clr","outcome":"granted"}]}`,
-		"/access/describe-requirements": `{"marking":"TS//NF","access":{"id":"ap","kind":"access","version":"1.0.0"},"scheme":{"id":"s","kind":"scheme","version":"1.0.0"},"appliedRules":[{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"}],"rules":[],"combinedRequirementText":"US only","combinedAttributesNeeded":["nationality"]}`,
+		"/access/check": `{"granted":true,"rules":[{"rule":{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},"name":"Clr","outcome":"granted"}]}`,
+		"/access/describe-requirements": `{
+			"marking":"TS//NF","assertions":[],
+			"access":{"id":"ap","kind":"access","version":"1.0.0"},
+			"scheme":{"id":"s","kind":"scheme","version":"1.0.0"},
+			"appliedRules":[{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"}],
+			"rules":[{
+				"rule":{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},
+				"access":{"id":"ap","kind":"access","version":"1.0.0"},
+				"scheme":{"id":"s","kind":"scheme","version":"1.0.0"},
+				"name":"Nationality","description":"US only","attributesNeeded":["nationality"],"dependsOn":[],"overrides":[]
+			}],
+			"combinedAttributesNeeded":["nationality"]
+		}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 
@@ -398,11 +411,13 @@ func TestAccessOps(t *testing.T) {
 	}
 
 	req, err := cx.Access.DescribeRequirements(ctx, ezclassify.ContextAccessDescribeRequirementsRequest{Marking: ptr("TS//NF")})
-	if err != nil || len(req.Result.CombinedAttributesNeeded) != 1 || len(req.Result.AppliedRules) != 1 || req.Result.AppliedRules[0].RuleID != "r1" {
+	if err != nil || !slices.Equal(req.Result.CombinedAttributesNeeded, []string{"nationality"}) || len(req.Result.AppliedRules) != 1 || req.Result.AppliedRules[0].RuleID != "r1" {
 		t.Fatalf("Access.DescribeRequirements: %+v err=%v", req, err)
 	}
+	if rules := req.Result.Rules; len(rules) != 1 || rules[0].Description == nil || *rules[0].Description != "US only" || !slices.Equal(rules[0].AttributesNeeded, req.Result.CombinedAttributesNeeded) {
+		t.Fatalf("access rules = %+v", rules)
+	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/access/describe-requirements")
-
 }
 
 func TestDocumentAudit(t *testing.T) {
