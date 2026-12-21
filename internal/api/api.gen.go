@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@d56b21dbc83ac15aded2294fb35eef106ac99d613829ea0844fdd669d64fd1c8 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@a028f72d2a786b01c1d58280e1cb0b4ecaccefb5f22e590915e6428697ad2858 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -755,9 +755,6 @@ type AccessRequirementsDescription struct {
 	// CombinedAttributesNeeded Union of subject and environment paths needed to evaluate the target.
 	CombinedAttributesNeeded []string `json:"combinedAttributesNeeded"`
 
-	// CombinedRequirementText Combined human-readable requirement expression.
-	CombinedRequirementText string `json:"combinedRequirementText"`
-
 	// DisplayColor Portable scheme-default display colors, carried as a text/background pair so contrast is authored together. In category mode they are declared only on concepts in the category named by `render.color_from`; consuming hosts may override them.
 	//
 	// Both values are CSS hex (`#rgb` or `#rrggbb`). The pair travels together so a host never composes one authored color against an unknown surface (the white-on-white failure mode).
@@ -773,9 +770,7 @@ type AccessRequirementsDescription struct {
 	Scheme ArtifactReference `json:"scheme"`
 }
 
-// AccessRuleDescription Human-readable description of a single access rule.
-//
-// Returned by `AccessEngineAdapter.describeAllAccessRules`. Tooling (LLM agents, UI tooltips) can render `requirementText` directly or walk `attributesNeeded` to know which `userAttributes` values a caller has to provide.
+// AccessRuleDescription Public information about an access rule. Show the name and any explanation the policy author supplied. Use `attributesNeeded` to collect inputs for an access check.
 type AccessRuleDescription struct {
 	// Access Identifies an immutable artifact participating in a composed operation.
 	Access ArtifactReference `json:"access"`
@@ -786,7 +781,7 @@ type AccessRuleDescription struct {
 	// DependsOn Qualified rules this rule depends on.
 	DependsOn []RuleReference `json:"dependsOn"`
 
-	// Description Optional policy-authored description.
+	// Description Public explanation supplied by the policy author.
 	Description *string `json:"description,omitempty"`
 
 	// Name Human-readable rule name.
@@ -795,17 +790,11 @@ type AccessRuleDescription struct {
 	// Overrides Qualified rules this rule overrides.
 	Overrides []RuleReference `json:"overrides"`
 
-	// RequirementText Human-readable requirement expression.
-	RequirementText string `json:"requirementText"`
-
 	// Rule Identifies the exact resolved semantics of one policy rule.
 	Rule RuleReference `json:"rule"`
 
 	// Scheme Identifies an immutable artifact participating in a composed operation.
 	Scheme ArtifactReference `json:"scheme"`
-
-	// WhenText Human-readable activation expression.
-	WhenText *string `json:"whenText,omitempty"`
 }
 
 // AccessRuleResult What a single qualified access rule decided about the marking.
@@ -3391,9 +3380,6 @@ type GuideRuleView struct {
 
 	// Rule Identifies the exact resolved semantics of one policy rule.
 	Rule RuleReference `json:"rule"`
-
-	// WhenText The rule's `when` condition in words. Set only on a computed rule.
-	WhenText *string `json:"whenText,omitempty"`
 }
 
 // GuideScanResult A guide rule matched by text scanning, with every span where the rule's keywords or matchers fired. Returned by the engine's `scanGuides` and the standalone `scanTextForRules` / `scanMultipleGuides` helpers.
