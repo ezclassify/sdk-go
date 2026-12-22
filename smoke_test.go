@@ -39,8 +39,8 @@ const (
 	smokeOutputs = "default,short"
 	// A Context whose guide nominates a finding in smokeGuideText.
 	// EZC_SMOKE_GUIDE_CONTEXT_ID and EZC_SMOKE_GUIDE_TEXT override them.
-	smokeGuideContextID = "capco-demo"
-	smokeGuideText      = "A test is scheduled for 12 March."
+	smokeGuideContextID = "cedar-valley"
+	smokeGuideText      = "The supplier bid is attached."
 )
 
 func smokeURL(t *testing.T) string {
@@ -117,7 +117,7 @@ func TestSmokeProcess(t *testing.T) {
 	})
 	var refusal *ezclassify.APIError
 	if !errors.As(err, &refusal) || refusal.StatusCode != 400 || refusal.Response == nil ||
-		refusal.Response.Code == nil || *refusal.Response.Code != "INVALID_INPUT" {
+		refusal.Response.Code != "INVALID_INPUT" {
 		t.Fatalf("full-preservation refusal = %T(%v), want typed 400 INVALID_INPUT", err, err)
 	}
 	if cx.ResolvedVersion() == "" {
@@ -178,7 +178,8 @@ func TestSmokeDecision(t *testing.T) {
 		},
 	})
 	var invalid *ezclassify.InvalidInputError
-	if !errors.As(err, &invalid) || invalid.Detail != "unknown-finding" {
+	if !errors.As(err, &invalid) || invalid.Detail == nil ||
+		invalid.Detail.Reason == nil || *invalid.Detail.Reason != "unknown-finding" {
 		t.Fatalf("decision on an unknown finding = %T(%v), want InvalidInputError with detail unknown-finding", err, err)
 	}
 }

@@ -35,7 +35,7 @@ Go 1.26.10+.
 
 ## Quickstart
 
-Start with the free developer runtime. It is one container that serves the built-in Contexts, such as `capco-demo` and `cedar-valley`, over real HTTP, with no license, credentials or account.
+Start with the free developer runtime. It is one container that serves the built-in Contexts, such as `tlp` and `cedar-valley`, over real HTTP, with no license, credentials or account.
 
 ```sh
 docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
@@ -110,33 +110,37 @@ The empty version lets the server choose: your Context token's default version, 
 
 ### Validate, roll up, check access
 
-The `capco-demo` Context is a demo subset of CAPCO. This validates a marking, rolls several markings up into one overall marking and checks access:
+Cedar Valley combines the markings on three files into one label for the packet.
+The district reader has the right clearance but lacks permission to see financial information.
 
 ```go
-cx := ezclassify.Connect("http://localhost:3000", "capco-demo", "1.0.0")
+cx := ezclassify.Connect("http://localhost:3000", "cedar-valley", "1.0.0")
 
-input := "SECRET//NOFORN"
+input := "CONFIDENTIAL//FINANCIAL INFORMATION"
 read, err := cx.Scheme.Validate(ctx, ezclassify.ContextSchemeValidateRequest{Marking: &input})
 if err != nil {
 	log.Fatal(err)
 }
-fmt.Println(read.Result.Rendered, read.Result.Valid) // SECRET//NOFORN true
+fmt.Println(read.Result.Rendered, read.Result.Valid) // CONFIDENTIAL//FINANCIAL INFORMATION true
 
 parts := []string{
-	"SECRET//REL TO USA, GBR, CAN",
-	"CONFIDENTIAL//REL TO USA, GBR",
-	"UNCLASSIFIED",
+	"INTERNAL//STUDENT TRANSPORTATION SERVICES",
+	"CONFIDENTIAL//FINANCIAL INFORMATION",
+	"PUBLIC",
 }
 overall, err := cx.Scheme.Aggregate(ctx, ezclassify.ContextSchemeAggregateRequest{Markings: &parts})
 if err != nil {
 	log.Fatal(err)
 }
-fmt.Println(overall.Result.Rendered) // SECRET//REL TO USA, GBR
+fmt.Println(overall.Result.Rendered) // CONFIDENTIAL//FINANCIAL INFORMATION
 
-marking := "SECRET//NOFORN"
+marking := "CONFIDENTIAL//FINANCIAL INFORMATION"
 dec, err := cx.Access.Check(ctx, ezclassify.ContextAccessCheckRequest{
-	Marking:        &marking,
-	UserAttributes: map[string]interface{}{"clearance": "SECRET", "nationality": "GBR"},
+	Marking: &marking,
+	UserAttributes: map[string]interface{}{
+		"clearance":               "CONFIDENTIAL",
+		"recipient_organizations": []string{"CEDAR_VALLEY_DISTRICT"},
+	},
 })
 if err != nil {
 	log.Fatal(err)
