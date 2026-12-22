@@ -30,6 +30,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check public examples
+        run: python3 .github/check-public-examples.py
+
       # spec/MANIFEST.json is editable in a pull request, so its values are read
       # inside the script and never interpolated into the shell.
       - name: Verify spec hash

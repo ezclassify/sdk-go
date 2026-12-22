@@ -341,13 +341,13 @@ func TestSchemeOps(t *testing.T) {
 func TestGuideOps(t *testing.T) {
 	ctx := context.Background()
 	srv, last := ctxServer(t, "1.0.0", map[string]string{
-		"/guide/scan":     `[{"rule":{"artifact":{"kind":"guide","id":"g1","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},"name":"Rule","outcome":{"rendered":"H"},"matchedKeywords":["secret"],"spans":[],"guideId":"g1"}]`,
+		"/guide/scan":     `[{"rule":{"artifact":{"kind":"guide","id":"g1","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},"name":"Rule","outcome":{"rendered":"H"},"matchedKeywords":["budget"],"spans":[],"guideId":"g1"}]`,
 		"/guide/evaluate": `{"selectedRules":[],"activeComputedRules":[],"targets":[{"rendered":"H","scheme":{"id":"s","kind":"scheme","version":"1.0.0"},"effectiveMarkings":["H"]}],"breakdown":[],"contributingBreakdown":[]}`,
 		"/guide/view":     `{"id":"g1","name":"Guide","description":"","categories":[],"uncategorized":[]}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 
-	scan, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{Text: "secret"})
+	scan, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{Text: "budget"})
 	if err != nil || len(scan.Result) != 1 || scan.Result[0].Rule.RuleID != "r1" {
 		t.Fatalf("Guide.Scan: %+v err=%v", scan, err)
 	}
@@ -382,7 +382,7 @@ func TestAccessOps(t *testing.T) {
 	srv, last := ctxServer(t, "1.0.0", map[string]string{
 		"/access/check": `{"granted":true,"rules":[{"rule":{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},"name":"Clr","outcome":"granted"}]}`,
 		"/access/describe-requirements": `{
-			"marking":"TS//NF","assertions":[],
+			"marking":"HIGH//STAFF","assertions":[],
 			"access":{"id":"ap","kind":"access","version":"1.0.0"},
 			"scheme":{"id":"s","kind":"scheme","version":"1.0.0"},
 			"appliedRules":[{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"}],
@@ -390,9 +390,9 @@ func TestAccessOps(t *testing.T) {
 				"rule":{"artifact":{"kind":"access","id":"ap","version":"1.0.0"},"ruleId":"r1","ruleDigest":"sha256:r1"},
 				"access":{"id":"ap","kind":"access","version":"1.0.0"},
 				"scheme":{"id":"s","kind":"scheme","version":"1.0.0"},
-				"name":"Nationality","description":"US only","attributesNeeded":["nationality"],"dependsOn":[],"overrides":[]
+				"name":"Role","description":"Staff only","attributesNeeded":["role"],"dependsOn":[],"overrides":[]
 			}],
-			"combinedAttributesNeeded":["nationality"]
+			"combinedAttributesNeeded":["role"]
 		}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
@@ -410,11 +410,11 @@ func TestAccessOps(t *testing.T) {
 		t.Fatalf("Access.Check body missing userAttributes: %s", last().body)
 	}
 
-	req, err := cx.Access.DescribeRequirements(ctx, ezclassify.ContextAccessDescribeRequirementsRequest{Marking: ptr("TS//NF")})
-	if err != nil || !slices.Equal(req.Result.CombinedAttributesNeeded, []string{"nationality"}) || len(req.Result.AppliedRules) != 1 || req.Result.AppliedRules[0].RuleID != "r1" {
+	req, err := cx.Access.DescribeRequirements(ctx, ezclassify.ContextAccessDescribeRequirementsRequest{Marking: ptr("HIGH//STAFF")})
+	if err != nil || !slices.Equal(req.Result.CombinedAttributesNeeded, []string{"role"}) || len(req.Result.AppliedRules) != 1 || req.Result.AppliedRules[0].RuleID != "r1" {
 		t.Fatalf("Access.DescribeRequirements: %+v err=%v", req, err)
 	}
-	if rules := req.Result.Rules; len(rules) != 1 || rules[0].Description == nil || *rules[0].Description != "US only" || !slices.Equal(rules[0].AttributesNeeded, req.Result.CombinedAttributesNeeded) {
+	if rules := req.Result.Rules; len(rules) != 1 || rules[0].Description == nil || *rules[0].Description != "Staff only" || !slices.Equal(rules[0].AttributesNeeded, req.Result.CombinedAttributesNeeded) {
 		t.Fatalf("access rules = %+v", rules)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/access/describe-requirements")
@@ -423,12 +423,12 @@ func TestAccessOps(t *testing.T) {
 func TestDocumentAudit(t *testing.T) {
 	ctx := context.Background()
 	srv, last := ctxServer(t, "1.0.0", map[string]string{
-		"/document/audit": `{"whole":"TS//NF","wholes":[],"parts":[],"unmarkedSpans":[],"proceduralFlags":["unmarked-content"],"overallVerdict":"mixed"}`,
+		"/document/audit": `{"whole":"HIGH//STAFF","wholes":[],"parts":[],"unmarkedSpans":[],"proceduralFlags":["unmarked-content"],"overallVerdict":"mixed"}`,
 	})
 	cx := ezclassify.Connect(srv.URL, "c", "1.0.0")
 
 	rep, err := cx.Document.Audit(ctx, ezclassify.ContextDocumentAuditRequest{Text: "a doc"})
-	if err != nil || rep.Result.Whole == nil || *rep.Result.Whole != "TS//NF" || string(rep.Result.OverallVerdict) != "mixed" {
+	if err != nil || rep.Result.Whole == nil || *rep.Result.Whole != "HIGH//STAFF" || string(rep.Result.OverallVerdict) != "mixed" {
 		t.Fatalf("Document.Audit: %+v err=%v", rep, err)
 	}
 	assertPath(t, last(), "/v1/ctx/c/1.0.0/document/audit")

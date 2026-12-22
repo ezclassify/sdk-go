@@ -13,14 +13,14 @@
 //
 //	docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 //
-// Then connect the client to the capco-demo Context and validate a marking:
+// Then connect the client to the cedar-valley Context and validate a marking:
 //
-//	cx := ezclassify.Connect("http://localhost:3000", "capco-demo", "1.0.0")
-//	input := "SECRET//NOFORN"
+//	cx := ezclassify.Connect("http://localhost:3000", "cedar-valley", "1.0.0")
+//	input := "CONFIDENTIAL//FINANCIAL INFORMATION"
 //	resp, err := cx.Scheme.Validate(ctx,
 //	    ezclassify.ContextSchemeValidateRequest{Marking: &input})
 //	if err != nil { log.Fatal(err) }
-//	fmt.Println(resp.Result.Rendered, resp.Result.Valid) // => SECRET//NOFORN true
+//	fmt.Println(resp.Result.Rendered, resp.Result.Valid) // => CONFIDENTIAL//FINANCIAL INFORMATION true
 //
 // To use your own runtime, change the base URL and supply credentials:
 //

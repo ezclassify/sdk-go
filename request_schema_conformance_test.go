@@ -676,7 +676,7 @@ var requestCases = []requestCase{
 		return err
 	}},
 	{"guide.scan", "guide/scan", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {
-		_, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{Text: "secret text", GuideID: ptr("g1")})
+		_, err := cx.Guide.Scan(ctx, ezclassify.ContextGuideScanRequest{Text: "budget text", GuideID: ptr("g1")})
 		return err
 	}},
 	{"guide.evaluate", "guide/evaluate", func(ctx context.Context, cx *ezclassify.EzClassifyContext) error {

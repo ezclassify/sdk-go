@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@a028f72d2a786b01c1d58280e1cb0b4ecaccefb5f22e590915e6428697ad2858 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@067517af1beb848d0dfc22126c46192bb4ce45477d9cff9c5905e30d9d180763 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -1205,11 +1205,20 @@ type ConceptDescription struct {
 	// Lines Pre-formatted lines for tooltip display (header, description, guidance, rules).
 	Lines []string `json:"lines"`
 
+	// Marking Authored part marking for the concept entry, for reference display.
+	Marking *string `json:"marking,omitempty"`
+
+	// MembersMarking Part marking for membership. When absent, display the concept marking.
+	MembersMarking *string `json:"membersMarking,omitempty"`
+
 	// Name The concept's display name.
 	Name string `json:"name"`
 
 	// Rules The scheme's rules that involve the concept, each as a sentence.
 	Rules *[]string `json:"rules,omitempty"`
+
+	// ViewsMarking Part marking for view values. When absent, display the concept marking.
+	ViewsMarking *string `json:"viewsMarking,omitempty"`
 }
 
 // ConceptModernization One deprecated-to-current concept substitution that processing applied before an access rule was evaluated.
@@ -1242,7 +1251,7 @@ type ConceptNotice struct {
 	// Type What kind of notice a concept carries.
 	Type ConceptNoticeType `json:"type"`
 
-	// Views The value a notice is registered under, keyed by view name, e.g. `{ ism: 'RD' }`.
+	// Views The value a notice is registered under, keyed by view name, e.g. `{ xml: 'N1' }`.
 	//
 	// Structurally the same map as `ViewLabels` and deliberately not the same type. A view label is how a view spells something for a reader; this is the token a view's own vocabulary files the notice under, and one is never substitutable for the other.
 	Views *NoticeViewValues `json:"views,omitempty"`
@@ -1339,8 +1348,14 @@ type ConceptView struct {
 	// ID Unique concept identifier.
 	ID string `json:"id"`
 
+	// Marking Authored part marking for the concept entry, for reference display.
+	Marking *string `json:"marking,omitempty"`
+
 	// Members For group concepts: the member concept IDs.
 	Members *[]string `json:"members,omitempty"`
+
+	// MembersMarking Part marking for membership. When absent, display the concept marking.
+	MembersMarking *string `json:"membersMarking,omitempty"`
 
 	// Name Human-readable display name.
 	Name string `json:"name"`
@@ -1385,6 +1400,9 @@ type ConceptView struct {
 
 	// Views Display representations keyed by view name; includes at least `'default'`.
 	Views map[string]string `json:"views"`
+
+	// ViewsMarking Part marking for view values. When absent, display the concept marking.
+	ViewsMarking *string `json:"viewsMarking,omitempty"`
 }
 
 // ConditionResult One named condition evaluated against the settled marking.
@@ -3711,13 +3729,13 @@ type Notice struct {
 	// Type What kind of notice a concept carries.
 	Type ConceptNoticeType `json:"type"`
 
-	// Views The value a notice is registered under, keyed by view name, e.g. `{ ism: 'RD' }`.
+	// Views The value a notice is registered under, keyed by view name, e.g. `{ xml: 'N1' }`.
 	//
 	// Structurally the same map as `ViewLabels` and deliberately not the same type. A view label is how a view spells something for a reader; this is the token a view's own vocabulary files the notice under, and one is never substitutable for the other.
 	Views *NoticeViewValues `json:"views,omitempty"`
 }
 
-// NoticeViewValues The value a notice is registered under, keyed by view name, e.g. `{ ism: 'RD' }`.
+// NoticeViewValues The value a notice is registered under, keyed by view name, e.g. `{ xml: 'N1' }`.
 //
 // Structurally the same map as `ViewLabels` and deliberately not the same type. A view label is how a view spells something for a reader; this is the token a view's own vocabulary files the notice under, and one is never substitutable for the other.
 type NoticeViewValues map[string]string
