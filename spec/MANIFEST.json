@@ -22,11 +22,11 @@
         },
         {
           "path": "tools/codegen/go.mod",
-          "sha256": "3ed8715f4833d1a43e9074084dbe6a87192b50e947fdfd43231649bba37cc1cf"
+          "sha256": "f2d755939538ad3570e02c0e7d91bf8c51c46f393091531de88fff30f55c2388"
         },
         {
           "path": "tools/codegen/go.sum",
-          "sha256": "f533367c5c97ed91cf8561617bdabec0cc526ac96bcde77bb67a2b6069cfa17b"
+          "sha256": "c7611585e693870856179c7774167f7d996ebc644113aedf69a86b6449f7b302"
         }
       ],
       "note": "sha256 is the go.sum h1: module hash - platform-independent and verifiable via `go mod verify`"
