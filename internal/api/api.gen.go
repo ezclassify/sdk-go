@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@067517af1beb848d0dfc22126c46192bb4ce45477d9cff9c5905e30d9d180763 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@6603c2220988e068155ef34bfffb4ac4ee40ef2bb7726e94cacce1bfdcccbba2 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -4692,6 +4692,9 @@ type WarningKind string
 // ApplicationID defines model for ApplicationId.
 type ApplicationID = string
 
+// ComponentID defines model for ComponentId.
+type ComponentID = string
+
 // IfNoneMatch defines model for IfNoneMatch.
 type IfNoneMatch = string
 
@@ -4734,12 +4737,18 @@ type UnprocessableEntity = ErrorResponse
 type CtxListParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxVersionsParams defines parameters for CtxVersions.
 type CtxVersionsParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxDescribeParams defines parameters for CtxDescribe.
@@ -4749,18 +4758,27 @@ type CtxDescribeParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxAccessCheckParams defines parameters for CtxAccessCheck.
 type CtxAccessCheckParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxAccessDescribeRequirementsParams defines parameters for CtxAccessDescribeRequirements.
 type CtxAccessDescribeRequirementsParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxAccessRulesParams defines parameters for CtxAccessRules.
@@ -4770,6 +4788,9 @@ type CtxAccessRulesParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxCrosswalkDescribeParams defines parameters for CtxCrosswalkDescribe.
@@ -4779,36 +4800,54 @@ type CtxCrosswalkDescribeParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxCrosswalkTranslateParams defines parameters for CtxCrosswalkTranslate.
 type CtxCrosswalkTranslateParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxDocumentAuditParams defines parameters for CtxDocumentAudit.
 type CtxDocumentAuditParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxDocumentDecisionParams defines parameters for CtxDocumentDecision.
 type CtxDocumentDecisionParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxGuideEvaluateParams defines parameters for CtxGuideEvaluate.
 type CtxGuideEvaluateParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxGuideScanParams defines parameters for CtxGuideScan.
 type CtxGuideScanParams struct {
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxGuideViewParams defines parameters for CtxGuideView.
@@ -4821,6 +4860,9 @@ type CtxGuideViewParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeSummaryParams defines parameters for CtxSchemeSummary.
@@ -4833,6 +4875,9 @@ type CtxSchemeSummaryParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeAggregateParams defines parameters for CtxSchemeAggregate.
@@ -4842,6 +4887,9 @@ type CtxSchemeAggregateParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeApplyPresetParams defines parameters for CtxSchemeApplyPreset.
@@ -4851,6 +4899,9 @@ type CtxSchemeApplyPresetParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeCategoriesParams defines parameters for CtxSchemeCategories.
@@ -4863,6 +4914,9 @@ type CtxSchemeCategoriesParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeCheckCoverageParams defines parameters for CtxSchemeCheckCoverage.
@@ -4872,6 +4926,9 @@ type CtxSchemeCheckCoverageParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeConceptsParams defines parameters for CtxSchemeConcepts.
@@ -4884,6 +4941,9 @@ type CtxSchemeConceptsParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeDescribeConceptParams defines parameters for CtxSchemeDescribeConcept.
@@ -4905,6 +4965,9 @@ type CtxSchemeDescribeConceptParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeDiffParams defines parameters for CtxSchemeDiff.
@@ -4914,6 +4977,9 @@ type CtxSchemeDiffParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeExplainParams defines parameters for CtxSchemeExplain.
@@ -4923,6 +4989,9 @@ type CtxSchemeExplainParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeFormatsParams defines parameters for CtxSchemeFormats.
@@ -4935,6 +5004,9 @@ type CtxSchemeFormatsParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeLabelPresetsParams defines parameters for CtxSchemeLabelPresets.
@@ -4947,6 +5019,9 @@ type CtxSchemeLabelPresetsParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeNoticesParams defines parameters for CtxSchemeNotices.
@@ -4956,6 +5031,9 @@ type CtxSchemeNoticesParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeProcessParams defines parameters for CtxSchemeProcess.
@@ -4965,6 +5043,9 @@ type CtxSchemeProcessParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeRenderParams defines parameters for CtxSchemeRender.
@@ -4974,6 +5055,9 @@ type CtxSchemeRenderParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeScanParams defines parameters for CtxSchemeScan.
@@ -4983,6 +5067,9 @@ type CtxSchemeScanParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeScopesParams defines parameters for CtxSchemeScopes.
@@ -4995,6 +5082,9 @@ type CtxSchemeScopesParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeSuggestParams defines parameters for CtxSchemeSuggest.
@@ -5004,6 +5094,9 @@ type CtxSchemeSuggestParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeSuggestForCategoriesParams defines parameters for CtxSchemeSuggestForCategories.
@@ -5013,6 +5106,9 @@ type CtxSchemeSuggestForCategoriesParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeValidateParams defines parameters for CtxSchemeValidate.
@@ -5022,6 +5118,9 @@ type CtxSchemeValidateParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxSchemeViewParams defines parameters for CtxSchemeView.
@@ -5034,6 +5133,9 @@ type CtxSchemeViewParams struct {
 
 	// XEzclassifyApplicationID Identifies the calling application for per-application usage reporting: the id the application is registered under. It is not a credential and authorizes nothing. A request without it, or with an id the deployment has not registered, is served the same way. An id is 1 to 128 printable ASCII characters (0x21 to 0x7E), with no spaces. A value that does not match is served and counted as unidentified.
 	XEzclassifyApplicationID *ApplicationID `json:"x-ezclassify-application-id,omitempty"`
+
+	// XEzclassifyComponentID Optional caller label for finding decisions in Studio. Use the same application ID across a product and distinct component IDs such as web and worker to narrow a search. Either header works independently. Use stable, non-sensitive labels. Neither grants access.
+	XEzclassifyComponentID *ComponentID `json:"x-ezclassify-component-id,omitempty"`
 }
 
 // CtxAccessCheckJSONRequestBody defines body for CtxAccessCheck for application/json ContentType.
@@ -7390,6 +7492,17 @@ func NewCtxListRequest(server string, params *CtxListParams) (*http.Request, err
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -7437,6 +7550,17 @@ func NewCtxVersionsRequest(server string, ctxID string, params *CtxVersionsParam
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
 		}
 
 	}
@@ -7504,6 +7628,17 @@ func NewCtxDescribeRequest(server string, ctxID string, version string, params *
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
@@ -7575,6 +7710,17 @@ func NewCtxAccessCheckRequestWithBody(server string, ctxID string, version strin
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -7644,6 +7790,17 @@ func NewCtxAccessDescribeRequirementsRequestWithBody(server string, ctxID string
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -7711,6 +7868,17 @@ func NewCtxAccessRulesRequest(server string, ctxID string, version string, param
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
+		}
+
 	}
 
 	return req, nil
@@ -7776,6 +7944,17 @@ func NewCtxCrosswalkDescribeRequest(server string, ctxID string, version string,
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
@@ -7847,6 +8026,17 @@ func NewCtxCrosswalkTranslateRequestWithBody(server string, ctxID string, versio
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -7914,6 +8104,17 @@ func NewCtxDocumentAuditRequestWithBody(server string, ctxID string, version str
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
 		}
 
 	}
@@ -7985,6 +8186,17 @@ func NewCtxDocumentDecisionRequestWithBody(server string, ctxID string, version 
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -8054,6 +8266,17 @@ func NewCtxGuideEvaluateRequestWithBody(server string, ctxID string, version str
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -8121,6 +8344,17 @@ func NewCtxGuideScanRequestWithBody(server string, ctxID string, version string,
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
 		}
 
 	}
@@ -8217,6 +8451,17 @@ func NewCtxGuideViewRequest(server string, ctxID string, version string, params 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
+		}
+
 	}
 
 	return req, nil
@@ -8309,6 +8554,17 @@ func NewCtxSchemeSummaryRequest(server string, ctxID string, version string, par
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
@@ -8407,6 +8663,17 @@ func NewCtxSchemeAggregateRequestWithBody(server string, ctxID string, version s
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -8503,6 +8770,17 @@ func NewCtxSchemeApplyPresetRequestWithBody(server string, ctxID string, version
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -8595,6 +8873,17 @@ func NewCtxSchemeCategoriesRequest(server string, ctxID string, version string, 
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
@@ -8693,6 +8982,17 @@ func NewCtxSchemeCheckCoverageRequestWithBody(server string, ctxID string, versi
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -8785,6 +9085,17 @@ func NewCtxSchemeConceptsRequest(server string, ctxID string, version string, pa
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
@@ -8909,6 +9220,17 @@ func NewCtxSchemeDescribeConceptRequest(server string, ctxID string, version str
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
+		}
+
 	}
 
 	return req, nil
@@ -9003,6 +9325,17 @@ func NewCtxSchemeDiffRequestWithBody(server string, ctxID string, version string
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
 		}
 
 	}
@@ -9101,6 +9434,17 @@ func NewCtxSchemeExplainRequestWithBody(server string, ctxID string, version str
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -9195,6 +9539,17 @@ func NewCtxSchemeFormatsRequest(server string, ctxID string, version string, par
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
+		}
+
 	}
 
 	return req, nil
@@ -9287,6 +9642,17 @@ func NewCtxSchemeLabelPresetsRequest(server string, ctxID string, version string
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
@@ -9385,6 +9751,17 @@ func NewCtxSchemeNoticesRequestWithBody(server string, ctxID string, version str
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -9479,6 +9856,17 @@ func NewCtxSchemeProcessRequestWithBody(server string, ctxID string, version str
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
 		}
 
 	}
@@ -9577,6 +9965,17 @@ func NewCtxSchemeRenderRequestWithBody(server string, ctxID string, version stri
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -9673,6 +10072,17 @@ func NewCtxSchemeScanRequestWithBody(server string, ctxID string, version string
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -9765,6 +10175,17 @@ func NewCtxSchemeScopesRequest(server string, ctxID string, version string, para
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
@@ -9863,6 +10284,17 @@ func NewCtxSchemeSuggestRequestWithBody(server string, ctxID string, version str
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -9957,6 +10389,17 @@ func NewCtxSchemeSuggestForCategoriesRequestWithBody(server string, ctxID string
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
 		}
 
 	}
@@ -10055,6 +10498,17 @@ func NewCtxSchemeValidateRequestWithBody(server string, ctxID string, version st
 			req.Header.Set("x-ezclassify-application-id", headerParam0)
 		}
 
+		if params.XEzclassifyComponentID != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam1)
+		}
+
 	}
 
 	return req, nil
@@ -10147,6 +10601,17 @@ func NewCtxSchemeViewRequest(server string, ctxID string, version string, params
 			}
 
 			req.Header.Set("x-ezclassify-application-id", headerParam1)
+		}
+
+		if params.XEzclassifyComponentID != nil {
+			var headerParam2 string
+
+			headerParam2, err = runtime.StyleParamWithOptions("simple", false, "x-ezclassify-component-id", *params.XEzclassifyComponentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("x-ezclassify-component-id", headerParam2)
 		}
 
 	}
