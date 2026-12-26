@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@6603c2220988e068155ef34bfffb4ac4ee40ef2bb7726e94cacce1bfdcccbba2 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@e3f551e88f3c474ad2396569659ea46ba91e866a601cfad0d903ece878324ec3 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -915,6 +915,8 @@ type Assertion struct {
 	//
 	// Four labels mean the engine derived the fact, so it derives the fact again each time it settles a marking. These are `infer`, `repair` with either `sourceRule` or `sourceCode`, `default` for a category default, and `whole` for a value a part took from its whole. When validate, process or explain settles a marking, a fact handed in under one of them is set aside and comes back only if the engine derives it again, so no label can make a removal silent.
 	//
+	// `replacement` marks a value a rule wrote in place of one the author wrote, with the rule in `sourceRule`. Unlike `infer`, the engine cannot derive it again, because the value that triggered the rule is gone. It is kept as given when a result's facts are handed back.
+	//
 	// Every other label is the author's statement and is kept as given: `parse` (read from text), `user` (handed in by a caller), `aggregate` (a value a rollup states as its own, even one a contributor derived or took from its whole), every other label the engine writes on a result, and any label a caller or host chooses, such as `stated`.
 	Source string `json:"source"`
 
@@ -1351,7 +1353,7 @@ type ConceptView struct {
 	// Marking Authored part marking for the concept entry, for reference display.
 	Marking *string `json:"marking,omitempty"`
 
-	// Members For group concepts: the member concept IDs.
+	// Members For group concepts: the member concept IDs. A group is expanded to its members only to compare it. A marking is written with the codes its author wrote, so a member stated beside its group is written too.
 	Members *[]string `json:"members,omitempty"`
 
 	// MembersMarking Part marking for membership. When absent, display the concept marking.
@@ -2883,7 +2885,7 @@ type Fix struct {
 
 // FormatHeaderAssociation A concept that heads the values of another category, resolved to the list it heads.
 //
-// A format writes some categories as a named heading followed by the values it introduces. The pairing lives in the authored field tree, which stays server-side, so it is resolved here: which concept is the heading, which category that concept belongs to, and which category's values it heads. A UI that groups values under their heading needs all three; nothing about the grammar that produced them comes with it.
+// A format writes some categories as a named heading followed by the values it introduces. The pairing is the one the scheme declares: the heading is a concept whose `list` names the category. The format supplies only the position. A concept written beside values that are not its list is not a heading and is not published here.
 type FormatHeaderAssociation struct {
 	// Category The category whose values the heading introduces.
 	Category string `json:"category"`
@@ -2900,6 +2902,31 @@ type FormatHeaderAssociation struct {
 
 // FormatHeaderPosition Whether a heading is written before or after the values it heads.
 type FormatHeaderPosition string
+
+// FormatPhrase Several values a format writes together that have a name or a written form of their own, with the text the format writes for them.
+//
+// A UI finds `text` in a rendered marking to show the values as one phrase instead of looking for each value's own spelling, which an irregular form does not contain.
+type FormatPhrase struct {
+	// Citation Where in the governing document the phrase was read from.
+	Citation *string `json:"citation,omitempty"`
+
+	// Concepts The concepts the text stands for, each with its category, in the order the format writes them.
+	//
+	// A scheme names the phrase by concept id alone. Each id is resolved here to the category of the group field that writes it, because a concept can belong to several categories, and the same concept in another of them is not part of this phrase. `value` is always absent: no concept of a phrase takes typed text.
+	Concepts []AssertionReference `json:"concepts"`
+
+	// Definition Human-readable definition of the phrase from its governing authority.
+	Definition *string `json:"definition,omitempty"`
+
+	// Guidance Usage guidance for when and how to apply the phrase.
+	Guidance *string `json:"guidance,omitempty"`
+
+	// Name Human-readable name of the phrase.
+	Name *string `json:"name,omitempty"`
+
+	// Text What this format writes for the values, whether or not it is irregular.
+	Text string `json:"text"`
+}
 
 // FormatSyntax A format's encoding: which framing it uses, and nothing about the settings that framing takes, which are authoring content.
 type FormatSyntax struct {
@@ -2955,6 +2982,9 @@ type FormatView struct {
 
 	// OutputView The view part of `id`, for a scheme that declares `render.surfaces`. It holds the plain view id, not the percent-encoded form `id` carries. Not a concept spelling view; that is `view`. Absent for a scheme whose formats are its outputs.
 	OutputView *string `json:"outputView,omitempty"`
+
+	// Phrases Phrases the scheme declares a written form for, in any format, that this format writes, each with the text this format writes for it.
+	Phrases *[]FormatPhrase `json:"phrases,omitempty"`
 
 	// Prefix Written once before the nonempty whole, when it is written unconditionally.
 	Prefix *string `json:"prefix,omitempty"`
@@ -3898,7 +3928,7 @@ type RecognitionCorrection struct {
 
 	// Reason Why recognition rewrote one span of the input on the way to a reading.
 	//
-	// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, and a prefix read in one of its `prefix_aliases`. The replacement is the spelling the form writes.
+	// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, a prefix read in one of its `prefix_aliases`, and a regular phrase for which the form writes one of its `phrase_replacements`. The replacement is the spelling the form writes.
 	Reason RecognitionCorrectionReason `json:"reason"`
 
 	// Replacement The canonical text it was read as.
@@ -3910,7 +3940,7 @@ type RecognitionCorrection struct {
 
 // RecognitionCorrectionReason Why recognition rewrote one span of the input on the way to a reading.
 //
-// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, and a prefix read in one of its `prefix_aliases`. The replacement is the spelling the form writes.
+// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, a prefix read in one of its `prefix_aliases`, and a regular phrase for which the form writes one of its `phrase_replacements`. The replacement is the spelling the form writes.
 type RecognitionCorrectionReason string
 
 // RecognitionLimit The ceilings recognition can reach.
@@ -3985,7 +4015,7 @@ type ReferenceSurfaceLabel struct {
 //
 // A caller that needs full-state preservation reads this. A caller that wants a human projection can ignore it and still get a useful string.
 type RenderAssessment struct {
-	// Collapsed Groups of facts that collapsed into one written equivalent.
+	// Collapsed Facts written as one, in lists: a concept with a broader one its text already implies, or a group with the members only its expansion added. A member the author stated is written, so it is not listed here.
 	Collapsed [][]AssertionReference `json:"collapsed"`
 
 	// Conflicts Fields that two assertions both claim.
