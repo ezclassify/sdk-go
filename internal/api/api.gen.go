@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@0a8a46aeb96d0841d85997a3f12e69c95c290a0d056f3d3decc583f997425ef6 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@47f9bcaee977ef86cb0703eb72817c9a78bbf2203a5ff2fba2c75e9d58b2d7e5 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -906,7 +906,12 @@ type Assertion struct {
 
 	// Refused True when this fact comes from a marking that was refused: one that was not valid or was not read completely. Every fact of such a result has it, and no fact of a marking that stands does.
 	//
-	// An access check refuses facts that have it. Every other operation ignores it and judges the facts it is given afresh, so an editor can show, correct and submit what was read.
+	// An answer made from facts that have it does not stand either:
+	//
+	// - A result that says whether it stands says it does not, and its facts   have the mark too: a rollup of assertion sets, a translation, and a   part read against its whole's facts. The error is `refused-assertion`.
+	// - An operation whose answer cannot say so throws `INVALID_INPUT`: an   access check, access requirements, rendering and collecting notices.
+	//
+	// Processing, validating, explaining and suggesting judge the facts as a marking of their own and ignore the mark, so an editor can show, correct and submit what was read.
 	Refused *bool `json:"refused,omitempty"`
 
 	// ReplacedConceptID The deprecated concept this assertion was modernized from.
@@ -1128,7 +1133,7 @@ type CheckCoverageResult struct {
 	// Explanations Explanations of the rollup in `rendered` by category.
 	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
-	// Missing Concepts the parts need that the whole does not carry, judged per category as described on this type. In a `pipeline` category whose findings are not narrowed, this can include a value the pipeline itself adds when it rolls the whole up with the parts. Empty when the whole lacks nothing.
+	// Missing Concepts the parts need that the whole does not carry, judged per category as described on this type. In a `pipeline` category whose findings are not narrowed, this can include a value the pipeline itself adds when it rolls the whole up with the parts. Empty when the whole lacks nothing. They are marked `refused` when the marking the parts come to does not stand.
 	Missing []Assertion `json:"missing"`
 
 	// MissingLabels Display labels for the concepts in `missing`, for showing to a person. A label appears once even when several concepts display the same way, so the list can be shorter than `missing` and is not aligned with it by position. Where the operation takes an output format, labels are spelled in it. Empty when `missing` is empty.
@@ -2238,6 +2243,8 @@ type CrosswalkCompletedTranslationResult struct {
 	SourceScheme ArtifactReference `json:"sourceScheme"`
 
 	// Status Completion state of a crosswalk that reached target-scheme processing.
+	//
+	// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
 	Status CrosswalkCompletedTranslationStatus `json:"status"`
 
 	// Target What validate answers about one marking: the facts it states once settled, whether they stand, and what a reader needs to show why not.
@@ -2254,6 +2261,8 @@ type CrosswalkCompletedTranslationResult struct {
 }
 
 // CrosswalkCompletedTranslationStatus Completion state of a crosswalk that reached target-scheme processing.
+//
+// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
 type CrosswalkCompletedTranslationStatus string
 
 // CrosswalkDescription Response body for GET /v1/ctx/{ctxId}/{version?}/crosswalk/describe: every crosswalk the context holds.
@@ -2471,13 +2480,13 @@ type DecisionProposalOrigin string
 
 // DiffResult Comparison of two assertion sets: which assertions were added, removed, or shared.
 type DiffResult struct {
-	// Added Assertions in the second marking and not the first.
+	// Added Assertions in the second marking and not the first. They are marked `refused` when the second marking does not stand.
 	Added []Assertion `json:"added"`
 
-	// Common Assertions in both markings, as the first marking holds them. Concept and category decide sameness; confidence, source and value are not compared.
+	// Common Assertions in both markings, as the first marking holds them. Concept and category decide sameness; confidence, source and value are not compared. They are marked `refused` when either marking does not stand.
 	Common []Assertion `json:"common"`
 
-	// Removed Assertions in the first marking and not the second.
+	// Removed Assertions in the first marking and not the second. They are marked `refused` when the first marking does not stand.
 	Removed []Assertion `json:"removed"`
 }
 
@@ -4662,7 +4671,7 @@ type ValidationError struct {
 	// ID Opaque identifier unique within this report's errors. Deterministic for an identical report. Never use it to join separate calls.
 	ID string `json:"id"`
 
-	// Kind Classifies the error. A rule failure has kind `rule`. A missing category or an unmet group has kind `required-category`. Both carry the authored id in `ruleId`. Other kinds include `single-category`, `part-coverage`, `part-excess`, `invalid-part`, `exceeds-whole`, `stand-in-requires-whole`, `unmatched-token`, `missing-assertion-value` and `invalid-assertion-value`. The set is open. Display `message` for an unfamiliar kind.
+	// Kind Classifies the error. A rule failure has kind `rule`. A missing category or an unmet group has kind `required-category`. Both carry the authored id in `ruleId`. Other kinds include `single-category`, `part-coverage`, `part-excess`, `invalid-part`, `exceeds-whole`, `stand-in-requires-whole`, `unmatched-token`, `refused-assertion`, `missing-assertion-value` and `invalid-assertion-value`. The set is open. Display `message` for an unfamiliar kind.
 	Kind string `json:"kind"`
 
 	// Message What is wrong, in words a person can act on.
