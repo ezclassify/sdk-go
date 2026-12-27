@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@e3f551e88f3c474ad2396569659ea46ba91e866a601cfad0d903ece878324ec3 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@0a8a46aeb96d0841d85997a3f12e69c95c290a0d056f3d3decc583f997425ef6 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -863,7 +863,7 @@ type AggregateResult struct {
 	// Notices The notices the scheme attaches to the concepts in `assertions`, collected the same way `SchemeEngine.collectNotices()` collects them. Always present, empty when the aggregate carries none, so a consumer can read the field without checking that it exists.
 	Notices []Notice `json:"notices"`
 
-	// Rendered The combined marking, written in the output format.
+	// Rendered The combined marking, written in the output format. When `valid` is false it shows only what could be combined, and is not a marking to use. The `refused` mark is on `assertions`. This text cannot carry it.
 	Rendered string `json:"rendered"`
 
 	// Valid True when the combined marking stands once settled, as `ValidateResult.valid` defines it.
@@ -903,6 +903,11 @@ type Assertion struct {
 
 	// Confidence Confidence assigned to an assertion by the processing pipeline.
 	Confidence AssertionConfidence `json:"confidence"`
+
+	// Refused True when this fact comes from a marking that was refused: one that was not valid or was not read completely. Every fact of such a result has it, and no fact of a marking that stands does.
+	//
+	// An access check refuses facts that have it. Every other operation ignores it and judges the facts it is given afresh, so an editor can show, correct and submit what was read.
+	Refused *bool `json:"refused,omitempty"`
 
 	// ReplacedConceptID The deprecated concept this assertion was modernized from.
 	//
@@ -1437,7 +1442,7 @@ type ContentEvidenceSpan struct {
 	Start int `json:"start"`
 }
 
-// ContextAccessCheckRequest Check access to a marking. Supply text, assertions or both. Additional assertions join the facts read from the text. Nonblank text must read as one complete valid marking on its own.
+// ContextAccessCheckRequest Check access to a marking. Supply text, assertions or both. Additional assertions join the facts read from the text. Nonblank text must read as one complete valid marking on its own. An assertion marked `refused` is not accepted: check the marking text instead.
 type ContextAccessCheckRequest struct {
 	// Assertions Facts to include with any facts read from `marking`.
 	Assertions *[]Assertion `json:"assertions,omitempty"`
@@ -3069,7 +3074,7 @@ type GuideCompiledDetail struct {
 
 // GuideCompiledResult Deterministic guide compilation for one authority basis and unit.
 type GuideCompiledResult struct {
-	// Assertions Effective compiled assertions, listed in print order as a validate result's are.
+	// Assertions Effective compiled assertions, listed in print order as a validate result's are. They cover every surface, so they are marked `refused` when the marking does not stand on any of them, even where `valid` says its own text does.
 	Assertions []Assertion `json:"assertions"`
 
 	// Basis Each accepted rule the marking rests on, one entry for each rule, ordered by guide id and version and then by the rule's place in its guide. Empty when the scheme records no basis. What the marking itself records is the scheme's: see `SchemeProvenanceBasisDoc`.
@@ -6059,7 +6064,7 @@ type ClientInterface interface {
 
 	// CtxAccessCheckWithBody Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6068,7 +6073,7 @@ type ClientInterface interface {
 
 	// CtxAccessCheck Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6544,7 +6549,7 @@ func (c *Client) CtxDescribe(ctx context.Context, ctxID string, version string, 
 
 // CtxAccessCheckWithBody Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6563,7 +6568,7 @@ func (c *Client) CtxAccessCheckWithBody(ctx context.Context, ctxID string, versi
 
 // CtxAccessCheck Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10776,7 +10781,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessCheckWithBodyWithResponse Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10785,7 +10790,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessCheckWithResponse Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17193,7 +17198,7 @@ func (c *ClientWithResponses) CtxDescribeWithResponse(ctx context.Context, ctxID
 
 // CtxAccessCheckWithBodyWithResponse Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17208,7 +17213,7 @@ func (c *ClientWithResponses) CtxAccessCheckWithBodyWithResponse(ctx context.Con
 
 // CtxAccessCheckWithResponse Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
