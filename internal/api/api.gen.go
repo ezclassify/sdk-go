@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@47f9bcaee977ef86cb0703eb72817c9a78bbf2203a5ff2fba2c75e9d58b2d7e5 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@da2a1ea8a01c72291a5558261a70262825143416fd5242dac1aac5f30fc4ad25 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -908,8 +908,10 @@ type Assertion struct {
 	//
 	// An answer made from facts that have it does not stand either:
 	//
-	// - A result that says whether it stands says it does not, and its facts   have the mark too: a rollup of assertion sets, a translation, and a   part read against its whole's facts. The error is `refused-assertion`.
+	// - A result that says whether it stands says it does not, and its facts   have the mark too: a rollup of assertion sets and a translation. The   error is `refused-assertion`.
 	// - An operation whose answer cannot say so throws `INVALID_INPUT`: an   access check, access requirements, rendering and collecting notices.
+	//
+	// A whole whose facts have the mark is no whole to compare with. A part or a rollup read against it keeps its own verdict, and the `whole-unverified` warning says it was not checked against its whole.
 	//
 	// Processing, validating, explaining and suggesting judge the facts as a marking of their own and ignore the mark, so an editor can show, correct and submit what was read.
 	Refused *bool `json:"refused,omitempty"`
@@ -2244,7 +2246,7 @@ type CrosswalkCompletedTranslationResult struct {
 
 	// Status Completion state of a crosswalk that reached target-scheme processing.
 	//
-	// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
+	// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, whether or not any fact was carried, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
 	Status CrosswalkCompletedTranslationStatus `json:"status"`
 
 	// Target What validate answers about one marking: the facts it states once settled, whether they stand, and what a reader needs to show why not.
@@ -2262,7 +2264,7 @@ type CrosswalkCompletedTranslationResult struct {
 
 // CrosswalkCompletedTranslationStatus Completion state of a crosswalk that reached target-scheme processing.
 //
-// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
+// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, whether or not any fact was carried, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
 type CrosswalkCompletedTranslationStatus string
 
 // CrosswalkDescription Response body for GET /v1/ctx/{ctxId}/{version?}/crosswalk/describe: every crosswalk the context holds.
@@ -6388,7 +6390,7 @@ type ClientInterface interface {
 
 	// CtxSchemeRenderWithBody Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6397,7 +6399,7 @@ type ClientInterface interface {
 
 	// CtxSchemeRender Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7243,7 +7245,7 @@ func (c *Client) CtxSchemeProcess(ctx context.Context, ctxID string, version str
 
 // CtxSchemeRenderWithBody Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7262,7 +7264,7 @@ func (c *Client) CtxSchemeRenderWithBody(ctx context.Context, ctxID string, vers
 
 // CtxSchemeRender Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -11123,7 +11125,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeRenderWithBodyWithResponse Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11132,7 +11134,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeRenderWithResponse Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17762,7 +17764,7 @@ func (c *ClientWithResponses) CtxSchemeProcessWithResponse(ctx context.Context, 
 
 // CtxSchemeRenderWithBodyWithResponse Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17777,7 +17779,7 @@ func (c *ClientWithResponses) CtxSchemeRenderWithBodyWithResponse(ctx context.Co
 
 // CtxSchemeRenderWithResponse Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
