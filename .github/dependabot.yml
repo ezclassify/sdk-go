@@ -22,7 +22,6 @@ updates:
       # cooldown here, Dependabot opens a bump the moment it lands and the
       # pull request fails its own quarantine gate.
       default-days: 7
-    labels: [dependencies]
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
@@ -38,7 +37,6 @@ updates:
     multi-ecosystem-group: routine
     cooldown:
       default-days: 7
-    labels: [dependencies, ci]
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
