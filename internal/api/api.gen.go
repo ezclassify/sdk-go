@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@da2a1ea8a01c72291a5558261a70262825143416fd5242dac1aac5f30fc4ad25 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@67050c8716de2d4a786a5e0419a5aad03c40d0d71385e300bd23cd73a357a602 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -837,6 +837,9 @@ type AggregateExplanation struct {
 	// Concepts Concept ids in the final result for `categoryId`, when applicable.
 	Concepts *[]string `json:"concepts,omitempty"`
 
+	// LeftOut Ids of concepts some part holds that a rollup step left out of the result, in this category or in one the same pipeline lists. `reason` names the same concepts in words. Absent when nothing was left out.
+	LeftOut *[]string `json:"leftOut,omitempty"`
+
 	// Reason Why these markings produced this outcome.
 	Reason string `json:"reason"`
 }
@@ -1113,6 +1116,8 @@ type ChangeAction string
 // In a `union` or `pipeline` category the scheme marks as a hierarchy root, a whole value ranked at or above a needed value also covers it.
 //
 // With no non-empty parts, a valid whole is covered and both lists are empty.
+//
+// The parts are rolled up by the same steps `aggregate` runs. Coverage compares a whole with that rollup; it does not check the scheme's steps themselves.
 //
 // `rendered` is the aggregate of the parts rendered in the requested format; the UI can display it directly as the computed rollup without a separate aggregate() round-trip.
 type CheckCoverageResult struct {
@@ -1876,6 +1881,8 @@ type ContextSchemeCoverageResult struct {
 	// In a `union` or `pipeline` category the scheme marks as a hierarchy root, a whole value ranked at or above a needed value also covers it.
 	//
 	// With no non-empty parts, a valid whole is covered and both lists are empty.
+	//
+	// The parts are rolled up by the same steps `aggregate` runs. Coverage compares a whole with that rollup; it does not check the scheme's steps themselves.
 	//
 	// `rendered` is the aggregate of the parts rendered in the requested format; the UI can display it directly as the computed rollup without a separate aggregate() round-trip.
 	Result CheckCoverageResult `json:"result"`
