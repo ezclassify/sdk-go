@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@806de45ecb453c64abc67bf04b1d0f75e50df1903e215a4fda590b8f53721688 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@7bf9577169719dfdd8a5332cae26558836a2ee760c47b607f673414751e4491f by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -837,7 +837,7 @@ type AggregateExplanation struct {
 	// Concepts Concept ids in the final result for `categoryId`, when applicable.
 	Concepts *[]string `json:"concepts,omitempty"`
 
-	// LeftOut Ids of concepts some part holds that a rollup step left out of the result: in a category the step decided, in a `list` that went with the concept heading it, or in any category when the step removes the concept. `reason` names the same concepts in words. Absent when nothing was left out.
+	// LeftOut Ids of concepts some part holds that a rollup step left out of the result: in a category the step decided, in a `list` that went with the concept heading it, or in any category when the step removes the concept. Also the members a group consumes, which stay in `assertions` and are not written. `reason` names the same concepts in words. Absent when nothing was left out.
 	LeftOut *[]string `json:"leftOut,omitempty"`
 
 	// Reason Why these markings produced this outcome.
@@ -1370,7 +1370,7 @@ type ConceptView struct {
 	// Marking Authored part marking for the concept entry, for reference display.
 	Marking *string `json:"marking,omitempty"`
 
-	// Members For group concepts: the member concept IDs. A group is expanded to its members only to compare it. A marking is written with the codes its author wrote, so a member stated beside its group is written too.
+	// Members For group concepts: the member concept IDs. A group is expanded to its members only to compare it. A marking is written with the codes its author wrote, so a member stated beside its group is written too. A group may consume its members in a rollup, which then writes only the group.
 	Members *[]string `json:"members,omitempty"`
 
 	// MembersMarking Part marking for membership. When absent, display the concept marking.
