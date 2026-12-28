@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@67050c8716de2d4a786a5e0419a5aad03c40d0d71385e300bd23cd73a357a602 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@806de45ecb453c64abc67bf04b1d0f75e50df1903e215a4fda590b8f53721688 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -837,7 +837,7 @@ type AggregateExplanation struct {
 	// Concepts Concept ids in the final result for `categoryId`, when applicable.
 	Concepts *[]string `json:"concepts,omitempty"`
 
-	// LeftOut Ids of concepts some part holds that a rollup step left out of the result, in this category or in one the same pipeline lists. `reason` names the same concepts in words. Absent when nothing was left out.
+	// LeftOut Ids of concepts some part holds that a rollup step left out of the result: in a category the step decided, in a `list` that went with the concept heading it, or in any category when the step removes the concept. `reason` names the same concepts in words. Absent when nothing was left out.
 	LeftOut *[]string `json:"leftOut,omitempty"`
 
 	// Reason Why these markings produced this outcome.
