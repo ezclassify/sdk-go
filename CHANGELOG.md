@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0-rc.0]
 
 `github.com/ezclassify/sdk-go` is the Go client for the EzClassify REST API. It
-needs Go 1.26.10 or newer.
+needs Go 1.26.12 or newer.
 
 With it an application can validate a marking, combine several markings into
 one, scan text with a guide, translate between schemes, and check whether a

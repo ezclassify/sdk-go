@@ -1,6 +1,6 @@
 module github.com/ezclassify/sdk-go
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/oapi-codegen/runtime v1.10.0

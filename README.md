@@ -3,7 +3,7 @@
 [![CI](https://github.com/ezclassify/sdk-go/actions/workflows/ci.yml/badge.svg)](https://github.com/ezclassify/sdk-go/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/ezclassify/sdk-go.svg)](https://pkg.go.dev/github.com/ezclassify/sdk-go)
 [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Go 1.26.10+](https://img.shields.io/badge/go-1.26.10%2B-00ADD8.svg)](go.mod)
+[![Go 1.26.12+](https://img.shields.io/badge/go-1.26.12%2B-00ADD8.svg)](go.mod)
 
 Go client library for the EzClassify REST API, shipped as a Go module. It is a classification marking parser, validator and rollup with need-to-know access checks: it validates security markings and sensitivity labels, rolls up input markings, and checks who may access a marked document. It works with IC Classification and Control Markings (CAPCO), Controlled Unclassified Information (CUI), Traffic Light Protocol (TLP) 2.0, Common Vulnerability Scoring System (CVSS), or marking rules you write yourself. It needs a running EzClassify runtime. The free developer runtime includes TLP 2.0, CVSS and demo subsets of CAPCO and CUI; the full CAPCO and CUI schemes are licensed content.
 
@@ -17,7 +17,7 @@ health and Context discovery use the deployment endpoint.
 
 ## Supported runtimes
 
-Go 1.26.10 or newer. Import the module directly in your application.
+Go 1.26.12 or newer. Import the module directly in your application.
 
 ## Install
 
@@ -31,7 +31,7 @@ Then import it under the module-root path:
 import "github.com/ezclassify/sdk-go"
 ```
 
-Go 1.26.10+.
+Go 1.26.12+.
 
 ## Quickstart
 
