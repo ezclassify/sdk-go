@@ -24,7 +24,7 @@ no value.
 
 ## [1.0.0]
 
-The first public release. An Apache-licensed HTTP client for a licensed
+The first official release. An Apache-licensed HTTP client for a licensed
 EzClassify REST runtime, importable as `github.com/ezclassify/sdk-go` with
 package name `ezclassify`. It contains generated wire models and client
 ergonomics, not the proprietary engine or enterprise content. It records a
