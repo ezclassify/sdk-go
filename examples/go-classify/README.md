@@ -17,7 +17,7 @@ Go client working before you have one, run [`examples/basic`](../basic/README.md
 or [`examples/server-tour`](../server-tour/README.md) against the replay server.
 
 The Context is `cedar-valley-protection`, a community-content Context. You need
-Go 1.26.10 or newer.
+Go 1.26.12 or newer.
 
 ## Run it against your runtime
 

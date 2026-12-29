@@ -262,7 +262,7 @@ func replayThroughPublicContext(t *testing.T, key semanticContextKey, operation 
 	var value any
 	var err error
 	switch operation {
-	case "auditDocument", "cliDocument":
+	case "auditDocument":
 		var request ezclassify.ContextDocumentAuditRequest
 		decodePayload(t, payload, &request)
 		if invalidUnicode {
@@ -317,7 +317,6 @@ func canonicalPayload(t *testing.T, operation string, raw json.RawMessage) map[s
 	documentKeys := []string{"text", "guideDeterminations", "responseProfile", "documentDate", "actor"}
 	keys := map[string][]string{
 		"auditDocument":              documentKeys,
-		"cliDocument":                documentKeys,
 		"documentDecision":           append([]string{"determination"}, documentKeys...),
 		"documentAccessRequirements": {"marking", "assertions"},
 	}[operation]
@@ -368,7 +367,7 @@ func newSemanticContextServer(t *testing.T, key semanticContextKey, operation st
 		server.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-EzClassify-Resolved-Version", key.Version)
-		expectedSuffix := map[string]string{"auditDocument": "/document/audit", "cliDocument": "/document/audit", "documentDecision": "/document/decision", "documentAccessRequirements": "/access/describe-requirements"}[operation]
+		expectedSuffix := map[string]string{"auditDocument": "/document/audit", "documentDecision": "/document/decision", "documentAccessRequirements": "/access/describe-requirements"}[operation]
 		if !strings.HasPrefix(r.URL.Path, "/v1/ctx/"+key.ID+"/"+key.Version+"/") || !strings.HasSuffix(r.URL.Path, expectedSuffix) {
 			t.Errorf("unexpected route %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)

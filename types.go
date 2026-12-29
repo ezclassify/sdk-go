@@ -141,6 +141,7 @@ type (
 	Fix                                      = api.Fix
 	FormatHeaderAssociation                  = api.FormatHeaderAssociation
 	FormatHeaderPosition                     = api.FormatHeaderPosition
+	FormatPhrase                             = api.FormatPhrase
 	FormatSyntax                             = api.FormatSyntax
 	FormatSyntaxType                         = api.FormatSyntaxType
 	FormatView                               = api.FormatView

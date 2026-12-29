@@ -6,7 +6,7 @@ requests, commit format), see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Local development
 
-Go 1.26.10+, matching [`go.mod`](go.mod), with the standard toolchain. The `Makefile` wraps the same commands.
+Go 1.26.12+, matching [`go.mod`](go.mod), with the standard toolchain. The `Makefile` wraps the same commands.
 
 ```sh
 go build ./...

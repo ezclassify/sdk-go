@@ -333,6 +333,7 @@ ezclassify, type EzClassifyContext struct, Schemes *ContextSchemes
 ezclassify, type Fix = api.Fix
 ezclassify, type FormatHeaderAssociation = api.FormatHeaderAssociation
 ezclassify, type FormatHeaderPosition = api.FormatHeaderPosition
+ezclassify, type FormatPhrase = api.FormatPhrase
 ezclassify, type FormatSyntax = api.FormatSyntax
 ezclassify, type FormatSyntaxType = api.FormatSyntaxType
 ezclassify, type FormatView = api.FormatView
