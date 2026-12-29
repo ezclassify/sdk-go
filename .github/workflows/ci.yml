@@ -45,11 +45,13 @@ jobs:
               sys.exit(f'spec/openapi.yaml SHA mismatch\n  MANIFEST: {expected}\n  actual:   {actual}')
           PY
 
-      # Generation and consumer tests use the supported, patched Go floor.
-      - name: Set up Go for code generation
+      # Everything up to the second toolchain runs on the minimum that go.mod
+      # declares: the first release of the oldest Go line still supported
+      # upstream. A module that needs anything newer fails here.
+      - name: Set up the minimum Go version
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          go-version: "1.26.12"
+          go-version-file: go.mod
           cache: true
 
       # vendor/ carries upstream module sources verbatim, so the gofmt gate
@@ -141,16 +143,22 @@ jobs:
             echo "smoke ok: $ex"
           done
 
-      # govulncheck reports findings in the standard library of whatever
-      # toolchain it runs under, so it runs last with the current Go release
-      # rather than the consumer floor above. This is the one unpinned
-      # toolchain on purpose: the advisory database expects stdlib findings to
-      # be fixed in the newest patch release. The scanner itself stays pinned.
-      - name: Set up current Go for the vulnerability scan
+      # The newest Go release gets the same build, vet and tests. The
+      # vulnerability scan runs here too, because govulncheck reports findings
+      # in the standard library of whatever toolchain it runs under and those
+      # are fixed in the newest patch release. This is the one unpinned
+      # toolchain on purpose. The scanner itself stays pinned.
+      - name: Set up the newest Go version
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version: "stable"
           cache: true
+
+      - name: Build, vet and test on the newest Go version
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./...
 
       - name: Vulnerability scan
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
@@ -173,7 +181,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          go-version: "1.26.12"
+          go-version-file: go.mod
           cache: true
 
       # The ci job runs this only when a dependency changed, so the release
