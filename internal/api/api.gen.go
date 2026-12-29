@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@6603c2220988e068155ef34bfffb4ac4ee40ef2bb7726e94cacce1bfdcccbba2 by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@6c1c6cb3b56414737e9d0791fed27ab72ee689a348db368f8e68e0d5f150752e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
@@ -837,6 +837,9 @@ type AggregateExplanation struct {
 	// Concepts Concept ids in the final result for `categoryId`, when applicable.
 	Concepts *[]string `json:"concepts,omitempty"`
 
+	// LeftOut Ids of concepts some part holds that a rollup step left out of the result: in a category the step decided, in a `list` that went with the concept heading it, or in any category when the step removes the concept. Also the members a group consumes, which stay in `assertions` and are not written. `reason` names the same concepts in words, with the group that consumed them, and says so when a group consumed nothing because the result would read back differently. Absent when nothing was left out.
+	LeftOut *[]string `json:"leftOut,omitempty"`
+
 	// Reason Why these markings produced this outcome.
 	Reason string `json:"reason"`
 }
@@ -863,7 +866,7 @@ type AggregateResult struct {
 	// Notices The notices the scheme attaches to the concepts in `assertions`, collected the same way `SchemeEngine.collectNotices()` collects them. Always present, empty when the aggregate carries none, so a consumer can read the field without checking that it exists.
 	Notices []Notice `json:"notices"`
 
-	// Rendered The combined marking, written in the output format.
+	// Rendered The combined marking, written in the output format. When `valid` is false it shows only what could be combined, and is not a marking to use. The `refused` mark is on `assertions`. This text cannot carry it.
 	Rendered string `json:"rendered"`
 
 	// Valid True when the combined marking stands once settled, as `ValidateResult.valid` defines it.
@@ -904,6 +907,18 @@ type Assertion struct {
 	// Confidence Confidence assigned to an assertion by the processing pipeline.
 	Confidence AssertionConfidence `json:"confidence"`
 
+	// Refused True when this fact comes from a marking that was refused: one that was not valid or was not read completely. Every fact of such a result has it, and no fact of a marking that stands does.
+	//
+	// An answer made from facts that have it does not stand either:
+	//
+	// - A result that says whether it stands says it does not, and its facts   have the mark too: a rollup of assertion sets and a translation. The   error is `refused-assertion`.
+	// - An operation whose answer cannot say so throws `INVALID_INPUT`: an   access check, access requirements, rendering and collecting notices.
+	//
+	// A whole whose facts have the mark is no whole to compare with. A part or a rollup read against it keeps its own verdict, and the `whole-unverified` warning says it was not checked against its whole.
+	//
+	// Processing, validating, explaining and suggesting judge the facts as a marking of their own and ignore the mark, so an editor can show, correct and submit what was read.
+	Refused *bool `json:"refused,omitempty"`
+
 	// ReplacedConceptID The deprecated concept this assertion was modernized from.
 	//
 	// Set when processing rewrote a deprecated concept into the replacement its scheme declares. `conceptId` is the current concept every downstream stage evaluates; this field records what the data was actually marked with, so an explanation can show the substitution ("concept A was replaced by concept B; B is what your access was compared against") instead of silently presenting a concept the document never carried.
@@ -914,6 +929,8 @@ type Assertion struct {
 	// Source Where this assertion came from. An open string: the engine labels the facts it adds, and a caller or a host may label the facts it hands in however it likes.
 	//
 	// Four labels mean the engine derived the fact, so it derives the fact again each time it settles a marking. These are `infer`, `repair` with either `sourceRule` or `sourceCode`, `default` for a category default, and `whole` for a value a part took from its whole. When validate, process or explain settles a marking, a fact handed in under one of them is set aside and comes back only if the engine derives it again, so no label can make a removal silent.
+	//
+	// `replacement` marks a value a rule wrote in place of one the author wrote, with the rule in `sourceRule`. Unlike `infer`, the engine cannot derive it again, because the value that triggered the rule is gone. It is kept as given when a result's facts are handed back.
 	//
 	// Every other label is the author's statement and is kept as given: `parse` (read from text), `user` (handed in by a caller), `aggregate` (a value a rollup states as its own, even one a contributor derived or took from its whole), every other label the engine writes on a result, and any label a caller or host chooses, such as `stated`.
 	Source string `json:"source"`
@@ -1094,11 +1111,13 @@ type ChangeAction string
 //
 // In a `first` category the parts roll up to one value and the rollup has no restrictive direction, so the whole must state that value. A whole that states a different one is reported once, under `missing`, as the value it should state, and never under `excess`. In such a category that holds several values, values the whole states beyond the picked one are not reported.
 //
-// In a category where the scheme has an `expand_group` rule, a whole that carries every member a group declares in that category states the group, and the group is not missing from it. This does not apply to a category whose rollup has no restrictive direction (`first`), where the whole must state what the parts roll up to as it is.
+// In a category where the scheme has an `expand_group` rule, a whole that carries every member an expandable group declares in that category states the group, and the group is not missing from it. This does not apply to a category whose rollup has no restrictive direction (`first`), where the whole must state what the parts roll up to as it is.
 //
 // In a `union` or `pipeline` category the scheme marks as a hierarchy root, a whole value ranked at or above a needed value also covers it.
 //
 // With no non-empty parts, a valid whole is covered and both lists are empty.
+//
+// The parts are rolled up by the same steps `aggregate` runs. Coverage compares a whole with that rollup; it does not check the scheme's steps themselves.
 //
 // `rendered` is the aggregate of the parts rendered in the requested format; the UI can display it directly as the computed rollup without a separate aggregate() round-trip.
 type CheckCoverageResult struct {
@@ -1121,7 +1140,7 @@ type CheckCoverageResult struct {
 	// Explanations Explanations of the rollup in `rendered` by category.
 	Explanations *[]AggregateExplanation `json:"explanations,omitempty"`
 
-	// Missing Concepts the parts need that the whole does not carry, judged per category as described on this type. In a `pipeline` category whose findings are not narrowed, this can include a value the pipeline itself adds when it rolls the whole up with the parts. Empty when the whole lacks nothing.
+	// Missing Concepts the parts need that the whole does not carry, judged per category as described on this type. In a `pipeline` category whose findings are not narrowed, this can include a value the pipeline itself adds when it rolls the whole up with the parts. Empty when the whole lacks nothing. They are marked `refused` when the marking the parts come to does not stand.
 	Missing []Assertion `json:"missing"`
 
 	// MissingLabels Display labels for the concepts in `missing`, for showing to a person. A label appears once even when several concepts display the same way, so the list can be shorter than `missing` and is not aligned with it by position. Where the operation takes an output format, labels are spelled in it. Empty when `missing` is empty.
@@ -1351,7 +1370,7 @@ type ConceptView struct {
 	// Marking Authored part marking for the concept entry, for reference display.
 	Marking *string `json:"marking,omitempty"`
 
-	// Members For group concepts: the member concept IDs.
+	// Members For group concepts: the member concept IDs. The scheme's `expandable` says whether the group stands for them when markings are compared.
 	Members *[]string `json:"members,omitempty"`
 
 	// MembersMarking Part marking for membership. When absent, display the concept marking.
@@ -1435,7 +1454,7 @@ type ContentEvidenceSpan struct {
 	Start int `json:"start"`
 }
 
-// ContextAccessCheckRequest Check access to a marking. Supply text, assertions or both. Additional assertions join the facts read from the text. Nonblank text must read as one complete valid marking on its own.
+// ContextAccessCheckRequest Check access to a marking. Supply text, assertions or both. Additional assertions join the facts read from the text. Nonblank text must read as one complete valid marking on its own. An assertion marked `refused` is not accepted: check the marking text instead.
 type ContextAccessCheckRequest struct {
 	// Assertions Facts to include with any facts read from `marking`.
 	Assertions *[]Assertion `json:"assertions,omitempty"`
@@ -1857,11 +1876,13 @@ type ContextSchemeCoverageResult struct {
 	//
 	// In a `first` category the parts roll up to one value and the rollup has no restrictive direction, so the whole must state that value. A whole that states a different one is reported once, under `missing`, as the value it should state, and never under `excess`. In such a category that holds several values, values the whole states beyond the picked one are not reported.
 	//
-	// In a category where the scheme has an `expand_group` rule, a whole that carries every member a group declares in that category states the group, and the group is not missing from it. This does not apply to a category whose rollup has no restrictive direction (`first`), where the whole must state what the parts roll up to as it is.
+	// In a category where the scheme has an `expand_group` rule, a whole that carries every member an expandable group declares in that category states the group, and the group is not missing from it. This does not apply to a category whose rollup has no restrictive direction (`first`), where the whole must state what the parts roll up to as it is.
 	//
 	// In a `union` or `pipeline` category the scheme marks as a hierarchy root, a whole value ranked at or above a needed value also covers it.
 	//
 	// With no non-empty parts, a valid whole is covered and both lists are empty.
+	//
+	// The parts are rolled up by the same steps `aggregate` runs. Coverage compares a whole with that rollup; it does not check the scheme's steps themselves.
 	//
 	// `rendered` is the aggregate of the parts rendered in the requested format; the UI can display it directly as the computed rollup without a separate aggregate() round-trip.
 	Result CheckCoverageResult `json:"result"`
@@ -2231,6 +2252,8 @@ type CrosswalkCompletedTranslationResult struct {
 	SourceScheme ArtifactReference `json:"sourceScheme"`
 
 	// Status Completion state of a crosswalk that reached target-scheme processing.
+	//
+	// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, whether or not any fact was carried, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
 	Status CrosswalkCompletedTranslationStatus `json:"status"`
 
 	// Target What validate answers about one marking: the facts it states once settled, whether they stand, and what a reader needs to show why not.
@@ -2247,6 +2270,8 @@ type CrosswalkCompletedTranslationResult struct {
 }
 
 // CrosswalkCompletedTranslationStatus Completion state of a crosswalk that reached target-scheme processing.
+//
+// With `invalid-source` the source marking does not stand, so neither does the translation: the target is not valid, whether or not any fact was carried, and its facts are marked `refused` as the source's are. They show what the parts that were read map to.
 type CrosswalkCompletedTranslationStatus string
 
 // CrosswalkDescription Response body for GET /v1/ctx/{ctxId}/{version?}/crosswalk/describe: every crosswalk the context holds.
@@ -2464,13 +2489,13 @@ type DecisionProposalOrigin string
 
 // DiffResult Comparison of two assertion sets: which assertions were added, removed, or shared.
 type DiffResult struct {
-	// Added Assertions in the second marking and not the first.
+	// Added Assertions in the second marking and not the first. They are marked `refused` when the second marking does not stand.
 	Added []Assertion `json:"added"`
 
-	// Common Assertions in both markings, as the first marking holds them. Concept and category decide sameness; confidence, source and value are not compared.
+	// Common Assertions in both markings, as the first marking holds them. Concept and category decide sameness; confidence, source and value are not compared. They are marked `refused` when either marking does not stand.
 	Common []Assertion `json:"common"`
 
-	// Removed Assertions in the first marking and not the second.
+	// Removed Assertions in the first marking and not the second. They are marked `refused` when the first marking does not stand.
 	Removed []Assertion `json:"removed"`
 }
 
@@ -2883,7 +2908,7 @@ type Fix struct {
 
 // FormatHeaderAssociation A concept that heads the values of another category, resolved to the list it heads.
 //
-// A format writes some categories as a named heading followed by the values it introduces. The pairing lives in the authored field tree, which stays server-side, so it is resolved here: which concept is the heading, which category that concept belongs to, and which category's values it heads. A UI that groups values under their heading needs all three; nothing about the grammar that produced them comes with it.
+// A format writes some categories as a named heading followed by the values it introduces. The pairing is the one the scheme declares: the heading is a concept whose `list` names the category. The format supplies only the position. A concept written beside values that are not its list is not a heading and is not published here.
 type FormatHeaderAssociation struct {
 	// Category The category whose values the heading introduces.
 	Category string `json:"category"`
@@ -2900,6 +2925,31 @@ type FormatHeaderAssociation struct {
 
 // FormatHeaderPosition Whether a heading is written before or after the values it heads.
 type FormatHeaderPosition string
+
+// FormatPhrase Several values a format writes together that have a name or a written form of their own, with the text the format writes for them.
+//
+// A UI finds `text` in a rendered marking to show the values as one phrase instead of looking for each value's own spelling, which an irregular form does not contain.
+type FormatPhrase struct {
+	// Citation Where in the governing document the phrase was read from.
+	Citation *string `json:"citation,omitempty"`
+
+	// Concepts The concepts the text stands for, each with its category, in the order the format writes them.
+	//
+	// A scheme names the phrase by concept id alone. Each id is resolved here to the category of the group field that writes it, because a concept can belong to several categories, and the same concept in another of them is not part of this phrase. `value` is always absent: no concept of a phrase takes typed text.
+	Concepts []AssertionReference `json:"concepts"`
+
+	// Definition Human-readable definition of the phrase from its governing authority.
+	Definition *string `json:"definition,omitempty"`
+
+	// Guidance Usage guidance for when and how to apply the phrase.
+	Guidance *string `json:"guidance,omitempty"`
+
+	// Name Human-readable name of the phrase.
+	Name *string `json:"name,omitempty"`
+
+	// Text What this format writes for the values, whether or not it is irregular.
+	Text string `json:"text"`
+}
 
 // FormatSyntax A format's encoding: which framing it uses, and nothing about the settings that framing takes, which are authoring content.
 type FormatSyntax struct {
@@ -2955,6 +3005,9 @@ type FormatView struct {
 
 	// OutputView The view part of `id`, for a scheme that declares `render.surfaces`. It holds the plain view id, not the percent-encoded form `id` carries. Not a concept spelling view; that is `view`. Absent for a scheme whose formats are its outputs.
 	OutputView *string `json:"outputView,omitempty"`
+
+	// Phrases Phrases the scheme declares a written form for, in any format, that this format writes, each with the text this format writes for it.
+	Phrases *[]FormatPhrase `json:"phrases,omitempty"`
 
 	// Prefix Written once before the nonempty whole, when it is written unconditionally.
 	Prefix *string `json:"prefix,omitempty"`
@@ -3039,7 +3092,7 @@ type GuideCompiledDetail struct {
 
 // GuideCompiledResult Deterministic guide compilation for one authority basis and unit.
 type GuideCompiledResult struct {
-	// Assertions Effective compiled assertions, listed in print order as a validate result's are.
+	// Assertions Effective compiled assertions, listed in print order as a validate result's are. They cover every surface, so they are marked `refused` when the marking does not stand on any of them, even where `valid` says its own text does.
 	Assertions []Assertion `json:"assertions"`
 
 	// Basis Each accepted rule the marking rests on, one entry for each rule, ordered by guide id and version and then by the rule's place in its guide. Empty when the scheme records no basis. What the marking itself records is the scheme's: see `SchemeProvenanceBasisDoc`.
@@ -3898,7 +3951,7 @@ type RecognitionCorrection struct {
 
 	// Reason Why recognition rewrote one span of the input on the way to a reading.
 	//
-	// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, and a prefix read in one of its `prefix_aliases`. The replacement is the spelling the form writes.
+	// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, a prefix read in one of its `prefix_aliases`, and a regular phrase for which the form writes one of its `phrase_replacements`. The replacement is the spelling the form writes.
 	Reason RecognitionCorrectionReason `json:"reason"`
 
 	// Replacement The canonical text it was read as.
@@ -3910,7 +3963,7 @@ type RecognitionCorrection struct {
 
 // RecognitionCorrectionReason Why recognition rewrote one span of the input on the way to a reading.
 //
-// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, and a prefix read in one of its `prefix_aliases`. The replacement is the spelling the form writes.
+// `alias` covers a concept read in a spelling the reading form does not write, the spelling another of the concept's views gives among them, a prefix read in one of its `prefix_aliases`, and a regular phrase for which the form writes one of its `phrase_replacements`. The replacement is the spelling the form writes.
 type RecognitionCorrectionReason string
 
 // RecognitionLimit The ceilings recognition can reach.
@@ -3985,7 +4038,7 @@ type ReferenceSurfaceLabel struct {
 //
 // A caller that needs full-state preservation reads this. A caller that wants a human projection can ignore it and still get a useful string.
 type RenderAssessment struct {
-	// Collapsed Groups of facts that collapsed into one written equivalent.
+	// Collapsed Facts written as one, in lists: a concept with a broader one its text already implies, or a group with the members only its expansion added. A member the author stated is written, so it is not listed here.
 	Collapsed [][]AssertionReference `json:"collapsed"`
 
 	// Conflicts Fields that two assertions both claim.
@@ -4627,7 +4680,7 @@ type ValidationError struct {
 	// ID Opaque identifier unique within this report's errors. Deterministic for an identical report. Never use it to join separate calls.
 	ID string `json:"id"`
 
-	// Kind Classifies the error. A rule failure has kind `rule`. A missing category or an unmet group has kind `required-category`. Both carry the authored id in `ruleId`. Other kinds include `single-category`, `part-coverage`, `part-excess`, `invalid-part`, `exceeds-whole`, `stand-in-requires-whole`, `unmatched-token`, `missing-assertion-value` and `invalid-assertion-value`. The set is open. Display `message` for an unfamiliar kind.
+	// Kind Classifies the error. A rule failure has kind `rule`. A missing category or an unmet group has kind `required-category`. Both carry the authored id in `ruleId`. Other kinds include `single-category`, `part-coverage`, `part-excess`, `invalid-part`, `exceeds-whole`, `stand-in-requires-whole`, `unmatched-token`, `refused-assertion`, `missing-assertion-value` and `invalid-assertion-value`. The set is open. Display `message` for an unfamiliar kind.
 	Kind string `json:"kind"`
 
 	// Message What is wrong, in words a person can act on.
@@ -6029,7 +6082,7 @@ type ClientInterface interface {
 
 	// CtxAccessCheckWithBody Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6038,7 +6091,7 @@ type ClientInterface interface {
 
 	// CtxAccessCheck Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6344,7 +6397,7 @@ type ClientInterface interface {
 
 	// CtxSchemeRenderWithBody Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6353,7 +6406,7 @@ type ClientInterface interface {
 
 	// CtxSchemeRender Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6514,7 +6567,7 @@ func (c *Client) CtxDescribe(ctx context.Context, ctxID string, version string, 
 
 // CtxAccessCheckWithBody Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6533,7 +6586,7 @@ func (c *Client) CtxAccessCheckWithBody(ctx context.Context, ctxID string, versi
 
 // CtxAccessCheck Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7199,7 +7252,7 @@ func (c *Client) CtxSchemeProcess(ctx context.Context, ctxID string, version str
 
 // CtxSchemeRenderWithBody Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7218,7 +7271,7 @@ func (c *Client) CtxSchemeRenderWithBody(ctx context.Context, ctxID string, vers
 
 // CtxSchemeRender Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10746,7 +10799,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessCheckWithBodyWithResponse Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10755,7 +10808,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxAccessCheckWithResponse Check access decision in a context
 	//
-	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+	// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11079,7 +11132,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeRenderWithBodyWithResponse Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11088,7 +11141,7 @@ type ClientWithResponsesInterface interface {
 
 	// CtxSchemeRenderWithResponse Render assertions in a context
 	//
-	// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+	// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17163,7 +17216,7 @@ func (c *ClientWithResponses) CtxDescribeWithResponse(ctx context.Context, ctxID
 
 // CtxAccessCheckWithBodyWithResponse Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17178,7 +17231,7 @@ func (c *ClientWithResponses) CtxAccessCheckWithBodyWithResponse(ctx context.Con
 
 // CtxAccessCheckWithResponse Check access decision in a context
 //
-// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
+// Evaluates the context's access policy against a TARGET (a `marking` string or its structured `assertions` form, merged when both are given) and the SUBJECT (`userAttributes`), with optional comparison `environment`. When decision audit is enabled, configured JSON Pointer paths select required user and resource identifiers from `environment`. Text that does not read as one complete valid marking is refused with 400, and so is any assertion marked `refused`, which came from such a marking. An empty `assertions` array is a blank marking and carries no such mark, so check `valid` on the result the facts came from, or send the marking text. The :version segment may be omitted to default to "latest". A call that reaches the deployment's work ceiling is refused with 413 and code `WORK_LIMIT`, never answered as a denial, so `granted: false` always means a rule denied. A body over the deployment's size limit is refused with 413 and code `BODY_LIMIT`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17718,7 +17771,7 @@ func (c *ClientWithResponses) CtxSchemeProcessWithResponse(ctx context.Context, 
 
 // CtxSchemeRenderWithBodyWithResponse Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17733,7 +17786,7 @@ func (c *ClientWithResponses) CtxSchemeRenderWithBodyWithResponse(ctx context.Co
 
 // CtxSchemeRenderWithResponse Render assertions in a context
 //
-// Renders assertions to a marking string using the context's composed scheme. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
+// Renders assertions to a marking string using the context's composed scheme. To show an unfinished marking, use the process operation: this one refuses assertions marked `refused`. The :version segment may be omitted to default to "latest"; the resolved version is returned in the X-EzClassify-Resolved-Version response header.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
