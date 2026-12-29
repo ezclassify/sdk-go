@@ -9,7 +9,7 @@ synthetic content with it.
 ## Start with the Cedar Valley replay server
 
 The replay server answers over real HTTP with responses recorded from a real
-runtime for `cedar-valley@1.0.0`. You need Go 1.26.12 or newer, and Node.js 22
+runtime for `cedar-valley@1.0.0`. You need Go 1.26 or newer, and Node.js 22
 or 24 for the server only. You do not need a runtime, a license or a credential.
 
 ```sh

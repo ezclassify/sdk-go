@@ -1,6 +1,6 @@
 module github.com/ezclassify/sdk-go/tools/sbom
 
-go 1.26.12
+go 1.26.0
 
 tool github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod
 
