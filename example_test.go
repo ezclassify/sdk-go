@@ -13,7 +13,7 @@ import (
 // not run under go test, because they need a running EzClassify runtime. Start
 // the free developer runtime first:
 //
-//	docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
+//	docker run --rm -p 127.0.0.1:3000:8080 ghcr.io/ezclassify/dev:1.0.0-rc.0
 
 func ExampleContextScheme_Validate() {
 	ctx := context.Background()
