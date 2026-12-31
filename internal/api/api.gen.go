@@ -1,4 +1,4 @@
-// Code generated from openapi.yaml@6c1c6cb3b56414737e9d0791fed27ab72ee689a348db368f8e68e0d5f150752e by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
+// Code generated from openapi.yaml@9098986aa1d7ad912e28f71473708b0cda1484348cbb987b235ed62ac8151a4d by oapi-codegen@v2.8.0@h1:s4hxMxuqtR8jPzXkBTtFwY/SBuj3gEAYikmbBSdtLMM=. DO NOT EDIT.
 // Package api provides primitives to interact with the openapi HTTP API.
 package api
 
